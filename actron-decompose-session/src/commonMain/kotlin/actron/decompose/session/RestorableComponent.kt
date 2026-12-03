@@ -115,7 +115,7 @@ class RestorableComponent<T : Any> private constructor(
 
     private fun saveSession(): SavedSessionState {
         val routes = navigation.snapshot()
-        return runCatching { schema.encode(schema.checkpoint(routes, controller.session.savedState())) }.fold(
+        return runCatching { schema.encode(schema.checkpoint(routes, controller.session.recorded(duringDecision = false))) }.fold(
             onSuccess = { checkpoint ->
                 if (checkpoint.length <= MAX_SAVED_CHECKPOINT_CHARS) SavedSessionState.Complete(checkpoint) else SavedSessionState.NavigationOnly(routes)
             },
