@@ -29,6 +29,7 @@ class WeatherNavigationFormatTest {
             val root =
                 WeatherRootComponent(
                     componentContext = context,
+                    uiContext = coroutineContext,
                     searchFactory =
                         DefaultCitySearchComponentFactory(
                             repository = LocalCitySearchRepository,

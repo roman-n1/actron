@@ -102,8 +102,9 @@ class WeatherPresentationMappingTest {
                 .isEmpty(),
         )
         assertEquals(listOf("Texas, United States"), model.results.last().details)
-        assertEquals(city.toSearchSelection(), model.results.last().select)
-        assertEquals(CitySearchAction.SelectCity(city), model.results.last().select.toAction(CitySearchState.Idle()))
+        val selection = model.results.last().select
+        assertEquals(city.toSearchSelection(), selection)
+        assertEquals(CitySearchAction.SelectCity(city), selection.toAction(CitySearchState.Idle()))
     }
 
     @Test

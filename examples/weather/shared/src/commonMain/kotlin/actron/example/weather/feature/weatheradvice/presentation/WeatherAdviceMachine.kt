@@ -4,15 +4,14 @@ import actron.core.Action
 import actron.example.weather.core.domain.City
 import actron.example.weather.core.mvi.NoEvent
 import actron.example.weather.core.mvi.RequestFailure
+import actron.example.weather.core.mvi.requestAction
 import actron.example.weather.feature.weather.domain.WeatherAdvice
 import actron.example.weather.feature.weather.domain.WeatherRepository
 import actron.example.weather.feature.weather.domain.weatherAdvice
-import actron.example.weather.feature.weatheradvice.presentation.WeatherAdvicePhase
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ScreenMachine
 import actron.statechart.machine.screenMachine
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -94,12 +93,9 @@ object WeatherAdviceMachine {
                 on<WeatherAdviceAction.Refresh> { target { WeatherAdviceState.Loading(state.city) } }
                 onEnter {
                     val result =
-                        runCatching {
+                        requestAction<WeatherAdviceAction>(onFailure = { WeatherAdviceAction.Failed(it.message ?: "Advice request failed") }) {
                             val reading = repository.load(state.city)
                             WeatherAdviceAction.Loaded(reading.city, weatherAdvice(reading))
-                        }.getOrElse { error ->
-                            if (error is CancellationException || error !is Exception) throw error
-                            WeatherAdviceAction.Failed(error.message ?: "Advice request failed")
                         }
                     dispatch(result)
                 }

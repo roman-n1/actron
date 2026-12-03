@@ -5,6 +5,7 @@ import actron.core.Event
 import actron.core.InputAttribution
 import actron.decompose.MachineDiagnostics
 import actron.decompose.MachineRecording
+import actron.example.weather.app.assembly.WeatherMachineDefinitions
 import actron.example.weather.app.assembly.WeatherMachineRecordings
 import actron.example.weather.app.assembly.WeatherMachines
 import actron.example.weather.core.fixtures.demoCities
@@ -42,8 +43,11 @@ class WeatherRoutingTest {
                         ),
                     city = demoCities.first(),
                     clock = MachineClock.monotonic(timeSource = testScheduler.timeSource),
-                    currentRepository = WeatherRepository { awaitCancellation() },
-                    hourlyRepository = HourlyForecastRepository { awaitCancellation() },
+                    definitions =
+                        WeatherMachineDefinitions(
+                            currentRepository = WeatherRepository { awaitCancellation() },
+                            hourlyRepository = HourlyForecastRepository { awaitCancellation() },
+                        ),
                     coroutineContext = coroutineContext,
                     recordings = WeatherMachineRecordings(screen = recordInputs(inputs = screenInputs), current = recordInputs(inputs = currentInputs), hourly = recordInputs(inputs = hourlyInputs), advice = recordInputs(inputs = adviceInputs)),
                 )

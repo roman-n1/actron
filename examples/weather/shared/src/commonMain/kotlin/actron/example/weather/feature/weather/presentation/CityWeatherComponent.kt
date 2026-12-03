@@ -4,7 +4,7 @@ import actron.compose.collectAsUiState
 import actron.decompose.observeEvent
 import actron.example.weather.app.assembly.WeatherMachines
 import actron.example.weather.core.component.BaseComponent
-import actron.example.weather.core.domain.City
+import actron.example.weather.core.component.BridgeEndpoint
 import actron.statechart.machine.UiActionMapper
 import actron.statechart.machine.combineStates
 import actron.statechart.machine.present
@@ -21,7 +21,7 @@ import kotlin.coroutines.CoroutineContext
 
 class CityWeatherComponent(
     componentContext: ComponentContext,
-    onBack: () -> Unit,
+    endpoint: BridgeEndpoint<WeatherScreenEvent.BackRequested>,
     coroutineContext: CoroutineContext,
     machines: WeatherMachines,
 ) : BaseComponent {
@@ -36,7 +36,7 @@ class CityWeatherComponent(
     init {
         componentContext.lifecycle.doOnDestroy { scope.cancel() }
         machines.screen.observeEvent(componentContext.lifecycle) { event ->
-            if (event == WeatherScreenEvent.BackRequested) scope.launch { onBack() }
+            if (event is WeatherScreenEvent.BackRequested) scope.launch { endpoint.publish(event) }
         }
     }
 

@@ -2,6 +2,7 @@ package actron.example.weather
 
 import actron.core.Action
 import actron.core.Event
+import actron.example.weather.app.assembly.WeatherMachineDefinitions
 import actron.example.weather.app.assembly.WeatherMachines
 import actron.example.weather.core.fixtures.demoCities
 import actron.example.weather.core.mvi.RequestState
@@ -55,16 +56,19 @@ class WeatherHierarchyTest {
                                 .LifecycleRegistry(),
                         ),
                     city = city,
-                    currentRepository =
-                        WeatherRepository { selected ->
-                            if (++currentCalls > 2) awaitCancellation()
-                            WeatherReading(city = selected, temperature = 15.0, feelsLike = 15.0, wind = 2.0, code = 61, time = "12:00")
-                        },
-                    hourlyRepository =
-                        HourlyForecastRepository {
-                            if (++hourlyCalls == 1) error("offline")
-                            awaitCancellation()
-                        },
+                    definitions =
+                        WeatherMachineDefinitions(
+                            currentRepository =
+                                WeatherRepository { selected ->
+                                    if (++currentCalls > 2) awaitCancellation()
+                                    WeatherReading(city = selected, temperature = 15.0, feelsLike = 15.0, wind = 2.0, code = 61, time = "12:00")
+                                },
+                            hourlyRepository =
+                                HourlyForecastRepository {
+                                    if (++hourlyCalls == 1) error("offline")
+                                    awaitCancellation()
+                                },
+                        ),
                     coroutineContext = coroutineContext,
                     clock = MachineClock.monotonic(timeSource = testScheduler.timeSource),
                 )
@@ -139,8 +143,11 @@ class WeatherHierarchyTest {
                                 .LifecycleRegistry(),
                         ),
                     city = demoCities.first(),
-                    currentRepository = WeatherRepository { pending() },
-                    hourlyRepository = HourlyForecastRepository { pending() },
+                    definitions =
+                        WeatherMachineDefinitions(
+                            currentRepository = WeatherRepository { pending() },
+                            hourlyRepository = HourlyForecastRepository { pending() },
+                        ),
                     coroutineContext = coroutineContext,
                     clock = MachineClock.monotonic(timeSource = testScheduler.timeSource),
                 )

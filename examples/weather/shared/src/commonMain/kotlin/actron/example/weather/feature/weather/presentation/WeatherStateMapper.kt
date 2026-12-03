@@ -28,55 +28,41 @@ import actron.example.weather.resources.unknown_temperature
 import actron.example.weather.resources.weather_failed
 import actron.example.weather.resources.weather_ready
 import actron.example.weather.resources.wind
+import kotlin.math.round
 import kotlin.time.Instant
 
 fun WeatherContext.toUiState(enabled: Boolean): CityWeatherUiState {
-    val data = this
-    var temperature = WeatherText(resource = Res.string.unknown_temperature)
-    var updatedAt = ""
-    val detail =
-        when (val current = data.current) {
-            is RequestState.Success -> {
-                val reading = current.value
-                temperature = WeatherText(resource = Res.string.temperature, arguments = listOf(kotlin.math.round(x = reading.temperature).toInt()))
-                updatedAt =
-                    if (reading.receivedAt.isNotEmpty()) {
-                        reading.receivedAt
-                    } else {
-                        reading.time.replace('T', ' ')
-                    }
-                WeatherText(resource = Res.string.feels_like, arguments = listOf(kotlin.math.round(x = reading.feelsLike).toInt(), kotlin.math.round(x = reading.wind).toInt()))
-            }
-
-            RequestState.Loading -> {
-                WeatherText(resource = Res.string.loading_weather)
-            }
-
-            is RequestState.Error -> {
-                WeatherText(resource = Res.string.weather_failed)
-            }
-
-            RequestState.Ready -> {
-                WeatherText(resource = Res.string.weather_ready)
-            }
-
-            RequestState.Idle -> {
-                WeatherText(resource = Res.string.choose_weather_city)
-            }
-        }
-    val hourly = data.hourly
+    val weather = current
     val forecast = if (hourly is RequestState.Success) hourly.value.hours else emptyList()
     return CityWeatherUiState(
         city = city.name,
-        temperature = temperature,
-        detail = detail,
-        updatedAt = updatedAt.toUpdateUiModels(),
+        temperature =
+            if (weather is RequestState.Success) {
+                WeatherText(Res.string.temperature, listOf(round(weather.value.temperature).toInt()))
+            } else {
+                WeatherText(Res.string.unknown_temperature)
+            },
+        detail =
+            when (weather) {
+                is RequestState.Success -> weather.value.let { reading -> WeatherText(Res.string.feels_like, listOf(round(reading.feelsLike).toInt(), round(reading.wind).toInt())) }
+                RequestState.Loading -> WeatherText(Res.string.loading_weather)
+                is RequestState.Error -> WeatherText(Res.string.weather_failed)
+                RequestState.Ready -> WeatherText(Res.string.weather_ready)
+                RequestState.Idle -> WeatherText(Res.string.choose_weather_city)
+            },
+        updatedAt =
+            if (weather is RequestState.Success) {
+                val reading = weather.value
+                reading.receivedAt.ifEmpty { reading.time.replace('T', ' ') }.toUpdateUiModels()
+            } else {
+                emptyList()
+            },
         forecast =
             forecast.map { hour ->
                 ForecastHourUiModel(
                     time = hour.time.substringAfter('T'),
-                    temperature = WeatherText(Res.string.temperature, listOf(kotlin.math.round(hour.temperature).toInt())),
-                    wind = WeatherText(Res.string.wind, listOf(kotlin.math.round(hour.wind).toInt())),
+                    temperature = WeatherText(Res.string.temperature, listOf(round(hour.temperature).toInt())),
+                    wind = WeatherText(Res.string.wind, listOf(round(hour.wind).toInt())),
                     rain = WeatherText(Res.string.rain, listOf(hour.rainChance)),
                 )
             },

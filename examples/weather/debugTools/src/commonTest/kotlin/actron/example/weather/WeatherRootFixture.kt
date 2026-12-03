@@ -31,6 +31,7 @@ internal fun weatherRootFixture(
 ): WeatherRootComponent =
     WeatherRootComponent(
         componentContext,
+        uiContext = uiContext,
         searchFactory =
             DefaultCitySearchComponentFactory(
                 repository = citySearch,

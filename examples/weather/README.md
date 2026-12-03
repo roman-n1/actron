@@ -29,8 +29,8 @@ Start with search. It shows the whole loop without the forecast, platform hosts 
 2. [CitySearchComponent](shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchComponent.kt)
    uses `store.present` to connect screen intents and a read-only UI state to the machine.
 3. [WeatherRootComponent](shared/src/commonMain/kotlin/actron/example/weather/app/root/WeatherRootComponent.kt)
-   owns the Decompose stack. Components forward selection and Back through callbacks on the
-   UI dispatcher; Actron doesn't own navigation.
+   owns the Decompose stack. Features publish selection and Back through typed bridges;
+   Actron doesn't own navigation.
 
 [How Weather uses Actron](docs/architecture.md) explains the execution and lifecycle contracts.
 Read [WeatherMachines](shared/src/commonMain/kotlin/actron/example/weather/app/assembly/WeatherMachines.kt)

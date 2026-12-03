@@ -133,16 +133,17 @@ projection; it does not coordinate checkpoints or create another owner of live s
 
 [WeatherRootComponent.kt](../shared/src/commonMain/kotlin/actron/example/weather/app/root/WeatherRootComponent.kt)
 creates and renders the Decompose stack with `subscribeAsState()`. Each feature observes its
-Store events for the component lifecycle and calls the root on the UI dispatcher. The root
-handles selection and Back; neither feature owns the stack.
+Store events for the component lifecycle and publishes navigation news through a typed bridge.
+The root collects that news on the UI dispatcher and owns the stack.
 
 [MachineInstance.kt](../../../actron-decompose/src/commonMain/kotlin/actron/decompose/MachineInstance.kt)
 owns the Store and its coroutine scope, starts it after construction and closes/cancels it on
 destruction. It has no knowledge of Weather, recording, profiling or restoration.
 [WeatherComponentFactories.kt](../shared/src/commonMain/kotlin/actron/example/weather/app/assembly/WeatherComponentFactories.kt)
-uses [retainedMachine](../../../actron-decompose/src/commonMain/kotlin/actron/decompose/RetainedMachine.kt)
-for search. Weather retains a WeatherMachines owner through its child InstanceKeeper; that owner
-closes all four stores and its scope together when the weather child is popped. Recording is an optional, lazy configuration supplied by
+installs search with `sessionMachine`. The same definitions install the live Stores and
+validate restored checkpoints; the debug root does not rebuild the graphs. The weather child
+retains a `WeatherMachines` owner, which closes all four Stores when that child is popped.
+Recording is supplied by
 [WeatherMachineRecording](../debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/WeatherMachineRecording.kt).
 The adapters bind it before startup. The search child
 stays on the back stack while weather is open; popping weather destroys that weather executor.
@@ -194,31 +195,16 @@ debug modules in debug/test dependencies. The reusable library owns machine beha
 owns navigation, lifecycle adapters, display projections and platform file access.
 
 
-## Responsibility boundaries
+## Shared foundation with KMP Messenger
 
-The reusable `core` has no dependency on either feature or application composition. Feature
-presentation does not depend on `WeatherHistory`, application recording types or the sibling
-feature. Its component receives its Store and a navigation callback. The search toolbar receives
-an explicit composable settings slot; the app shell owns settings visibility. There is no diagnostic
-composition-local to discover from feature code.
+Both use Decompose for component lifetime and navigation, feature factories for wiring,
+and Compose for rendering immutable UI models and sending intents. Weather uses Actron
+Stores as the owners of feature state; its diagnostics sit outside feature contracts.
 
-App factories connect feature repositories to retained machines and optional recording:
-that is the composition boundary. The debug assembly supplies recording and the settings action. Repository calls and their result/error mapping stay in each
-feature. Search calls its repository directly from the Loading entry. The former `SearchCitiesUseCase` only delegated to the repository
-and added no policy, so it was removed. Introduce a use case if a distinct business rule or
-cross-repository operation actually appears.
-
-Each machine owns its live state. Decompose owns navigation and retention. The root receives its
-component context, UI context and two feature factories explicitly, without constructor defaults.
-It renders its own stack. Debug hosts compose the inspector around `root.Render()`.
-`WeatherHistory` owns diagnostic data only, and each weather component gets a separate display
-projection for its four recorders. Display schema `actron.weather.display/3` stays unchanged.
-
-The scale trade-off is explicit: Messenger's separate feature graphs are useful with many
-consumers and implementations; copying them into this two-screen example would add boundaries
-without reducing current knowledge. Split the example's feature modules when they acquire
-independent consumers or dependencies, rather than to reproduce the production module count.
-
+Components communicate through bridges, not through callbacks. Weather only needs the
+child-to-parent side of the pattern: the parent observes news, and each feature gets
+only its publishing endpoint. `MachineGroup` is separate: it routes events between
+Actron Stores without giving the root control of their state.
 
 ## One-call machine installation
 

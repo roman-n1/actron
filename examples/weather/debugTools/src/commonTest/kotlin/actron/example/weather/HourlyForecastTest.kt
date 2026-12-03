@@ -2,6 +2,7 @@
 
 package actron.example.weather
 
+import actron.example.weather.app.assembly.WeatherMachineDefinitions
 import actron.example.weather.core.fixtures.demoCities
 import actron.example.weather.core.mvi.RequestFailure
 import actron.example.weather.core.mvi.RequestState
@@ -130,8 +131,11 @@ private fun kotlinx.coroutines.test.TestScope.weatherStore(
                 .LifecycleRegistry(),
         ),
     city = demoCities.first(),
-    currentRepository = current,
-    hourlyRepository = hourly,
+    definitions =
+        WeatherMachineDefinitions(
+            currentRepository = current,
+            hourlyRepository = hourly,
+        ),
     coroutineContext = coroutineContext,
     clock = MachineClock.monotonic(timeSource = testScheduler.timeSource),
 )

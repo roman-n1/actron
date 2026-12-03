@@ -1,12 +1,14 @@
 package actron.example.weather.app.debug
 
 import actron.example.weather.feature.cities.data.LocalCitySearchRepository
-import actron.example.weather.feature.cities.presentation.*
+import actron.example.weather.feature.cities.presentation.CitySearchMachine
+import actron.example.weather.feature.cities.presentation.CitySearchState
 import actron.example.weather.feature.currentweather.presentation.CurrentWeatherMachine
 import actron.example.weather.feature.hourlyforecast.presentation.HourlyForecastMachine
 import actron.example.weather.feature.weather.data.SampleHourlyRepository
 import actron.example.weather.feature.weather.data.SampleWeatherRepository
-import actron.example.weather.feature.weather.presentation.*
+import actron.example.weather.feature.weather.presentation.CityWeatherMachine
+import actron.example.weather.feature.weather.presentation.WeatherContext
 import actron.example.weather.feature.weatheradvice.presentation.WeatherAdviceMachine
 import actron.statechart.StateId
 import actron.statechart.machine.TransitionId
@@ -34,11 +36,16 @@ data class WeatherRecordingFrame(
 )
 
 object WeatherRecording {
-    private val search = CitySearchMachine.create(LocalCitySearchRepository)
-    private val weather = CityWeatherMachine.create()
-    private val charts = listOf(search.chart.historyDefinition(search.id.value, search.version.value), weather.chart.historyDefinition(weather.id.value, weather.version.value), CurrentWeatherMachine.create(SampleWeatherRepository).let { it.chart.historyDefinition(it.id.value, it.version.value) }, HourlyForecastMachine.create(SampleHourlyRepository).let { it.chart.historyDefinition(it.id.value, it.version.value) }, WeatherAdviceMachine.create(SampleWeatherRepository).let { it.chart.historyDefinition(it.id.value, it.version.value) })
-    private val machineCharts = mapOf("city-search" to search.chart, "city-weather" to weather.chart, "current-weather" to CurrentWeatherMachine.create(SampleWeatherRepository).chart, "hourly-forecast" to HourlyForecastMachine.create(SampleHourlyRepository).chart, "weather-advice" to WeatherAdviceMachine.create(SampleWeatherRepository).chart)
-    val definitions = charts
+    private val machines =
+        listOf(
+            CitySearchMachine.create(LocalCitySearchRepository),
+            CityWeatherMachine.create(),
+            CurrentWeatherMachine.create(SampleWeatherRepository),
+            HourlyForecastMachine.create(SampleHourlyRepository),
+            WeatherAdviceMachine.create(SampleWeatherRepository),
+        )
+    private val machineCharts = machines.associate { it.id.value to it.chart }
+    val definitions = machines.map { it.chart.historyDefinition(it.id.value, it.version.value) }
 
     // Display schema plus machine versions/graphs reject incompatible files before preview.
     val codec = HistoryRecordingCodec(schema = "actron.weather.display/3", serializer = WeatherRecordingFrame.serializer(), definitions = definitions)

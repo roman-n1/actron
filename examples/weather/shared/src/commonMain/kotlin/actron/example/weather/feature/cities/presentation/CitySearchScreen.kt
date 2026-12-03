@@ -58,22 +58,15 @@ fun CitySearchScreen(
     val queryField = rememberTextFieldState(initialText = uiState.query)
     val currentOnIntent by rememberUpdatedState(onIntent)
     LaunchedEffect(queryField, controls) {
-        when (controls) {
-            CitySearchControls.Interactive -> {
-                snapshotFlow { queryField.text.toString() }
-                    .drop(1)
-                    .collect { currentOnIntent(CitySearchIntent.QueryChanged(it)) }
-            }
-
-            CitySearchControls.ReadOnly -> {
-                Unit
-            }
+        if (controls == CitySearchControls.Interactive) {
+            snapshotFlow { queryField.text.toString() }
+                .drop(1)
+                .collect { currentOnIntent(CitySearchIntent.QueryChanged(it)) }
         }
     }
     LaunchedEffect(uiState.query, controls) {
-        when (controls) {
-            CitySearchControls.ReadOnly -> queryField.setTextAndPlaceCursorAtEnd(uiState.query)
-            CitySearchControls.Interactive -> Unit
+        if (controls == CitySearchControls.ReadOnly) {
+            queryField.setTextAndPlaceCursorAtEnd(uiState.query)
         }
     }
     Surface(modifier.fillMaxSize()) {

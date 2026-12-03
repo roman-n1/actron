@@ -5,13 +5,13 @@ import actron.example.weather.core.domain.City
 import actron.example.weather.core.mvi.NoEvent
 import actron.example.weather.core.mvi.RequestFailure
 import actron.example.weather.core.mvi.RequestState
+import actron.example.weather.core.mvi.requestAction
 import actron.example.weather.feature.weather.domain.WeatherReading
 import actron.example.weather.feature.weather.domain.WeatherRepository
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ScreenMachine
 import actron.statechart.machine.screenMachine
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -76,11 +76,8 @@ object CurrentWeatherMachine {
                 on<CurrentWeatherAction.Refresh> { target { CurrentWeatherState.Loading(state.city) } }
                 onEnter {
                     val result =
-                        runCatching {
+                        requestAction<CurrentWeatherAction>(onFailure = { CurrentWeatherAction.Failed(it.message ?: "Weather request failed") }) {
                             CurrentWeatherAction.Loaded(reading = repository.load(state.city))
-                        }.getOrElse { error ->
-                            if (error is CancellationException || error !is Exception) throw error
-                            CurrentWeatherAction.Failed(error.message ?: "Weather request failed")
                         }
                     dispatch(result)
                 }

@@ -1,18 +1,12 @@
 package actron.example.weather.app.debug
 
 import actron.decompose.session.RestorableComponent
-import actron.decompose.session.restorable
 import actron.example.weather.app.assembly.DefaultCitySearchComponentFactory
 import actron.example.weather.app.assembly.DefaultCityWeatherComponentFactory
 import actron.example.weather.app.root.WeatherRootComponent
 import actron.example.weather.feature.cities.domain.CitySearchRepository
-import actron.example.weather.feature.cities.presentation.CitySearchMachine
-import actron.example.weather.feature.currentweather.presentation.CurrentWeatherMachine
-import actron.example.weather.feature.hourlyforecast.presentation.HourlyForecastMachine
 import actron.example.weather.feature.weather.domain.HourlyForecastRepository
 import actron.example.weather.feature.weather.domain.WeatherRepository
-import actron.example.weather.feature.weather.presentation.CityWeatherMachine
-import actron.example.weather.feature.weatheradvice.presentation.WeatherAdviceMachine
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,20 +24,10 @@ fun restorableWeatherRoot(
     settings: WeatherSettings,
     uiContext: CoroutineContext = Dispatchers.Main,
 ): RestorableComponent<WeatherRootComponent> {
-    val definitions =
-        listOf(
-            CitySearchMachine.create(cities).restorable(),
-            CityWeatherMachine.create().restorable(),
-            CurrentWeatherMachine.create(weather).restorable(),
-            HourlyForecastMachine.create(hourly).restorable(),
-            WeatherAdviceMachine.create(weather).restorable(),
-        )
-    return RestorableComponent(context, "weather", "1", definitions, uiContext) { child ->
-        WeatherRootComponent(
-            child,
-            DefaultCitySearchComponentFactory(cities, uiContext, uiContext, { WeatherSettingsButton(settings::open) }, history.recording()),
-            DefaultCityWeatherComponentFactory(weather, hourly, uiContext, uiContext, history::weatherRecordings),
-        )
+    val searchFactory = DefaultCitySearchComponentFactory(cities, uiContext, uiContext, { WeatherSettingsButton(settings::open) }, history.recording())
+    val weatherFactory = DefaultCityWeatherComponentFactory(weather, hourly, uiContext, uiContext, history::weatherRecordings)
+    return RestorableComponent(context, "weather", "1", listOf(searchFactory.definition) + weatherFactory.sessionDefinitions, uiContext) { child ->
+        WeatherRootComponent(child, uiContext, searchFactory, weatherFactory)
     }.also(history::connect)
 }
 

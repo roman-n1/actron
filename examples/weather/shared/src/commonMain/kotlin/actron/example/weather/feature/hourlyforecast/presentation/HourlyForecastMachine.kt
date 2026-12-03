@@ -5,13 +5,13 @@ import actron.example.weather.core.domain.City
 import actron.example.weather.core.mvi.NoEvent
 import actron.example.weather.core.mvi.RequestFailure
 import actron.example.weather.core.mvi.RequestState
+import actron.example.weather.core.mvi.requestAction
 import actron.example.weather.feature.weather.domain.HourlyForecast
 import actron.example.weather.feature.weather.domain.HourlyForecastRepository
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ScreenMachine
 import actron.statechart.machine.screenMachine
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -80,11 +80,8 @@ object HourlyForecastMachine {
                 on<HourlyForecastAction.Retry> { target { HourlyForecastState.Loading(state.city) } }
                 onEnter {
                     val result =
-                        runCatching {
+                        requestAction<HourlyForecastAction>(onFailure = { HourlyForecastAction.Failed(it.message ?: "Could not load hourly forecast") }) {
                             HourlyForecastAction.Loaded(forecast = repository.load(state.city))
-                        }.getOrElse { error ->
-                            if (error is CancellationException || error !is Exception) throw error
-                            HourlyForecastAction.Failed(error.message ?: "Could not load hourly forecast")
                         }
                     dispatch(result)
                 }

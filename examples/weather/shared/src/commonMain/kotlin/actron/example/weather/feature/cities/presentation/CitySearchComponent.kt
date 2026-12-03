@@ -3,7 +3,7 @@ package actron.example.weather.feature.cities.presentation
 import actron.compose.collectAsUiState
 import actron.decompose.observeEvent
 import actron.example.weather.core.component.BaseComponent
-import actron.example.weather.core.domain.City
+import actron.example.weather.core.component.BridgeEndpoint
 import actron.statechart.machine.MachineStore
 import actron.statechart.machine.UiActionMapper
 import actron.statechart.machine.present
@@ -20,7 +20,7 @@ import kotlin.coroutines.CoroutineContext
 
 class CitySearchComponent(
     componentContext: ComponentContext,
-    onCitySelected: (City) -> Unit,
+    endpoint: BridgeEndpoint<CitySearchEvent.CitySelected>,
     coroutineContext: CoroutineContext,
     store: MachineStore<CitySearchState, CitySearchAction, Unit, CitySearchEvent>,
     private val settingsAction: @Composable () -> Unit,
@@ -37,7 +37,7 @@ class CitySearchComponent(
         componentContext.lifecycle.doOnDestroy { scope.cancel() }
         store.observeEvent(componentContext.lifecycle) { event ->
             when (event) {
-                is CitySearchEvent.CitySelected -> scope.launch { onCitySelected(event.city) }
+                is CitySearchEvent.CitySelected -> scope.launch { endpoint.publish(event) }
             }
         }
     }

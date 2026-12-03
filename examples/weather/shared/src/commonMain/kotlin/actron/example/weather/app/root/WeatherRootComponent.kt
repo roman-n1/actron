@@ -5,7 +5,10 @@ package actron.example.weather.app.root
 import actron.example.weather.app.assembly.DefaultCitySearchComponentFactory
 import actron.example.weather.app.assembly.DefaultCityWeatherComponentFactory
 import actron.example.weather.core.component.BaseComponent
+import actron.example.weather.core.component.ParentBridge
 import actron.example.weather.core.domain.City
+import actron.example.weather.feature.cities.presentation.CitySearchEvent
+import actron.example.weather.feature.weather.presentation.WeatherScreenEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import com.arkivanov.decompose.ComponentContext
@@ -19,14 +22,25 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.push
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.lifecycle.doOnDestroy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.coroutines.CoroutineContext
 
 class WeatherRootComponent(
     componentContext: ComponentContext,
+    uiContext: CoroutineContext,
     private val searchFactory: DefaultCitySearchComponentFactory,
     private val weatherFactory: DefaultCityWeatherComponentFactory,
 ) {
+    private val searchNews = ParentBridge<CitySearchEvent.CitySelected>()
+    private val weatherNews = ParentBridge<WeatherScreenEvent.BackRequested>()
+
     // Navigation is a host concern, independent of the feature machines.
     private val navigation = StackNavigation<ChildConfiguration>()
     val stack: Value<ChildStack<*, BaseComponent>> =
@@ -38,13 +52,20 @@ class WeatherRootComponent(
             childFactory = ::createChild,
         )
 
+    init {
+        val scope = CoroutineScope(uiContext + SupervisorJob())
+        componentContext.lifecycle.doOnDestroy { scope.cancel() }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { searchNews.news.collect { openWeather(it.city) } }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { weatherNews.news.collect { closeWeather() } }
+    }
+
     private fun createChild(
         configuration: ChildConfiguration,
         context: ComponentContext,
     ): BaseComponent =
         when (configuration) {
-            is ChildConfiguration.Search -> searchFactory.create(context, ::openWeather)
-            is ChildConfiguration.Weather -> weatherFactory.create(context, configuration.city, ::closeWeather)
+            is ChildConfiguration.Search -> searchFactory.create(context, searchNews.endpoint)
+            is ChildConfiguration.Weather -> weatherFactory.create(context, configuration.city, weatherNews.endpoint)
         }
 
     private fun openWeather(city: City) {
