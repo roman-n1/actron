@@ -7,6 +7,7 @@ Read only the modules relevant to the task. This map explains boundaries, not ev
 |---|---|
 | Internal execution engine and shared action/event/lifecycle contracts | `actron-core`; application construction uses `MachineStore` |
 | Retained machine setup and lifecycle observation | `actron-decompose` |
+| Coordinated machine and navigation restoration, including host saved state where supported | `actron-decompose-session` |
 | Compose collection/rendering of Store snapshots | `actron-compose` |
 | Transient process-wide messages from command handlers | `actron-message`; not a substitute for typed machine commands |
 | Logging a Store | `actron-logging` |

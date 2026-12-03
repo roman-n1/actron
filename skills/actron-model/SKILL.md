@@ -20,14 +20,19 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
   handwritten reducer interface, standalone Store DSL, or legacy coroutine chart adapter.
   `StoreBuilder` and `createRuntimeStore` are internal engine infrastructure.
 
-- For MVI screens use `screenMachine<State, Action, Event>`. Each `on<Action>` declares a
-  `target { ... }` returning the complete next state, optionally guarded by `guard { ... }`.
-  Use `initialType` when initial data is supplied at runtime. Weather uses this DSL throughout.
-  Read/write bindings belong to parallel regions.
+- Start MVI screens with `screenMachine<State, Action, Event>`. Keep transitions visible in the
+  state they leave. Use `target { ... }` to return the complete next state, optionally guarded
+  by `guard { ... }`. Use `initialType` when initial data is supplied at runtime.
+- If this version supports `reenter()`, use it in a transition such as
+  `on<Refresh> { reenter() }` to keep state data, cancel the old state's work and timers, and
+  restart its entry. It declares an external self-transition; it is not an in-place update.
+  Use `onEvent` for an output that does not restart the state. On older versions, check the
+  declared self-transition syntax in the matching docs (for Weather's single-state screen:
+  `target { state }`). Read/write bindings belong to parallel regions.
 - In a screen's suspend `onEnter`, call the injected repository and dispatch its result.
   Cancellation propagates on exit or close. The Store validates results against the activation.
-  A restored Loading entry starts the read again. Declare deadlines with `after` so the
-  remaining duration survives restoration. Use `event` for one-time outputs.
+  An unfinished Loading entry can restart its read. Declare debounce and deadlines with
+  `after` so a checkpoint retains the remaining duration. Use `event` for one-time outputs.
 - Use `typedStateMachine` for explicit static graph declarations, hierarchy/history and chart
   timers. Its `internal<Action>` updates avoid exit/re-entry. Behavior graphs conservatively
   include possible targets; arbitrary Kotlin control flow is not exact static reachability.
@@ -48,9 +53,15 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
 - A Machine describes behavior; MachineStore owns queued processing. Use the documented
   processing/UI dispatch configuration. A dispatcher pool does not imply a dedicated OS thread.
   Do not mutate published state directly or claim all side effects run on the UI thread.
-- For Decompose, use `retainedMachine` from `actron-decompose`: the keeper owns the Store and
-  command scope, while observation capturing a component belongs to its lifecycle. Do not
-  capture components in retained handlers. Restoration and recording are independent options.
+- For Decompose retention alone, use `retainedMachine` from `actron-decompose`: the keeper
+  owns the Store and command scope, while observation capturing a component belongs to its
+  lifecycle. Do not capture components in retained handlers. For coordinated restoration, use
+  `RestorableComponent` and `sessionMachine` from `actron-decompose-session`. Where supported,
+  a unique `savedStateKey` saves a bounded checkpoint in the parent's StateKeeper; this is
+  independent of recording and falls back to navigation alone if the checkpoint cannot be saved.
+- In Weather, components send typed messages through bridges, not component-to-component
+  callbacks. Keep navigation in the parent and use `MachineGroup` for routes between Stores;
+  it is a separate boundary from the component bridge.
 - Decompose/Android navigation and saved-state integration belong in the application adapter.
   The machine library must not depend on a navigator or an Android lifecycle.
 - Definition IDs, versions and typed-state names participate in persistence. Evaluate version

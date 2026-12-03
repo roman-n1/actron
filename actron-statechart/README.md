@@ -1,9 +1,11 @@
 # actron-statechart
 
-For MVI screens, use the [screenMachine quick start](../README.md#1-a-store-for-a-counter).
-Declare a sealed screen state, handle actions with `on<Action> { target { ... } }`, and run
-repository calls in a cancellable `onEnter`. Each target supplies the complete next state.
-The [Weather example](../examples/weather/README.md) uses the same DSL across its five machines.
+Start with [`screenMachine`](../README.md#1-a-store-for-a-counter) for screen logic.
+The [Weather search walkthrough](../README.md#requests-and-results) shows how a declared
+transition, an `after` timer, and a cancellable `onEnter` work together. Its transitions are
+visible in the state they leave. Use this reference when you need
+[hierarchy and history](#typed-hierarchy-history-and-completion),
+[parallel regions](#typed-parallel-regions), or [explicit commands](#replay-ready-machine).
 
 ## Chart structure
 
@@ -48,7 +50,7 @@ transition may fire; an **effect** changes context or describes work. Their labe
 model and their functions are supplied to its executor.
 
 Use the [Machine runtime](#replay-ready-machine) for explicit commands and deterministic replay.
-The [loading/retry example below](#quick-start) shows the adapter. The
+The [explicit-ID loading/retry example below](#explicit-ids-and-retries) shows the adapter. The
 [root counter](../README.md#3-a-machine-makes-decisions-io-runs-afterward) shows a pure decision;
 the [Weather example](../examples/weather/README.md) adds recording and history.
 
@@ -137,10 +139,10 @@ Use the [typed counter](../README.md#1-a-store-for-a-counter) or
 For Decompose, [`retainedMachine`](../actron-decompose/README.md) owns creation, startup and cleanup.
 The standalone Store DSL and coroutine StateChartStore adapter are no longer application APIs.
 
+## Explicit IDs and retries
 
-The explicit-ID examples below use this model:
-
-A list screen that loads, retries a failed load up to three times, and shows an error after that.
+The lower-level examples below use a list screen that loads, retries a failed load up to
+three times, and shows an error after that.
 
 ```kotlin
 sealed interface ListAction : Action {
@@ -681,6 +683,23 @@ other typed operations and the behavior DSL remain available.
 The complete [city search machine](../examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt)
 uses these rules for edits, results and debounce; `CitySearchGraphTest` checks the graph,
 guard outcomes and restored deadlines.
+
+### Re-enter the same screen state
+
+In a `screenMachine`, use `reenter()` in place of a transition's `target` when the data
+should stay the same but the state should start again:
+
+```kotlin
+state<WeatherScreenState> {
+    onEnter { event(WeatherScreenEvent.RefreshChildren) }
+    on<WeatherScreenAction.Refresh> { reenter() }
+}
+```
+
+This declares an external self-transition in the graph. The old activation ends and its work
+and timers are cancelled. Entering the same node with the same state value starts its
+`onEnter` work and timers again. For an event without exit or re-entry, use `onEvent`.
+To supply changed state data, use `target { ... }` instead.
 
 ## State types shared by graph, UI and recordings
 

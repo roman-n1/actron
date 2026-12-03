@@ -2408,6 +2408,7 @@ final class <#A: kotlin/Any, #B: kotlin/Any, #C: kotlin/Any> actron.statechart.m
     final fun <#A1: actron.core/Action, #B1: kotlin/Any, #C1: actron.core/Event> register(actron.statechart.machine/MachineStateBuilder<#A, #A1, #B1, #C1>, actron.statechart/Trigger, kotlin/Function1<actron.core/Action, #C>) // actron.statechart.machine/TransitionRuleBuilder.register|register(actron.statechart.machine.MachineStateBuilder<1:0,0:0,0:1,0:2>;actron.statechart.Trigger;kotlin.Function1<actron.core.Action,1:2>){0§<actron.core.Action>;1§<kotlin.Any>;2§<actron.core.Event>}[0]
     final fun destination(kotlin.reflect/KClass<out #B>, kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#A>, #C, #B>) // actron.statechart.machine/TransitionRuleBuilder.destination|destination(kotlin.reflect.KClass<out|1:1>;kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:0>,1:2,1:1>){}[0]
     final fun guard(kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#A>, #C, kotlin/Boolean>) // actron.statechart.machine/TransitionRuleBuilder.guard|guard(kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:0>,1:2,kotlin.Boolean>){}[0]
+    final fun reenter() // actron.statechart.machine/TransitionRuleBuilder.reenter|reenter(){}[0]
     final inline fun <#A1: reified #B> target(noinline kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#A>, #C, #A1>) // actron.statechart.machine/TransitionRuleBuilder.target|target(kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:0>,1:2,0:0>){0§<1:1>}[0]
 }
 

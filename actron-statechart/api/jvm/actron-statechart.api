@@ -3653,6 +3653,7 @@ public final class actron/statechart/machine/TransitionRuleBuilder {
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
 	public final fun destination (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function2;)V
 	public final fun guard (Lkotlin/jvm/functions/Function2;)V
+	public final fun reenter ()V
 	public final fun register (Lactron/statechart/machine/MachineStateBuilder;Lactron/statechart/Trigger;Lkotlin/jvm/functions/Function1;)V
 }
 

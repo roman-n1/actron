@@ -21,8 +21,8 @@ A screen has three parts:
 The UI sends actions and reads `snapshot.context`. Only machine decisions change state.
 An entry calls its repository and sends the result back with `dispatch`.
 
-[Quick start](#1-a-store-for-a-counter) · [Installation](#installation) ·
-[Requests](#requests-and-results) · [Weather demo](#see-the-state-behind-the-screen) ·
+[Start with `screenMachine`](#1-a-store-for-a-counter) · [Debounced search](#requests-and-results) ·
+[Installation](#installation) · [Weather demo](#see-the-state-behind-the-screen) ·
 [Agent skills](#skills-for-your-ai) · [Modules](#modules)
 
 Actron is useful when cancellation, retries, timers or concurrent workflows are part of the
@@ -98,10 +98,23 @@ The Store engine has no public construction DSL. For retained components, use
 
 ## Requests and results
 
-A `ScreenMachine<State, Action, Event>` owns the declared graph and runs suspending work in
-`onEnter` after committing the transition. Inject the repository when creating the machine.
-The [city search example](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt)
-uses this entry block in `Loading`:
+Use the same `screenMachine` for a real screen. In [Weather's city search](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt),
+a nonblank edit enters `Debouncing`. The timer belongs to that state, not to the UI:
+
+```kotlin
+state<CitySearchState.Debouncing> {
+    on<CitySearchAction.ChangeQuery> {
+        target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
+    }
+    after(350.milliseconds) {
+        target { CitySearchState.Loading(query = state.query, revision = state.revision) }
+    }
+}
+```
+
+A new edit exits `Debouncing` and cancels its timer. If the timer fires first, the Store
+commits `Loading` and then runs its `onEnter` block. The repository is injected when creating
+the machine; the entry sends the result back as an action:
 
 ```kotlin
 onEnter {
@@ -115,16 +128,21 @@ onEnter {
 }
 ```
 
-The entry maps a repository exception to `Failed` and propagates cancellation. The Store cancels the entry on exit. Its queued result carries the owning activation.
-On restore, a pending entry restarts with its saved state. Use `event(...)` for one-time
-outputs such as requesting an animation. A screen with no such outputs can declare `NoEvent`.
+The `Loading` state also declares `ChangeQuery` locally. Leaving it cancels the old request, and
+the Store ignores a result from an entry that is no longer active. The entry propagates
+cancellation instead of reporting it as a failed request. Keep guards and targets synchronous;
+use `onEnter` for suspending work. On restore, a pending entry restarts with its saved state.
 
-Command-based machines can use `commandHandler` or `commandHandlers` when command identity,
-queue policies or separate command handlers are part of the model.
+Sometimes the action should restart the current state without changing its data. In the
+[Weather screen machine](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/weather/presentation/CityWeatherMachine.kt),
+`on<WeatherScreenAction.Refresh> { reenter() }` exits and re-enters the same state, so
+`onEnter` emits a fresh request to update the child machines. Use `onEvent` instead when an
+action should emit an event without restarting the state. A screen with no events can use
+`Nothing`. See the [request and threading contract](doc/guides/machine-mvi.md).
 
-Keep guards and targets synchronous. Use `after` for a deadline owned by the active state.
-On an external self-transition the Store exits the previous activation and starts a new entry.
-See the [request and threading contract](doc/guides/machine-mvi.md).
+`reenter()` is not available in `1.0.0-beta.2`. In this one-state example, use
+`on<WeatherScreenAction.Refresh> { target { state } }` on that release, or use a
+[local Actron checkout](#installation) to try `reenter()`.
 
 For a first rollout in an existing app, see the [integration guide](doc/guides/integrating-actron.md).
 
@@ -159,17 +177,18 @@ feature's behaviour.
 |---|---|---|
 | One state with changing data | A counter or an editable form | `screenMachine`, `on<Action>` and `target` |
 | Flat, mutually exclusive phases | Idle → Loading → Content or Error | `screenMachine`; `on<Action> { target { ... } }` declares each graph edge |
-| Hierarchical phases | Connected contains Idle and ChatOpen | `compound<Parent>`; one active child at a time |
-| Parallel phases | Connection status and upload status evolve independently | `parallelStateMachine` regions, or nested `parallel<Parent>` |
-| Return to a previous substate | Resume an interrupted multi-step editor | `history()` / `history(deep = true)` and `onHistory<Action, Parent>()` |
-| Timed work | Debounce a search query | `after(delay) { target { ... } }` |
+| Timed work | Debounce a search query | `screenMachine` with `after` |
+| Shared lifetime or nested phases | Sign-out leaves any connected chat | [Typed hierarchy and history](actron-statechart/README.md#typed-hierarchy-history-and-completion) |
+| Simultaneous phases in one snapshot | Connection and upload progress | [Typed parallel regions](actron-statechart/README.md#typed-parallel-regions) |
+| Work needs its own identity, queue policy or recovery | Durable message sends | [Explicit commands](actron-statechart/README.md#replay-ready-machine) |
+
+The [messenger statechart walkthrough](actron-statechart/README.md#hierarchy-history-parallel-regions-timers)
+shows why a session needs hierarchy: sign-out leaves both connection and chat, no matter
+which chat is open. It uses the lower-level chart model to illustrate the graph.
 
 Keep changing data such as queries and counters in state fields. Use distinct states when
 allowed actions or work lifetimes change. The typed DSL derives graph IDs from state types;
-there is no separate phase-to-ID map. See the [typed DSL guide](actron-statechart/README.md#state-types-shared-by-graph-ui-and-recordings)
-for explicit graph declarations, shared context bindings, hierarchy and history.
-`typedStateMachine` remains useful when static transition structure is part of the model;
-behavior handlers use ordinary Kotlin and expose a conservative graph of possible targets.
+there is no separate phase-to-ID map.
 
 Declare a destination once, with an optional guard:
 

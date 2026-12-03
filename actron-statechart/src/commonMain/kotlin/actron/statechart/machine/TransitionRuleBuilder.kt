@@ -14,7 +14,7 @@ class TransitionRuleScope<C : Any> internal constructor(
 )
 
 /**
- * A declaration, not an action callback. Exactly one [target] is required. A guard runs before exit hooks.
+ * A declaration, not an action callback. Specify one [target] or [reenter]. A guard runs before exit hooks.
  * The target reads the context after exit hooks and supplies the complete destination value.
  */
 @ActronStoreDsl
@@ -28,7 +28,7 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any>
         private var condition: TransitionRuleScope<C>.(T) -> Boolean = { true }
 
         // A missing required declaration is a definition error, never a runtime fallback target.
-        private var complete: () -> RuleDestination<C, S, T> = { throw IllegalArgumentException("Exactly one target is required") }
+        private var complete: (StateId) -> RuleDestination<C, T> = { throw IllegalArgumentException("Specify exactly one target or reenter") }
 
         fun guard(predicate: TransitionRuleScope<C>.(T) -> Boolean) {
             require(declarations.add("guard")) { "guard is declared twice" }
@@ -39,14 +39,28 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any>
             destination(type = Target::class, factory = factory)
         }
 
+        /** Exits and re-enters the declaring state without replacing its data. */
+        fun reenter() {
+            declareDestination { source -> RuleDestination(source) { context, _ -> context } }
+        }
+
         @PublishedApi
         internal fun destination(
             type: KClass<out S>,
             factory: TransitionRuleScope<C>.(T) -> S,
         ) {
-            require(declarations.add("target")) { "target is declared twice" }
-            val id = reference(type)
-            complete = { RuleDestination(id = id, type = type, factory = factory) }
+            declareDestination {
+                RuleDestination(reference(type)) { context, input ->
+                    val target = factory(TransitionRuleScope(state = context), input)
+                    require(target::class == type) { "target must return its declared concrete type" }
+                    applyTarget(context, target)
+                }
+            }
+        }
+
+        private fun declareDestination(resolve: (StateId) -> RuleDestination<C, T>) {
+            require(declarations.add("destination")) { "Specify exactly one target or reenter" }
+            complete = resolve
         }
 
         @PublishedApi
@@ -55,9 +69,8 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any>
             trigger: Trigger,
             action: (Action) -> T,
         ) {
-            val destination = complete()
+            val destination = complete(delegate.source)
             val guard = condition
-            val write = applyTarget
             delegate.addDeclared(
                 target = destination.id,
                 trigger = trigger,
@@ -65,22 +78,15 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any>
                     DeclaredRule(
                         guarded = "guard" in declarations,
                         guard = { context, input -> guard(TransitionRuleScope(state = context), action(input)) },
-                        reduce = { context, input ->
-                            val scope = TransitionRuleScope(state = context)
-                            val event = action(input)
-                            val target = destination.factory(scope, event)
-                            require(target::class == destination.type) { "target must return its declared concrete type" }
-                            write(context, target)
-                        },
+                        reduce = { context, input -> destination.reduce(context, action(input)) },
                     ),
             )
         }
     }
 
-private class RuleDestination<C : Any, S : Any, T : Any>(
+private class RuleDestination<C : Any, T : Any>(
     val id: StateId,
-    val type: KClass<out S>,
-    val factory: TransitionRuleScope<C>.(T) -> S,
+    val reduce: (C, T) -> C,
 )
 
 internal class DeclaredRule<C : Any>(
