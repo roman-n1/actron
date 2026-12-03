@@ -31,7 +31,7 @@ interface SegmentStorage {
  * necessarily the disk); [close] flushes and releases the handle. Successful flush makes
  * complete frames visible to a fresh process on [FileSegmentStorage]. Buffered writes can be
  * lost when a process is killed. Neither flush nor close promises persistence through power
- * loss: the JVM implementation does not call `fsync`, and iOS uses `fflush`.
+ * loss: the JVM implementation does not call `fsync`, and Native uses `fflush`.
  */
 interface SegmentOutput : AutoCloseable {
     fun write(bytes: ByteArray)
@@ -57,8 +57,8 @@ data class SegmentInfo(
 
 /**
  * The file-system storage of the platform: the segments are files of [directory], created when
- * absent. JVM and Android use `java.io`, iOS the POSIX file API; JS and Wasm have no file system
- * and throw at construction.
+ * absent. JVM and Android use `java.io`; Native uses the host filesystem. JS and Wasm do
+ * not provide this built-in storage. Use [InMemorySegmentStorage] or a custom [SegmentStorage].
  */
 expect class FileSegmentStorage(
     directory: String,

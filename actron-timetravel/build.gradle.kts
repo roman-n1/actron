@@ -34,6 +34,20 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    iosX64()
+    macosArm64()
+    linuxX64()
+    linuxArm64()
+    mingwX64()
+    tvosArm64()
+    tvosSimulatorArm64()
+    watchosArm64()
+    watchosDeviceArm64()
+    watchosSimulatorArm64()
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmWasi {
+        wasmtime()
+    }
     jvm {
         attributes.attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 11)
         compilerOptions {

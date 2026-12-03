@@ -50,6 +50,10 @@ internal class Processing(
         resolution = ProcessingOutcome.Failed(error)
     }
 
+    fun cancel() {
+        resolution = ProcessingOutcome.Cancelled
+    }
+
     override fun recover(error: Throwable) {
         if (resolution !is ProcessingOutcome.Failed) resolution = ProcessingOutcome.Recovered(error, commits)
     }

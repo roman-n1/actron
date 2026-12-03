@@ -24,6 +24,17 @@ jobs:
           - {target: js, os: ubuntu-latest}
           - {target: wasm, os: ubuntu-latest}
           - {target: ios, os: macos-26}
+          - {target: iosX64, os: macos-26}
+          - {target: macosArm64, os: macos-26}
+          - {target: linuxX64, os: ubuntu-latest}
+          - {target: linuxArm64, os: ubuntu-latest}
+          - {target: mingwX64, os: windows-2025}
+          - {target: tvosArm64, os: macos-26}
+          - {target: tvosSimulatorArm64, os: macos-26}
+          - {target: watchosArm64, os: macos-26}
+          - {target: watchosDeviceArm64, os: macos-26}
+          - {target: watchosSimulatorArm64, os: macos-26}
+          - {target: wasmWasi, os: ubuntu-latest}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -48,8 +59,10 @@ jobs:
         with:
           python-version: '3.x'
       - name: Publish to isolated Maven repository and consume artifacts
+        shell: bash
         run: scripts/verify-published-consumer.sh ${{ matrix.target }}
         env:
+          PYTHON: python
           ACTRON_CONSUMER_JAVA11_HOME: ${{ steps.java11.outputs.path }}
       - uses: actions/upload-artifact@v4
         if: always()
