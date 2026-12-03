@@ -24,7 +24,7 @@ Android JVM is separate from deprecated Android Native targets. JVM desktop and 
 Native are also separate. `wasmWasi` runs without a browser; it is not `wasmJs`.
 Decompose 3.5 does not publish Linux, Windows Native, watchOS Device Arm64, or WASI
 variants. Compose and SDK adapters use their own upstream platform coverage; they are
-not required to use the machine runtime.
+not required to use the machine runtime. On WASI the default logger writes to stdout rather than Kermit.
 
 ## Journal storage
 
@@ -38,6 +38,10 @@ not change the journal format or promise persistence through a power cut.
 CI publishes each new variant to an isolated Maven repository, verifies its
 coordinates and payload, and compiles a separate consumer with no project dependency
 on Actron. It also runs the consumer on macOS Arm64, Linux x64, Windows
-x64, and Wasmtime. Linux Arm64, iOS x64, tvOS, and watchOS variants are compile-checked, not
+x64, and the Node.js WASI host. Linux Arm64, iOS x64, tvOS, and watchOS variants are compile-checked, not
 run on devices; iOS Arm64 Simulator keeps its existing test job. The release workflow
 checks the same artifacts before uploading the unsigned Maven repository.
+
+The WASI checks use Node.js, not the browser or Wasm JS. During verification the
+same WASI test binary passed consistently on Node.js but intermittently trapped
+on Wasmtime 46.0.1. The target remains Wasm WASI; this is a test host choice.

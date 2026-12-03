@@ -45,7 +45,7 @@ kotlin {
     watchosSimulatorArm64()
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmWasi {
-        wasmtime()
+        nodejs()
     }
     jvm {
         attributes.attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 11)

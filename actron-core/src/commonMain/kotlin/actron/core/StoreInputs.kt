@@ -98,6 +98,7 @@ internal class StoreInputs<S : State, A : Action, E : Event>(
         val outer = processing
         val current = Processing(input, ++ordinal)
         processing = current
+        var result: () -> ProcessingOutcome = current::outcome
         try {
             // A probe (or a rethrowing exception handler) can abort this boundary too.
             // It still owes the input a terminal trace and must release pending work.
@@ -105,11 +106,12 @@ internal class StoreInputs<S : State, A : Action, E : Event>(
             block()
         } catch (t: Throwable) {
             val closed = t is CancellationException && !currentCoroutineContext().isActive
-            if (closed) current.cancel() else current.fail(t.boundaryCause())
+            val failed = if (closed) ProcessingOutcome.Cancelled else ProcessingOutcome.Failed(t.boundaryCause())
+            result = { failed }
             throw t
         } finally {
             processing = outer
-            val outcome = current.outcome()
+            val outcome = result()
             pending.update { it - 1 }
             trace { StoreTrace.ProcessingFinished(current.input, current.ordinal, outcome) }
         }

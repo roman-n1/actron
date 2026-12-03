@@ -50,7 +50,7 @@ kotlin {
 
         "wasmWasi" -> {
             @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-            wasmWasi { wasmtime() }
+            wasmWasi { nodejs() }
         }
 
         else -> {
