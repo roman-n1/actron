@@ -41,7 +41,6 @@ fun restorableWeatherRoot(
     return RestorableComponent(context, "weather", "1", definitions, uiContext) { child ->
         WeatherRootComponent(
             child,
-            uiContext,
             DefaultCitySearchComponentFactory(cities, uiContext, uiContext, { WeatherSettingsButton(settings::open) }, history.recording()),
             DefaultCityWeatherComponentFactory(weather, hourly, uiContext, uiContext, history::weatherRecordings),
         )

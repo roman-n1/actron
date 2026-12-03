@@ -42,7 +42,6 @@ class WeatherProductionUiTest {
                     val machineContext = Dispatchers.Default.limitedParallelism(1)
                     WeatherRootComponent(
                         componentContext = context,
-                        uiContext = uiContext,
                         searchFactory =
                             DefaultCitySearchComponentFactory(
                                 repository = LocalCitySearchRepository,

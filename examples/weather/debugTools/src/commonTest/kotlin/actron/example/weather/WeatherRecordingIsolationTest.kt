@@ -49,7 +49,7 @@ class WeatherRecordingIsolationTest {
                 testScheduler.runCurrent()
                 val component =
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance as CitySearchComponent
                 component.onUiEvent(CitySearchIntent.QueryChanged("Live account"))
                 testScheduler.runCurrent()
@@ -70,7 +70,7 @@ class WeatherRecordingIsolationTest {
                 assertSame(
                     component,
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
                 assertEquals(state, component.state.value)
@@ -78,7 +78,7 @@ class WeatherRecordingIsolationTest {
                 assertSame(
                     component,
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
             } finally {

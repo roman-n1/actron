@@ -2,14 +2,12 @@
 
 package actron.example.weather
 
-import actron.example.weather.core.component.ParentBridge
 import actron.example.weather.feature.cities.presentation.CitySearchComponent
 import actron.example.weather.feature.cities.presentation.CitySearchControls
 import actron.example.weather.feature.cities.presentation.CitySearchIntent
 import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.cities.presentation.CitySearchState
 import actron.example.weather.feature.cities.presentation.CitySearchUiState
-import actron.example.weather.feature.cities.presentation.DefaultCitySearchComponent
 import actron.statechart.machine.MachineClock
 import actron.statechart.machine.MachineStore
 import com.arkivanov.decompose.DefaultComponentContext
@@ -38,9 +36,9 @@ class CitySearchComponentStateTest {
                     coroutineContext = coroutineContext,
                 )
             val component: CitySearchComponent =
-                DefaultCitySearchComponent(
+                CitySearchComponent(
                     componentContext = DefaultComponentContext(lifecycle),
-                    endpoint = ParentBridge<Nothing, CitySearchComponent.News>().endpoint,
+                    onCitySelected = {},
                     coroutineContext = coroutineContext,
                     store = store,
                     settingsAction = {},

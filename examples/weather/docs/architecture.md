@@ -24,7 +24,7 @@ For search, the concrete chain is:
 
 1. `CitySearchScreen` emits `CitySearchIntent.QueryChanged`.
 2. The presentation mapper translates the intent into `CitySearchAction.ChangeQuery`;
-   `DefaultCitySearchComponent.onUiEvent` executes the resulting dispatch command. It never
+   `CitySearchComponent.onUiEvent` executes the resulting dispatch command. It never
    assigns the feature state itself.
 3. `MachineStore` processes the input sequentially against its current snapshot. The machine
    returns updated data, state transitions and descriptions of commands/timers to execute.
@@ -33,8 +33,8 @@ For search, the concrete chain is:
    presentation mapper. Compose renders that UI model without seeing `MachineSnapshot` or
    `CitySearchState`.
 
-The root runs stores and their entry coroutines on `Dispatchers.Default`. Navigation and UI collection run on Main.
-The host can override `machineContext` and `uiContext` independently. Suspending search runs in the entry coroutine;
+The factories take separate machine and UI contexts. Store callbacks run on the Store context;
+components forward selection and Back on the UI context, which owns the Decompose stack. Suspending search runs in the entry coroutine;
 reducers and guards must remain quick and deterministic. Configuring a different processor does
 not make synchronous blocking work in a reducer appropriate. See the library's
 [threading contract](../../../doc/guides/machine-mvi.md) for dispatcher and UI-collection details.
@@ -132,9 +132,9 @@ projection; it does not coordinate checkpoints or create another owner of live s
 ## Components and lifetime
 
 [WeatherRootComponent.kt](../shared/src/commonMain/kotlin/actron/example/weather/app/root/WeatherRootComponent.kt)
-creates the Decompose stack and feature factories. Selection/back events travel through the
-example's `ParentBridge`/`BridgeEndpoint` to the root; they are not Actron actions controlling
-navigation. `BaseComponent.Render()` and `StackComponent` render the active child.
+creates and renders the Decompose stack with `subscribeAsState()`. Each feature observes its
+Store events for the component lifecycle and calls the root on the UI dispatcher. The root
+handles selection and Back; neither feature owns the stack.
 
 [MachineInstance.kt](../../../actron-decompose/src/commonMain/kotlin/actron/decompose/MachineInstance.kt)
 owns the Store and its coroutine scope, starts it after construction and closes/cancels it on
@@ -194,23 +194,11 @@ debug modules in debug/test dependencies. The reusable library owns machine beha
 owns navigation, lifecycle adapters, display projections and platform file access.
 
 
-## Cohesion and the KMP Messenger comparison
-
-This comparison uses the local `kmp_messenger_1` sources inspected on 2026-10-25:
-`core/navigation` (`BaseComponent`, `StackComponent`, `Bridge`), Home's child bridges/factories,
-and `ContactDetailFeatureGraph` under `feature/contact-detail/impl`.
-
-| Boundary | KMP Messenger | Weather |
-| --- | --- | --- |
-| Navigation | Decompose components, parent-owned bridges, child factories | The same pattern for search and weather; root handles selection/back |
-| Feature state | A feature owns its state and exposes a component contract | Each Actron Store is the only live feature-state writer; UI models are projections |
-| Creation and lifetime | Factories/feature graphs assemble dependencies; lifecycle releases component work | App factories retain Store owners; components cancel only their own bridge scope |
-| Diagnostics | Shell/tooling integrations sit outside feature contracts | Recording, display projections and file adapters live only in `debugTools` |
-| Dependency size | Multiple feature API/implementation modules and substantial feature graphs | One production module, an optional debug module and two feature factories; no DI framework |
+## Responsibility boundaries
 
 The reusable `core` has no dependency on either feature or application composition. Feature
 presentation does not depend on `WeatherHistory`, application recording types or the sibling
-feature. Its component receives its Store and a bridge endpoint. The search toolbar receives
+feature. Its component receives its Store and a navigation callback. The search toolbar receives
 an explicit composable settings slot; the app shell owns settings visibility. There is no diagnostic
 composition-local to discover from feature code.
 

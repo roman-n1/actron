@@ -46,14 +46,14 @@ class WeatherProcessRestoreTest {
             testScheduler.runCurrent()
             assertIs<CitySearchComponent>(
                 root
-                    .getChildStack()
+                    .stack
                     .value.active.instance,
             ).onUiEvent(demoCities[0].toSearchSelection())
             testScheduler.runCurrent()
             val weather =
                 assertIs<CityWeatherComponent>(
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
             assertTrue(
@@ -77,7 +77,7 @@ class WeatherProcessRestoreTest {
             val restoredWeather =
                 assertIs<CityWeatherComponent>(
                     restored
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 ).state.value
             assertEquals(expected.city, restoredWeather.city)
