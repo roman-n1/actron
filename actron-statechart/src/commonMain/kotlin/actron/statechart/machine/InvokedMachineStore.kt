@@ -36,6 +36,8 @@ interface InvokedMachineStore<PC : Any, PA : Action, PCMD : Any, PE : Event, CC 
 
     /** Child events are routed inside the composition. Parent effects are exposed here. */
     override val event: Flow<PE>
+
+    @Deprecated("Use pendingEffects.", ReplaceWith("pendingEffects", "actron.statechart.machine.pendingEffects"))
     val mailbox: EffectMailbox<PE>
 
     override fun start()
@@ -153,6 +155,8 @@ private class InvocationStoreImpl<PC : Any, PA : Action, PCMD : Any, PE : Event,
     override val state: StateFlow<InvocationSnapshot<PC, CC>> = mutableState.asStateFlow()
     private val effects = MailboxImpl(mailboxConfig, execution, ::report)
     override val event: Flow<PE> get() = effects.transient
+
+    @Deprecated("Use pendingEffects.")
     override val mailbox: EffectMailbox<PE> get() = effects
     private var started = false
     private val parent = InvocationSide(initial.parent.snapshot, initial.parent.lanes, parentHandler, parentRecovery, execution, clock, ::post, { input -> process(InvocationInput.Parent(input)) }, ::report, machine.parent.activities)

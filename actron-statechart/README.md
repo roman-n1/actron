@@ -424,15 +424,9 @@ What holds:
   **5.0 alpha migration:** `Admission.Closed` is a new sealed outcome. Add a terminal closed
   branch to exhaustive `when (admission)` expressions compiled against an earlier unreleased
   alpha. Capacity rejection remains `Rejected(pending, limit)`; closure is not backpressure.
-- Effects reach the UI through `store.event` (transient: delivered to whoever collects now, or
-  lost) or, when `MailboxConfig.policy` says `Retained` or `Latest(key)`, through
-  `store.mailbox`: they wait there, with their `EffectId`, until a subscriber of
-  `mailbox.subscribe()` acknowledges the `Delivery`; a subscriber that goes away hands what it
-  was handling to the next one, up to the policy's `maxAttempts` (then the effect is discarded
-  as `Exhausted`), `Latest` keeps only the newest of its key, the mailbox is bounded, and the
-  pending effects are in the checkpoint. `session.effectsOf(id)` journals what the mailbox
-  does. See the [ADR](../doc/internal/adr/2026-09-30-effect-mailbox.md); in Compose, the
-  subscription is `MailboxEffect` (below).
+- Effects reach the UI either through `store.event` (transient: delivered to current
+  collectors, not replayed) or through `store.pendingEffects` (opt-in retention). See
+  [effect policies and Compose collection](#effects-in-compose).
 - Closing a store with commands unfinished tells its observers once (`onClosed`): which never
   started and which were cancelled; `session.decisionsOf(id)` journals it as `CommandsAbandoned`.
 - A `MachineGroup` joins stores that talk to each other: `route(from, to, map)` delivers a
@@ -488,35 +482,26 @@ pagination transport.
 
 ### Effects in Compose
 
-Retained effects survive screen recreation with a live Store. `StateSaver` does not persist
-the mailbox across process death. For that boundary, keep a pending business intent in durable
-domain context and use a stable business id for idempotent handling. The
-[archived durable outbox example](https://github.com/roman-n1/actron/blob/bb173b88/examples/durable-effects/README.md) uses real process crashes to
-check effect/acknowledgement ordering and explains the required external transaction boundary.
+The default `EffectPolicy.Transient` delivers to current `store.event` collectors only. To
+keep an effect while the UI is absent, choose `EffectPolicy.Retained(...)` or `EffectPolicy.Latest(key)`
+in `MailboxConfig.policy` at Store creation. `Latest` replaces older waiting effects of the same
+key. Capacity is bounded by `MailboxConfig.maxRetained`; effects may also be discarded when
+their retry budget is exhausted.
 
-[actron-statechart-compose](../actron-statechart-compose/README.md) subscribes a composition to the
-mailbox: `MailboxEffect(store.mailbox) { delivery -> … }` runs the block for each `Delivery`, one
-at a time, oldest first, and the block acknowledges it once the UI did what the effect asked. The
-subscription lives as long as the composition: what was queued before it entered is delivered
-when it enters; what it was handling when it left, unacknowledged, comes back to the next
-subscriber with `attempt + 1`, up to the policy's budget. One `MailboxEffect` per mailbox at a
-time, at the screen that owns the store, handling every kind of retained effect with a `when`.
-The UI model is `viewStore.select { it.toUiModel() }` from `actron-compose`.
+Import `actron.statechart.machine.pendingEffects` to access the Store's `PendingEffects<E>`.
+Call `store.pendingEffects.subscribe()` to collect deliveries without Compose; acknowledge each
+one after handling it. The Compose equivalent is
+[`CollectPendingEffects(store.pendingEffects)`](../actron-statechart-compose/README.md#collect-and-acknowledge).
+If a collector leaves an effect unacknowledged while the Store is alive, it can reach another
+collector with a higher attempt count. This is not exactly-once delivery.
+`session.effectsOf(id)` journals delivery attempts, acknowledgements and discards.
 
-```kotlin
-@Composable
-fun ChatScreen(store: MachineStore<ChatContext, ChatAction, ChatCommand, ChatEffect>, navigator: Navigator) {
-    val viewStore = rememberViewStore(store)
-    val uiModel = viewStore.select { it.toUiModel() }
-    MailboxEffect(store.mailbox) { delivery ->
-        when (val effect = delivery.event) {
-            is ChatEffect.OpenThread -> navigator.open(effect.threadId)
-        }
-        delivery.acknowledge()
-    }
-    ChatContent(uiModel, onSend = { viewStore.dispatch(ChatAction.Send(it)) })
-}
-```
+Pending effects are represented in the executor checkpoint, but `StateSaver` only saves
+the machine snapshot. Do not rely on this API for delivery across process death. For that
+boundary, persist a business intent and use a stable business ID for idempotent handling.
+The [historical ADR](../doc/internal/adr/2026-09-30-effect-mailbox.md) describes the original
+policy design. See the [migration table](../actron-statechart-compose/README.md#migration)
+for the previous public names; configuration and checkpoint type names are unchanged.
 
 ### MachineStore runtime ownership
 
@@ -879,10 +864,10 @@ The child handle is typed and must be invoked in exactly one owner state. No own
 routing key or action cast is required. The DSL returns a pure `InvokedMachine`; run it with
 `InvokedMachineStore(composition, context, parentHandler, childHandler, scope)` and call `start()`.
 
-The executor implements the core `Store` interface and owns one ordered mailbox and one
+The executor implements the core `Store` interface and owns one ordered input queue and one
 `StateFlow<InvocationSnapshot>`. Start explicitly or dispatch; collecting alone does not start
 work. Use `admit(action)` when the caller needs an accepted/closed result. Concurrent
-parent actions, owner-qualified child actions, command results and timers enter that mailbox.
+parent actions, owner-qualified child actions, command results and timers enter that queue.
 It commits an entire composite decision before starting IO, preserves lane policies, cancels
 child work on exit/reentry, and rejects stale child inputs. Feedback routes settle atomically:
 commands from transient states that disappeared during routing never start. A failed child
@@ -891,7 +876,7 @@ start rolls back the parent and is reported through `onError`.
 Use `dispatch(action)` for parent input and `dispatchChild(owner, action)` for input from a
 specific child instance. `dispatchAndAwait` waits for a parent action to be decided, not for its
 IO to finish. `checkpoint()` captures both sides at one message boundary and clock instant.
-Inputs receive logical time when decided. The mailbox is unbounded; close may discard accepted inputs. The host owns the supplied scope
+Inputs receive logical time when decided. The input queue is unbounded; close may discard accepted inputs. The host owns the supplied scope
 and any dedicated dispatcher. `coroutineContext` selects sequential decision processing;
 commands use `scope`. Dispatcher pools serialize decisions without pinning a physical thread.
 UI collectors choose their own UI context. `Dispatchers.Unconfined` is rejected for command
@@ -900,7 +885,8 @@ execution. `close()` cancels commands, timers, recovery waits and pending checkp
 `resumeInvokedMachineStore` restores an unstarted executor from an `InvocationCheckpoint`.
 It retains context, ownership, lanes and remaining timer delays without repeating entry hooks.
 `parentRecovery` and `childRecovery` select how previously running commands resume. Child events
-route internally through the composition; parent effects are exposed as `event`/`mailbox`.
+route internally through the composition; parent effects are exposed as `event` and
+`pendingEffects` according to their delivery policy.
 There is one child per composition, matching the existing invocation DSL contract.
 For versioned serialization and `save(store)` / `resume(saved, ...)`, see
 [invocation persistence](../actron-timetravel/README.md#invoked-parent-and-child).
@@ -1070,7 +1056,7 @@ When replacing a live executor, close the old one and
 discard stale callbacks before installing the replacement.
 
 Commands have **at-least-once** semantics on restart: use restartable handlers, such as read-only
-queries. This does not reconstruct accepted mailbox inputs or replay transient effects.
+queries. This does not reconstruct accepted queued inputs or replay transient effects.
 Checkpoints with ending commands or unacknowledged effects are rejected. Definition/version
 and machine invariants are checked. Application navigation is restored by the host.
 

@@ -63,10 +63,8 @@ interface MachineStore<C : Any, A : Action, CMD : Any, E : Event> : Store<Machin
         action: A,
     ): Admission
 
-    /**
-     * The retained mailbox of the effects whose [EffectPolicy] keeps them; [Store.event] carries
-     * the transient ones. See [EffectMailbox].
-     */
+    /** Legacy access to the Store's [pendingEffects]. */
+    @Deprecated("Use pendingEffects.", ReplaceWith("pendingEffects", "actron.statechart.machine.pendingEffects"))
     val mailbox: EffectMailbox<E>
 
     /**
@@ -363,6 +361,7 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
 
     override val event: Flow<E> get() = mailboxImpl.transient
 
+    @Deprecated("Use pendingEffects.")
     override val mailbox: EffectMailbox<E> get() = mailboxImpl
 
     override val currentState: MachineSnapshot<C> get() = inner.currentState

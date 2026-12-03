@@ -33,6 +33,13 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
   Cancellation propagates on exit or close. The Store validates results against the activation.
   An unfinished Loading entry can restart its read. Declare debounce and deadlines with
   `after` so a checkpoint retains the remaining duration. Use `event` for one-time outputs.
+- Consume transient outputs with `store.event`. When a live Store should retain an effect
+  across UI recreation, configure the policy with `mailbox = MailboxConfig(...)` and consume
+  `store.pendingEffects` (import `actron.statechart.machine.pendingEffects`), or use
+  `CollectPendingEffects(store.pendingEffects)` from `actron.statechart.compose`. Acknowledge only
+  after handling. Expect possible redelivery and policy-driven discard; do not claim exactly-once
+  delivery or persistence across process death. Older versions use `EffectMailbox`, `store.mailbox`,
+  and `MailboxEffect`; use the names in the consumer's resolved version.
 - Use `typedStateMachine` for explicit static graph declarations, hierarchy/history and chart
   timers. Its `internal<Action>` updates avoid exit/re-entry. Behavior graphs conservatively
   include possible targets; arbitrary Kotlin control flow is not exact static reachability.

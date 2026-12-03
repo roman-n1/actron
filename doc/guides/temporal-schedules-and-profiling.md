@@ -177,7 +177,8 @@ For an existing checkpoint, create a **new** profiler, call
 `profiler.beginAt(checkpoint.snapshot)` before starting, and attach the same observer,
 wrapped handler and `profileWith` block to `resumeMachineStore`. Restoration begins
 a new measurement window; it cannot recover elapsed wall time from a checkpoint.
-Both factories accept admission, mailbox and Store configuration.
+Both factories accept admission and Store configuration, plus the `mailbox` argument
+(`MailboxConfig`) for pending-effect retention policy.
 
 `profiler.snapshot()` returns immutable aggregate data:
 

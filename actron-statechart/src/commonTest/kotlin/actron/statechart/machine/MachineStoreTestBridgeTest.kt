@@ -188,7 +188,7 @@ class MachineStoreTestBridgeTest {
             assertEquals(listOf<Ev>(Ev.Started, Ev.Done), recorder.events, "the transient and the retained effect alike, in decision order")
             assertEquals(
                 listOf<Ev>(Ev.Done),
-                h.store.mailbox.pending
+                h.store.pendingEffects.pending
                     .map { it.event },
                 "the retained one still waits in the mailbox",
             )

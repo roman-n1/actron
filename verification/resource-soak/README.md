@@ -1,7 +1,7 @@
 # Device resource budgets
 
 An unpublished KMP verification harness for resource growth, queues and commit latency across
-many `MachineStore` and `RecordingSession` lifetimes. It uses the production Store, mailbox,
+many `MachineStore` and `RecordingSession` lifetimes. It uses the production Store, pending-effect delivery,
 timer/command executor, journal writer and file sink. It does not add library API or Time Travel
 dependencies.
 
@@ -45,7 +45,7 @@ and requires zero owned workers after close. The common implementation is
   at most 64 messages; there is no unbounded model history. Bursts deliberately exceed the
   admission capacity of 32 pending actions per Store.
 - A timer transitions every 100 ms. Entry starts a real cancellable command that waits 40 ms,
-  and emits a retained render effect. State collectors and mailbox subscribers represent screen
+  and emits a retained render effect. State collectors and pending-effect subscribers represent screen
   consumers; one subscriber repeatedly leaves and reenters while effects are pending. This
   measures subscriptions and Store lifetime, not rendered Compose frames or frame jank.
 - Recording alternates on/off between batches. With recording on, a production
@@ -59,7 +59,7 @@ and requires zero owned workers after close. The common implementation is
   not claim that an emulator's virtual disk matches a phone's flash storage.
 - Each batch stops producers, waits for every accepted message to commit, closes Stores,
   awaits all owned Store/subscriber/command jobs, drains the recording, closes the sink,
-  joins the writer, and terminates both owned dispatcher pools. Pending Store inputs, active commands, mailbox effects, child jobs and
+  joins the writer, and terminates both owned dispatcher pools. Pending Store inputs, active commands, pending effects, child jobs and
   file outputs must all be zero after teardown. Batch directories are deleted. External sources
   are outside this workload (`sourceCount=0`); their lifecycle has separate contract tests.
 
@@ -81,7 +81,7 @@ batch. Rejected offers do not enter latency percentiles.
 | p99 commit latency | 1,000,000 µs (1 s) |
 | Accepted in-flight high water | At most 33 per Store: 32 waiting plus one processing |
 | Sampled core pending inputs | At most 40: admission allowance plus bounded timer/command traffic |
-| Sampled pending mailbox | At most 16 per Store |
+| Sampled pending effects | At most 16 per Store |
 | Sampled retained journal | At most 4000 |
 | Configured writer queue | 256; exact occupancy is not exposed by `RecordingSession` |
 | Active sink calls | At most one |
@@ -90,7 +90,7 @@ batch. Rejected offers do not enter latency percentiles.
 | OS-thread plateau growth | At most 16 threads |
 | After-close resource counters | Zero |
 
-The in-flight, pending-input, mailbox and retained-record peaks are **sampled** and may miss a
+The in-flight, pending-input, pending-effect and retained-record peaks are **sampled** and may miss a
 brief peak. `StoreInternalApi.awaitIdle(Duration.ZERO)` samples actual core pending inputs;
 in-flight uses offer/commit bookkeeping. Writer concurrency is measured; the writer queue's
 configured bound and its real drop counts are reported. No derived rate is presented as an

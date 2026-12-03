@@ -13,7 +13,7 @@ Read only the modules relevant to the task. This map explains boundaries, not ev
 | Logging a Store | `actron-logging` |
 | Runtime test helpers for Stores and machines | `actron-test`; machine scenarios belong in the module below |
 | Application reducer: our StateChart Machine, typed DSL, hierarchy, parallel states, invoke, executor | `actron-statechart` |
-| Deliver retained machine effects in Compose | `actron-statechart-compose` |
+| Collect and acknowledge pending machine effects in Compose | `actron-statechart-compose` |
 | Scripted machine commands, virtual clocks, coverage, exploration | `actron-statechart-test`; test dependencies only |
 | Checkpoint codecs/restoration without debug tooling | `actron-persistence` |
 | Bounded recording, replay and branching | `actron-timetravel` |

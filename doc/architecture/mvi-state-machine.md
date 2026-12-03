@@ -59,9 +59,11 @@ functions must not read a clock or mutate repository-owned collections.
 Weather maps selection/back outputs into its existing parent bridge; routing is outside the reducer.
 `observeEvent(lifecycle)` registers before returning, cancels on lifecycle destruction and does not
 replay historical events. Attach it before dispatch. The transient event stream is a no-replay
-SharedFlow: no subscriber means no durable delivery; it is not exactly-once storage. Existing
-mailbox retained/acknowledged policies serve flows requiring stronger delivery semantics.
-A slow subscriber can backpressure emission; transient staging is not a durable bounded log.
+SharedFlow: no subscriber means no delivery. A slow subscriber can backpressure emission;
+transient staging is not a durable bounded log. Use `store.pendingEffects` for effects with
+an opt-in retention policy and acknowledge them after handling. Unacknowledged effects can
+be redelivered while the Store stays alive; this is not exactly-once delivery or a
+process-death guarantee.
 
 `present` owns neither jobs nor mutable domain state. Its StateFlow projections read source values
 and collectors own subscriptions. Compose uses `collectAsUiState`; component output observation

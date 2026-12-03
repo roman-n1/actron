@@ -102,7 +102,7 @@ class EffectMailboxStormTest {
                             while (acknowledgedCount.value < total) {
                                 // A subscriber lives a few milliseconds: it takes effects, acknowledges some, and dies with the rest in hand.
                                 withTimeoutOrNull(Random.nextLong(3, 15).milliseconds) {
-                                    store.mailbox.subscribe().collect { delivery ->
+                                    store.pendingEffects.subscribe().collect { delivery ->
                                         deliveries.update { it + 1 }
                                         delay(Random.nextLong(0, 2).milliseconds)
                                         if (Random.nextInt(10) < 7 && delivery.acknowledge()) {
@@ -117,7 +117,7 @@ class EffectMailboxStormTest {
                     withTimeout(60_000) { acknowledgedCount.first { it == total } }
                 }
             }
-            val pending = store.mailbox.pending
+            val pending = store.pendingEffects.pending
             store.close()
             session.close()
             executionScope.cancel()

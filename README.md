@@ -144,6 +144,11 @@ action should emit an event without restarting the state. A screen with no event
 `on<WeatherScreenAction.Refresh> { target { state } }` on that release, or use a
 [local Actron checkout](#installation) to try `reenter()`.
 
+Use `store.event` for transient events. If the UI must still handle an effect after recreation
+while the Store stays alive, opt into retention and use
+[`CollectPendingEffects(store.pendingEffects)`](actron-statechart-compose/README.md#collect-and-acknowledge).
+Your handler acknowledges the effect after handling it. The linked guide covers older versions.
+
 For a first rollout in an existing app, see the [integration guide](doc/guides/integrating-actron.md).
 
 ## Component lifetime
@@ -342,7 +347,7 @@ Every library module has its own README with setup, examples and its contract.
 | [actron-logging](actron-logging/README.md) | Store logging and structured journal output |
 | [actron-test](actron-test/README.md) | Await processing, record states/events and diagnose handlers |
 | [actron-statechart](actron-statechart/README.md) | Declarative model, validation, diagrams, chart runtime and pure Machines |
-| [actron-statechart-compose](actron-statechart-compose/README.md) | Retained Machine effects delivered to Compose |
+| [actron-statechart-compose](actron-statechart-compose/README.md) | Collect pending effects in Compose |
 | [actron-statechart-test](actron-statechart-test/README.md) | Scripted/generated scenarios, data and rules DSL, virtual time and coverage |
 | [actron-timetravel-test](actron-timetravel-test/README.md) | Optional export of generated test traces as view-only recordings |
 | [actron-diagnostics](actron-diagnostics/README.md) | KMP causal traces for decisions, commands, timers and bridge effects |
