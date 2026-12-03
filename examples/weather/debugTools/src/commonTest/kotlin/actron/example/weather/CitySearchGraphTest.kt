@@ -17,7 +17,7 @@ class CitySearchGraphTest {
     @Test
     fun graphContainsOnlyDeclaredBusinessEdges() {
         val edges = CitySearchMachine.create { awaitCancellation() }.chart.transitions
-        assertEquals(expected = 10, actual = edges.size)
+        assertEquals(expected = 11, actual = edges.size)
         assertEquals(expected = 2, actual = edges.count { it.trigger == Trigger.Eventless })
         assertEquals(expected = 1, actual = edges.count { it.trigger is Trigger.After })
         val actions =
@@ -25,7 +25,20 @@ class CitySearchGraphTest {
                 val trigger = edge.trigger as Trigger.OnAction
                 "${edge.source.value}:${trigger.matcher.name}->${edge.target.value}"
             }
-        assertEquals(expected = setOf("Idle:ChangeQuery->QueryChanged", "Debouncing:ChangeQuery->QueryChanged", "Loading:ChangeQuery->QueryChanged", "Success:ChangeQuery->QueryChanged", "Error:ChangeQuery->QueryChanged", "Loading:Found->Success", "Loading:Failed->Error"), actual = actions.toSet())
+        assertEquals(
+            expected =
+                setOf(
+                    "Idle:ChangeQuery->QueryChanged",
+                    "Debouncing:ChangeQuery->QueryChanged",
+                    "Loading:ChangeQuery->QueryChanged",
+                    "Success:ChangeQuery->QueryChanged",
+                    "Error:ChangeQuery->QueryChanged",
+                    "Loading:Found->Success",
+                    "Loading:Failed->Error",
+                    "Error:Retry->QueryChanged",
+                ),
+            actual = actions.toSet(),
+        )
     }
 
     @Test

@@ -13,8 +13,8 @@ val store = componentContext.sessionMachine(
 )
 val presentation = store.present(
     stateMapper = { it.toUiState() },
-    actionMapper = UiActionMapper<CitySearchIntent, CitySearchState, CitySearchAction> { event, state, dispatch ->
-        event.toAction(state, dispatch)
+    actionMapper = UiActionMapper<CitySearchIntent, CitySearchState, CitySearchAction> { event, _, dispatch ->
+        dispatch(event.toAction())
     },
 )
 ```

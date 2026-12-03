@@ -29,7 +29,7 @@ class CitySearchComponent(
     private val presentation =
         store.present(
             stateMapper = { it.toUiState() },
-            actionMapper = UiActionMapper<CitySearchIntent, CitySearchState, CitySearchAction> { event, state, dispatch -> dispatch(event.toAction(state)) },
+            actionMapper = UiActionMapper<CitySearchIntent, CitySearchState, CitySearchAction> { event, _, dispatch -> dispatch(event.toAction()) },
         )
     val state: StateFlow<CitySearchUiState> = presentation.state
 
