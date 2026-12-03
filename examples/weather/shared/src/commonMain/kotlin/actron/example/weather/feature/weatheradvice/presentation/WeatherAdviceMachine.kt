@@ -90,7 +90,7 @@ object WeatherAdviceMachine {
                 on<WeatherAdviceAction.Refresh> { target { WeatherAdviceState.Loading(state.city) } }
             }
             state<WeatherAdviceState.Loading> {
-                on<WeatherAdviceAction.Refresh> { target { WeatherAdviceState.Loading(state.city) } }
+                on<WeatherAdviceAction.Refresh> { reenter() }
                 onEnter {
                     val result =
                         requestAction<WeatherAdviceAction>(onFailure = { WeatherAdviceAction.Failed(it.message ?: "Advice request failed") }) {

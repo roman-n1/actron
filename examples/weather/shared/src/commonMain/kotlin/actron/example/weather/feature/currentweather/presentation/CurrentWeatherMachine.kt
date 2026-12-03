@@ -73,7 +73,7 @@ object CurrentWeatherMachine {
                 on<CurrentWeatherAction.Refresh> { target { CurrentWeatherState.Loading(state.city) } }
             }
             state<CurrentWeatherState.Loading> {
-                on<CurrentWeatherAction.Refresh> { target { CurrentWeatherState.Loading(state.city) } }
+                on<CurrentWeatherAction.Refresh> { reenter() }
                 onEnter {
                     val result =
                         requestAction<CurrentWeatherAction>(onFailure = { CurrentWeatherAction.Failed(it.message ?: "Weather request failed") }) {

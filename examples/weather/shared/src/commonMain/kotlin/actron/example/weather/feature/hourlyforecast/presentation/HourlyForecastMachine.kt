@@ -76,8 +76,8 @@ object HourlyForecastMachine {
                 on<HourlyForecastAction.Retry> { target { HourlyForecastState.Loading(state.city) } }
             }
             state<HourlyForecastState.Loading> {
-                on<HourlyForecastAction.Refresh> { target { HourlyForecastState.Loading(state.city) } }
-                on<HourlyForecastAction.Retry> { target { HourlyForecastState.Loading(state.city) } }
+                on<HourlyForecastAction.Refresh> { reenter() }
+                on<HourlyForecastAction.Retry> { reenter() }
                 onEnter {
                     val result =
                         requestAction<HourlyForecastAction>(onFailure = { HourlyForecastAction.Failed(it.message ?: "Could not load hourly forecast") }) {

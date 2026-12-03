@@ -51,7 +51,7 @@ object CityWeatherMachine {
                 onEvent<WeatherScreenAction.DismissAdvice> { _, _ -> WeatherScreenEvent.DismissAdviceRequested }
                 onEvent<WeatherScreenAction.Back> { _, _ -> WeatherScreenEvent.BackRequested }
                 onEnter { event(WeatherScreenEvent.RefreshChildren) }
-                on<WeatherScreenAction.Refresh> { target { state } }
+                on<WeatherScreenAction.Refresh> { reenter() }
             }
         }
 }
