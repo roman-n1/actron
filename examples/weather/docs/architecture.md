@@ -23,9 +23,8 @@ flowchart LR
 For search, the concrete chain is:
 
 1. `CitySearchScreen` emits `CitySearchIntent.QueryChanged`.
-2. The presentation mapper translates the intent into `CitySearchAction.ChangeQuery`;
-   `CitySearchComponent.onUiEvent` executes the resulting dispatch command. It never
-   assigns the feature state itself.
+2. The presentation mapper converts the intent to `CitySearchAction.ChangeQuery` and forwards
+   it to the Store. It does not decide what state comes next.
 3. `MachineStore` processes the input sequentially against its current snapshot. The machine
    returns updated data, state transitions and descriptions of commands/timers to execute.
 4. The Loading entry calls `repository.search` and dispatches `Found` or `Failed` through the queue.
@@ -85,7 +84,9 @@ the debounce. Clearing enters `Idle`, with no pending search and no displayed re
 
 The new `Loading.onEnter` calls the injected repository directly.
 The HTTP client owns the request deadline. A repository failure enters the retryable Error state.
-The entry rethrows cancellation so it reaches the suspended repository call.
+The entry rethrows cancellation so it reaches the suspended repository call. Retry is an action
+without a query payload: only Error handles it, using the Store's committed query. If an edit
+has already left Error, a queued Retry cannot replace that newer query.
 
 Entry activation checks and the `Found`/`Failed` revision guards are an additional defense
 for already queued results or callbacks outside the entry coroutine. A test that deliberately
@@ -254,15 +255,16 @@ on core/statechart and Decompose, and has no time-travel, persistence-codec or C
 
 ## Declared screen transitions
 
-Search v16 uses `screenMachine` with `guard / target` declarations. Its ten
-edges include actions, two automatic choices and one debounce timer. The graph is available before
+Search uses `screenMachine` with `guard / target` declarations. Its edges
+include actions, two automatic choices and one debounce timer. The graph is available before
 execution; rejected and accepted guards are recorded by the same engine that chooses transitions.
 `target` infers the destination type from its factory, so Success is not written twice.
 Each target carries the current query and revision into the next state. Only a query edit advances the revision.
 
 This changes search continuation from v12: debounce retains its remaining delay,
 and QueryChanged settles within the edit decision instead of publishing a separate entry result.
-Definition version 16 resumes unfinished entry work and rejects earlier city-search checkpoints.
+Version 18 adds the Retry edge. Checkpoints from older definitions are incompatible with that
+graph; Android can still restore navigation through the host fallback.
 HTTP remains restartable read work, not a saved coroutine stack. `CitySearchGraphTest` verifies
 restoration, graph edges and both outcomes of response guards.
 

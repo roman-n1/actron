@@ -48,6 +48,13 @@ class WeatherMachinesCoverageTest {
                         }
                 }
             }
+            reports +=
+                CitySearchMachine.create { awaitCancellation() }.test(this, CitySearchState.Idle()) {
+                    preparePhase(Phase.Error)
+                    dispatch(CitySearchAction.Retry)
+                    expectState<CitySearchState.Debouncing>()
+                    dispatch(CitySearchAction.ChangeQuery(""))
+                }
             val coverage = reports.reduce { a, b -> a.merge(b) }
             coverage.assertTransitionsCovered()
             val chart = CitySearchMachine.create { awaitCancellation() }.chart
