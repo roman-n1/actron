@@ -75,7 +75,8 @@ awk '/^<!-- compiled-quick-start -->$/ { marker=1; next }
      END { if (!done || !code) exit 1 }' "$ROOT/README.md" > "$WORK/positive/ReadmeCounter.kt"
 if [[ "$HEADLESS" == true ]]; then
   modules=$(IFS=,; echo "${MODULES[*]}")
-  "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" -Pconsumer.headless=true     -Pconsumer.modules="$modules" -Pconsumer.contractSources="$WORK/positive" "${TASKS[@]}" --no-configuration-cache --max-workers=2 --no-daemon
+  "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" -Pconsumer.headless=true \
+    -Pconsumer.modules="$modules" -Pconsumer.contractSources="$WORK/positive" "${TASKS[@]}" --no-configuration-cache --max-workers=2 --no-daemon
   printf 'Published consumer verification passed: %s (%s:%s)\n' "$TARGET" "$GROUP" "$VERSION"
   exit 0
 fi
