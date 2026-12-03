@@ -140,6 +140,10 @@ Sometimes the action should restart the current state without changing its data.
 action should emit an event without restarting the state. A screen with no events can use
 `Nothing`. See the [request and threading contract](doc/guides/machine-mvi.md).
 
+`reenter()` is not available in `1.0.0-beta.2`. In this one-state example, use
+`on<WeatherScreenAction.Refresh> { target { state } }` on that release, or use a
+[local Actron checkout](#installation) to try `reenter()`.
+
 For a first rollout in an existing app, see the [integration guide](doc/guides/integrating-actron.md).
 
 ## Component lifetime
