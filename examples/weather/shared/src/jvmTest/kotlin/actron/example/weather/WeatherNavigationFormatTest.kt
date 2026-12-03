@@ -47,14 +47,14 @@ class WeatherNavigationFormatTest {
             lifecycle.resume()
             try {
                 testScheduler.runCurrent()
-                val search = root.getChildStack().value.active
+                val search = root.stack.value.active
                 assertEquals(
                     "actron.example.weather.app.DefaultWeatherRootComponent.ChildConfiguration.Search",
                     serializer(search.configuration.javaClass).descriptor.serialName,
                 )
                 assertIs<CitySearchComponent>(search.instance).onUiEvent(demoCities.first().toSearchSelection())
                 testScheduler.runCurrent()
-                val weather = root.getChildStack().value.active
+                val weather = root.stack.value.active
                 assertEquals(
                     "actron.example.weather.app.DefaultWeatherRootComponent.ChildConfiguration.Weather",
                     serializer(weather.configuration.javaClass).descriptor.serialName,

@@ -2,24 +2,32 @@
 
 package actron.example.weather.app.root
 
+import actron.example.weather.app.assembly.DefaultCitySearchComponentFactory
+import actron.example.weather.app.assembly.DefaultCityWeatherComponentFactory
 import actron.example.weather.core.component.BaseComponent
 import actron.example.weather.core.component.ParentBridge
-import actron.example.weather.core.component.StackComponent
-import actron.example.weather.core.component.toStateFlow
 import actron.example.weather.core.domain.City
-import actron.example.weather.feature.cities.presentation.CitySearchComponent
-import actron.example.weather.feature.weather.presentation.CityWeatherComponent
+import actron.example.weather.feature.cities.presentation.CitySearchEvent
+import actron.example.weather.feature.weather.presentation.WeatherScreenEvent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.extensions.compose.stack.Children
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
+import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.push
+import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.CoroutineContext
@@ -27,49 +35,28 @@ import kotlin.coroutines.CoroutineContext
 class WeatherRootComponent(
     componentContext: ComponentContext,
     uiContext: CoroutineContext,
-    private val searchFactory: CitySearchComponent.Factory,
-    private val weatherFactory: CityWeatherComponent.Factory,
-) : StackComponent,
-    ComponentContext by componentContext {
-    private val scope = CoroutineScope(uiContext + SupervisorJob())
+    private val searchFactory: DefaultCitySearchComponentFactory,
+    private val weatherFactory: DefaultCityWeatherComponentFactory,
+) {
+    private val searchNews = ParentBridge<CitySearchEvent.CitySelected>()
+    private val weatherNews = ParentBridge<WeatherScreenEvent.BackRequested>()
 
-    private val searchBridge = ParentBridge<Nothing, CitySearchComponent.News>()
-    private val weatherBridge = ParentBridge<Nothing, CityWeatherComponent.News>()
-
-    // Navigation is a host concern, independent of the two Actron machine definitions.
+    // Navigation is a host concern, independent of the feature machines.
     private val navigation = StackNavigation<ChildConfiguration>()
-    private val stack =
-        childStack(
+    val stack: Value<ChildStack<*, BaseComponent>> =
+        componentContext.childStack(
             source = navigation,
             serializer = ChildConfiguration.serializer(),
             initialConfiguration = ChildConfiguration.Search(),
             handleBackButton = true,
             childFactory = ::createChild,
         )
-    private val stackFlow = stack.toStateFlow()
 
     init {
-        lifecycle.doOnDestroy {
-            scope.cancel()
-        }
-        searchBridge.subscribe(scope) { news ->
-            if (stack.value.active.configuration is ChildConfiguration.Search) {
-                when (news) {
-                    is CitySearchComponent.News.CitySelected -> {
-                        navigation.push(ChildConfiguration.Weather(news.city))
-                    }
-                }
-            }
-        }
-        weatherBridge.subscribe(scope) { news ->
-            if (stack.value.active.configuration is ChildConfiguration.Weather) {
-                when (news) {
-                    CityWeatherComponent.News.BackClicked -> {
-                        navigation.pop()
-                    }
-                }
-            }
-        }
+        val scope = CoroutineScope(uiContext + SupervisorJob())
+        componentContext.lifecycle.doOnDestroy { scope.cancel() }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { searchNews.news.collect { openWeather(it.city) } }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { weatherNews.news.collect { closeWeather() } }
     }
 
     private fun createChild(
@@ -77,11 +64,29 @@ class WeatherRootComponent(
         context: ComponentContext,
     ): BaseComponent =
         when (configuration) {
-            is ChildConfiguration.Search -> searchFactory.create(context, searchBridge.endpoint)
-            is ChildConfiguration.Weather -> weatherFactory.create(context, configuration.city, weatherBridge.endpoint)
+            is ChildConfiguration.Search -> searchFactory.create(context, searchNews.endpoint)
+            is ChildConfiguration.Weather -> weatherFactory.create(context, configuration.city, weatherNews.endpoint)
         }
 
-    override fun getChildStack(): StateFlow<ChildStack<*, BaseComponent>> = stackFlow
+    private fun openWeather(city: City) {
+        if (stack.value.active.configuration is ChildConfiguration.Search) {
+            navigation.push(ChildConfiguration.Weather(city))
+        }
+    }
+
+    private fun closeWeather() {
+        if (stack.value.active.configuration is ChildConfiguration.Weather) {
+            navigation.pop()
+        }
+    }
+
+    @Composable
+    fun Render() {
+        val children by stack.subscribeAsState()
+        Children(stack = children, animation = stackAnimation(slide())) {
+            it.instance.Render()
+        }
+    }
 
     // Preserve previous Decompose route names and branch keys when reading saved navigation.
     @Serializable

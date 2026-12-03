@@ -51,3 +51,11 @@ format from encoded executable session checkpoints.
 
 See [Weather's actual assembly](../examples/weather/debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/RestorableWeatherRoot.kt)
 and [migration](../doc/architecture/migration-guide.md).
+
+## Host saved state
+
+Pass a unique `savedStateKey` to `RestorableComponent` to save a settled session in the
+parent's Decompose StateKeeper. With an Android Activity that restores its saved task, the
+component rebuilds the navigation tree and restores the registered Stores before activation.
+An unsettled or oversized checkpoint falls back to navigation alone. This does not persist
+recording history or replace application storage for long-lived data.

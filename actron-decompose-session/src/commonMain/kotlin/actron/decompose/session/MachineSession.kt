@@ -119,9 +119,11 @@ internal class MachineSession<R : Any>(
         return AutoCloseable { watchedGroups -= group }
     }
 
-    internal fun recorded(): Map<String, SavedMachine> {
+    /** A host saves on the owning dispatcher, outside decision observers. Transient UI events are not replayed. */
+    internal fun recorded(duringDecision: Boolean = true): Map<String, SavedMachine> {
         check(!closed) { "Session is closed" }
-        check(!effectsBeingPublished && watchedGroups.all { it.inFlight.isEmpty() }) { "Machine effects have not finished delivery" }
+        check(!duringDecision || !effectsBeingPublished) { "Machine effects have not finished delivery" }
+        check(watchedGroups.all { it.inFlight.isEmpty() }) { "Machine effects have not finished delivery" }
         return owners.mapValues { (_, owner) -> owner.recorded(recordedTime) }
     }
 

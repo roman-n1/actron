@@ -58,7 +58,7 @@ class WeatherContinuationTest {
                 val search =
                     assertIs<CitySearchComponent>(
                         root.component.value
-                            .getChildStack()
+                            .stack
                             .value.active.instance,
                     )
                 search.onUiEvent(CitySearchIntent.QueryChanged("Rome"))
@@ -72,7 +72,7 @@ class WeatherContinuationTest {
                 testScheduler.runCurrent()
                 assertIs<CityWeatherComponent>(
                     root.component.value
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
                 history.continueFrom(point.snapshot)
@@ -80,7 +80,7 @@ class WeatherContinuationTest {
                 val restored =
                     assertIs<CitySearchComponent>(
                         root.component.value
-                            .getChildStack()
+                            .stack
                             .value.active.instance,
                     )
                 assertEquals("Rome", restored.state.value.query)
@@ -113,7 +113,7 @@ class WeatherContinuationTest {
                 testScheduler.runCurrent()
                 assertIs<CitySearchComponent>(
                     root.component.value
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 ).onUiEvent(demoCities.first().toSearchSelection())
                 testScheduler.runCurrent()
@@ -124,13 +124,13 @@ class WeatherContinuationTest {
                 val saved = root.encode(checkpoint)
                 assertIs<CityWeatherComponent>(
                     root.component.value
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 ).onUiEvent(CityWeatherIntent.Back)
                 testScheduler.runCurrent()
                 assertIs<CitySearchComponent>(
                     root.component.value
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
                 root.continueFrom(root.decode(saved))
@@ -139,7 +139,7 @@ class WeatherContinuationTest {
                     demoCities.first().name,
                     assertIs<CityWeatherComponent>(
                         root.component.value
-                            .getChildStack()
+                            .stack
                             .value.active.instance,
                     ).state.value.city,
                 )

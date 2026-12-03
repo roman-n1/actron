@@ -53,7 +53,7 @@ class WeatherRootComponentTest {
                 testScheduler.runCurrent()
                 val search =
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance as CitySearchComponent
                 search.onUiEvent(CitySearchIntent.QueryChanged("Paris"))
                 assertEquals("machine", entryContext.await())
@@ -86,7 +86,7 @@ class WeatherRootComponentTest {
                 testScheduler.runCurrent()
                 val search =
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance as CitySearchComponent
                 search.onUiEvent(CitySearchIntent.QueryChanged("Lis"))
                 testScheduler.runCurrent()
@@ -95,20 +95,20 @@ class WeatherRootComponentTest {
                 testScheduler.runCurrent()
                 kotlin.test.assertIs<actron.example.weather.feature.weather.presentation.CityWeatherComponent>(
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
                 back.back()
                 testScheduler.runCurrent()
                 kotlin.test.assertIs<CitySearchComponent>(
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
                 assertSame(
                     search,
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
                 assertEquals("Lis", search.state.value.query)
@@ -137,7 +137,7 @@ class WeatherRootComponentTest {
                     "Lis",
                     (
                         recreated
-                            .getChildStack()
+                            .stack
                             .value.active.instance as CitySearchComponent
                     ).state.value.query,
                 )
@@ -177,7 +177,7 @@ class WeatherRootComponentTest {
                 testScheduler.runCurrent()
                 (
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance as CitySearchComponent
                 ).onUiEvent(demoCities[1].toSearchSelection())
                 testScheduler.runCurrent()
@@ -224,13 +224,13 @@ class WeatherRootComponentTest {
                 testScheduler.runCurrent()
                 val search =
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance as CitySearchComponent
                 search.onUiEvent(demoCities[1].toSearchSelection())
                 testScheduler.runCurrent()
                 val weather =
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance as actron.example.weather.feature.weather.presentation.CityWeatherComponent
                 weather.onUiEvent(actron.example.weather.feature.weather.presentation.CityWeatherIntent.Back)
                 testScheduler.runCurrent()
@@ -238,7 +238,7 @@ class WeatherRootComponentTest {
                 assertSame(
                     search,
                     root
-                        .getChildStack()
+                        .stack
                         .value.active.instance,
                 )
                 search.onUiEvent(demoCities[2].toSearchSelection())

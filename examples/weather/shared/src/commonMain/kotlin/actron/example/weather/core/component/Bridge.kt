@@ -1,39 +1,17 @@
 package actron.example.weather.core.component
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.asSharedFlow
 
-/** Parent owns the bridge; the child receives only its endpoint. No replayed events. */
-class ParentBridge<TAction : Any, TNews : Any> {
-    private val actions = MutableSharedFlow<TAction>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.SUSPEND)
-    private val news = MutableSharedFlow<TNews>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.SUSPEND)
-    val endpoint = BridgeEndpoint<TAction, TNews>(actions, news)
-
-    suspend fun send(action: TAction) {
-        actions.emit(action)
-    }
-
-    suspend fun sendWhenSubscribed(action: TAction) {
-        actions.subscriptionCount.first { it > 0 }
-        send(action)
-    }
-
-    fun trySend(action: TAction): Boolean = actions.tryEmit(action)
-
-    fun subscribe(
-        scope: CoroutineScope,
-        handler: suspend (TNews) -> Unit,
-    ) {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { news.collect { handler(it) } }
-    }
+/** The parent owns the subscription; the child can only publish transient news. */
+class ParentBridge<News : Any> {
+    private val messages = MutableSharedFlow<News>(extraBufferCapacity = 64)
+    val news = messages.asSharedFlow()
+    val endpoint = BridgeEndpoint(messages)
 }
 
-data class BridgeEndpoint<TAction : Any, TNews : Any>(
-    val actions: Flow<TAction>,
-    val news: MutableSharedFlow<TNews>,
-)
+class BridgeEndpoint<News : Any> internal constructor(
+    private val messages: MutableSharedFlow<News>,
+) {
+    suspend fun publish(news: News) = messages.emit(news)
+}

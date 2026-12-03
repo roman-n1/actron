@@ -24,7 +24,7 @@ For search, the concrete chain is:
 
 1. `CitySearchScreen` emits `CitySearchIntent.QueryChanged`.
 2. The presentation mapper translates the intent into `CitySearchAction.ChangeQuery`;
-   `DefaultCitySearchComponent.onUiEvent` executes the resulting dispatch command. It never
+   `CitySearchComponent.onUiEvent` executes the resulting dispatch command. It never
    assigns the feature state itself.
 3. `MachineStore` processes the input sequentially against its current snapshot. The machine
    returns updated data, state transitions and descriptions of commands/timers to execute.
@@ -33,8 +33,8 @@ For search, the concrete chain is:
    presentation mapper. Compose renders that UI model without seeing `MachineSnapshot` or
    `CitySearchState`.
 
-The root runs stores and their entry coroutines on `Dispatchers.Default`. Navigation and UI collection run on Main.
-The host can override `machineContext` and `uiContext` independently. Suspending search runs in the entry coroutine;
+The factories take separate machine and UI contexts. Store callbacks run on the Store context;
+components forward selection and Back on the UI context, which owns the Decompose stack. Suspending search runs in the entry coroutine;
 reducers and guards must remain quick and deterministic. Configuring a different processor does
 not make synchronous blocking work in a reducer appropriate. See the library's
 [threading contract](../../../doc/guides/machine-mvi.md) for dispatcher and UI-collection details.
@@ -132,21 +132,24 @@ projection; it does not coordinate checkpoints or create another owner of live s
 ## Components and lifetime
 
 [WeatherRootComponent.kt](../shared/src/commonMain/kotlin/actron/example/weather/app/root/WeatherRootComponent.kt)
-creates the Decompose stack and feature factories. Selection/back events travel through the
-example's `ParentBridge`/`BridgeEndpoint` to the root; they are not Actron actions controlling
-navigation. `BaseComponent.Render()` and `StackComponent` render the active child.
+creates and renders the Decompose stack with `subscribeAsState()`. Each feature observes its
+Store events for the component lifecycle and publishes navigation news through a typed bridge.
+The root collects that news on the UI dispatcher and owns the stack.
 
 [MachineInstance.kt](../../../actron-decompose/src/commonMain/kotlin/actron/decompose/MachineInstance.kt)
 owns the Store and its coroutine scope, starts it after construction and closes/cancels it on
 destruction. It has no knowledge of Weather, recording, profiling or restoration.
 [WeatherComponentFactories.kt](../shared/src/commonMain/kotlin/actron/example/weather/app/assembly/WeatherComponentFactories.kt)
-uses [retainedMachine](../../../actron-decompose/src/commonMain/kotlin/actron/decompose/RetainedMachine.kt)
-for search. Weather retains a WeatherMachines owner through its child InstanceKeeper; that owner
-closes all four stores and its scope together when the weather child is popped. Recording is an optional, lazy configuration supplied by
+installs search with `sessionMachine`. The same definitions install the live Stores and
+validate restored checkpoints; the debug root does not rebuild the graphs. The weather child
+retains a `WeatherMachines` owner, which closes all four Stores when that child is popped.
+Recording is supplied by
 [WeatherMachineRecording](../debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/WeatherMachineRecording.kt).
 The adapters bind it before startup. The search child
 stays on the back stack while weather is open; popping weather destroys that weather executor.
-Host recreation with the same InstanceKeeper retains the existing stores. A new process creates fresh stores; Decompose may restore the route, and the parent starts a new refresh.
+Ordinary Decompose hosts can retain Stores through their InstanceKeeper. Android release and
+debug both use the saved-state session root, which creates new Stores from the saved checkpoint
+before showing the restored route.
 
 ## Recording and preview
 
@@ -168,8 +171,15 @@ Selecting an event renders that feature's saved data without running commands. R
 `actron-decompose-session` to replace the complete tree and resume all saved machine instances.
 Ordinary `childStack` serializers provide navigation state; the app does not implement a restoration
 coordinator. Each component installs its machine with `sessionMachine`; outside a restorable root
-that helper behaves like `retainedMachine`. Checkpoints are memory-only in the demo, but the library
-provides `encode`/`decode` for application-owned storage. A normal fresh process still reloads data.
+that helper behaves like `retainedMachine`.
+
+### Android process recreation
+
+`weatherSessionRoot` supplies a `savedStateKey`. The Activity's Decompose StateKeeper saves one
+bounded checkpoint when Android saves the task. A fresh Activity restores the route, search and
+weather Stores from that checkpoint. Completed reads are not repeated; pending reads can restart.
+If the checkpoint is unsettled or oversized, only navigation is saved and the Stores load fresh.
+The inspector's timeline is still in-memory and isn't part of the checkpoint.
 
 [WeatherRecording.kt](../debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/WeatherRecording.kt)
 keeps the existing `actron.weather.display/3` schema and machine definitions. Import validates
@@ -194,43 +204,16 @@ debug modules in debug/test dependencies. The reusable library owns machine beha
 owns navigation, lifecycle adapters, display projections and platform file access.
 
 
-## Cohesion and the KMP Messenger comparison
+## Shared foundation with KMP Messenger
 
-This comparison uses the local `kmp_messenger_1` sources inspected on 2026-10-25:
-`core/navigation` (`BaseComponent`, `StackComponent`, `Bridge`), Home's child bridges/factories,
-and `ContactDetailFeatureGraph` under `feature/contact-detail/impl`.
+Both use Decompose for component lifetime and navigation, feature factories for wiring,
+and Compose for rendering immutable UI models and sending intents. Weather uses Actron
+Stores as the owners of feature state; its diagnostics sit outside feature contracts.
 
-| Boundary | KMP Messenger | Weather |
-| --- | --- | --- |
-| Navigation | Decompose components, parent-owned bridges, child factories | The same pattern for search and weather; root handles selection/back |
-| Feature state | A feature owns its state and exposes a component contract | Each Actron Store is the only live feature-state writer; UI models are projections |
-| Creation and lifetime | Factories/feature graphs assemble dependencies; lifecycle releases component work | App factories retain Store owners; components cancel only their own bridge scope |
-| Diagnostics | Shell/tooling integrations sit outside feature contracts | Recording, display projections and file adapters live only in `debugTools` |
-| Dependency size | Multiple feature API/implementation modules and substantial feature graphs | One production module, an optional debug module and two feature factories; no DI framework |
-
-The reusable `core` has no dependency on either feature or application composition. Feature
-presentation does not depend on `WeatherHistory`, application recording types or the sibling
-feature. Its component receives its Store and a bridge endpoint. The search toolbar receives
-an explicit composable settings slot; the app shell owns settings visibility. There is no diagnostic
-composition-local to discover from feature code.
-
-App factories connect feature repositories to retained machines and optional recording:
-that is the composition boundary. The debug assembly supplies recording and the settings action. Repository calls and their result/error mapping stay in each
-feature. Search calls its repository directly from the Loading entry. The former `SearchCitiesUseCase` only delegated to the repository
-and added no policy, so it was removed. Introduce a use case if a distinct business rule or
-cross-repository operation actually appears.
-
-Each machine owns its live state. Decompose owns navigation and retention. The root receives its
-component context, UI context and two feature factories explicitly, without constructor defaults.
-It renders its own stack. Debug hosts compose the inspector around `root.Render()`.
-`WeatherHistory` owns diagnostic data only, and each weather component gets a separate display
-projection for its four recorders. Display schema `actron.weather.display/3` stays unchanged.
-
-The scale trade-off is explicit: Messenger's separate feature graphs are useful with many
-consumers and implementations; copying them into this two-screen example would add boundaries
-without reducing current knowledge. Split the example's feature modules when they acquire
-independent consumers or dependencies, rather than to reproduce the production module count.
-
+Components communicate through bridges, not through callbacks. Weather only needs the
+child-to-parent side of the pattern: the parent observes news, and each feature gets
+only its publishing endpoint. `MachineGroup` is separate: it routes events between
+Actron Stores without giving the root control of their state.
 
 ## One-call machine installation
 

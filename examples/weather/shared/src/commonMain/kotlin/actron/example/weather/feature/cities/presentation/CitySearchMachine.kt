@@ -4,13 +4,13 @@ import actron.core.Action
 import actron.core.Event
 import actron.example.weather.core.domain.City
 import actron.example.weather.core.mvi.RequestFailure
+import actron.example.weather.core.mvi.requestAction
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.domain.CitySearchRepository
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ScreenMachine
 import actron.statechart.machine.screenMachine
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -123,11 +123,8 @@ object CitySearchMachine {
                 }
                 onEnter {
                     val result =
-                        runCatching {
+                        requestAction<CitySearchAction>(onFailure = { CitySearchAction.Failed(state.revision, "Could not load cities. Try again.") }) {
                             CitySearchAction.Found(state.revision, repository.search(state.query.trim()))
-                        }.getOrElse { error ->
-                            if (error is CancellationException || error !is Exception) throw error
-                            CitySearchAction.Failed(state.revision, "Could not load cities. Try again.")
                         }
                     dispatch(result)
                 }

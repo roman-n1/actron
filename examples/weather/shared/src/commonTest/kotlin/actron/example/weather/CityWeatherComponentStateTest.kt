@@ -2,6 +2,7 @@
 
 package actron.example.weather
 
+import actron.example.weather.app.assembly.WeatherMachineDefinitions
 import actron.example.weather.app.assembly.WeatherMachines
 import actron.example.weather.core.component.ParentBridge
 import actron.example.weather.core.domain.City
@@ -11,7 +12,7 @@ import actron.example.weather.feature.weather.domain.WeatherReading
 import actron.example.weather.feature.weather.presentation.CityWeatherComponent
 import actron.example.weather.feature.weather.presentation.CityWeatherIntent
 import actron.example.weather.feature.weather.presentation.CityWeatherUiState
-import actron.example.weather.feature.weather.presentation.DefaultCityWeatherComponent
+import actron.example.weather.feature.weather.presentation.WeatherScreenEvent
 import actron.example.weather.resources.Res
 import actron.example.weather.resources.loading_forecast
 import actron.example.weather.resources.loading_weather
@@ -45,14 +46,17 @@ class CityWeatherComponentStateTest {
                                 .LifecycleRegistry(),
                         ),
                     city = city,
-                    currentRepository = { current.await() },
-                    hourlyRepository = { forecast.await() },
+                    definitions =
+                        WeatherMachineDefinitions(
+                            currentRepository = { current.await() },
+                            hourlyRepository = { forecast.await() },
+                        ),
                     coroutineContext = coroutineContext,
                 )
             val component: CityWeatherComponent =
-                DefaultCityWeatherComponent(
+                CityWeatherComponent(
                     componentContext = DefaultComponentContext(lifecycle),
-                    endpoint = ParentBridge<Nothing, CityWeatherComponent.News>().endpoint,
+                    endpoint = ParentBridge<WeatherScreenEvent.BackRequested>().endpoint,
                     coroutineContext = coroutineContext,
                     machines = machines,
                 )
