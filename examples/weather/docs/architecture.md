@@ -263,8 +263,9 @@ Each target carries the current query and revision into the next state. Only a q
 
 This changes search continuation from v12: debounce retains its remaining delay,
 and QueryChanged settles within the edit decision instead of publishing a separate entry result.
-Version 18 adds the Retry edge. Checkpoints from older definitions are incompatible with that
-graph; Android can still restore navigation through the host fallback.
+Version 18 adds the Retry edge. Android rejects a complete task checkpoint from an older
+search definition and starts from the initial route. A task saved as navigation-only still
+restores its route and starts with fresh Stores.
 HTTP remains restartable read work, not a saved coroutine stack. `CitySearchGraphTest` verifies
 restoration, graph edges and both outcomes of response guards.
 
