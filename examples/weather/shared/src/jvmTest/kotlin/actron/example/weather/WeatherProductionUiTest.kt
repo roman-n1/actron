@@ -2,12 +2,14 @@ package actron.example.weather
 
 import actron.example.weather.app.assembly.DefaultCitySearchComponentFactory
 import actron.example.weather.app.assembly.DefaultCityWeatherComponentFactory
-import actron.example.weather.app.root.WeatherRootComponent
+import actron.example.weather.app.root.weatherSessionRoot
 import actron.example.weather.app.theme.WeatherTheme
 import actron.example.weather.feature.cities.data.LocalCitySearchRepository
 import actron.example.weather.feature.weather.data.SampleHourlyRepository
 import actron.example.weather.feature.weather.data.SampleWeatherRepository
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
@@ -39,22 +41,21 @@ class WeatherProductionUiTest {
                 runOnUiThread {
                     val context = DefaultComponentContext(lifecycle)
                     val uiContext = Dispatchers.Main
-                    val machineContext = Dispatchers.Default.limitedParallelism(1)
-                    WeatherRootComponent(
-                        componentContext = context,
+                    weatherSessionRoot(
+                        context = context,
                         uiContext = uiContext,
                         searchFactory =
                             DefaultCitySearchComponentFactory(
                                 repository = LocalCitySearchRepository,
                                 uiContext = uiContext,
-                                machineContext = machineContext,
+                                machineContext = uiContext,
                             ),
                         weatherFactory =
                             DefaultCityWeatherComponentFactory(
                                 repository = SampleWeatherRepository,
                                 hourlyRepository = SampleHourlyRepository,
                                 uiContext = uiContext,
-                                machineContext = machineContext,
+                                machineContext = uiContext,
                             ),
                     )
                 }
@@ -63,7 +64,8 @@ class WeatherProductionUiTest {
                     lifecycle.resume()
                     onDispose { lifecycle.destroy() }
                 }
-                WeatherTheme { root.Render() }
+                val component by root.component.collectAsState()
+                WeatherTheme { component.Render() }
             }
             onNodeWithTag("cities-screen").assertExists()
             onNodeWithTag("city-search").assertExists()

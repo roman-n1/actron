@@ -4,6 +4,7 @@ import actron.decompose.session.RestorableComponent
 import actron.example.weather.app.assembly.DefaultCitySearchComponentFactory
 import actron.example.weather.app.assembly.DefaultCityWeatherComponentFactory
 import actron.example.weather.app.root.WeatherRootComponent
+import actron.example.weather.app.root.weatherSessionRoot
 import actron.example.weather.feature.cities.domain.CitySearchRepository
 import actron.example.weather.feature.weather.domain.HourlyForecastRepository
 import actron.example.weather.feature.weather.domain.WeatherRepository
@@ -26,9 +27,7 @@ fun restorableWeatherRoot(
 ): RestorableComponent<WeatherRootComponent> {
     val searchFactory = DefaultCitySearchComponentFactory(cities, uiContext, uiContext, { WeatherSettingsButton(settings::open) }, history.recording())
     val weatherFactory = DefaultCityWeatherComponentFactory(weather, hourly, uiContext, uiContext, history::weatherRecordings)
-    return RestorableComponent(context, "weather", "1", listOf(searchFactory.definition) + weatherFactory.sessionDefinitions, uiContext) { child ->
-        WeatherRootComponent(child, uiContext, searchFactory, weatherFactory)
-    }.also(history::connect)
+    return weatherSessionRoot(context, searchFactory, weatherFactory, uiContext).also(history::connect)
 }
 
 @Composable

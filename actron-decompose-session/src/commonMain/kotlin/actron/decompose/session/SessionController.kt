@@ -18,10 +18,11 @@ internal class SessionController<R : Any>(
     private val context: CoroutineContext = Dispatchers.Main,
     private val clock: MachineClock = MachineClock.monotonic(),
     deferStartup: Boolean = false,
+    initialMachines: Map<String, SavedMachine> = emptyMap(),
 ) {
     private val operations = Mutex()
     private var closed = false
-    var session: MachineSession<R> = MachineSession(schema, context, clock, active = !deferStartup)
+    var session: MachineSession<R> = MachineSession(schema, context, clock, initialMachines, active = !deferStartup)
         private set
 
     suspend fun checkpoint(): SessionCheckpoint =

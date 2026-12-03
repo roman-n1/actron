@@ -147,7 +147,9 @@ Recording is supplied by
 [WeatherMachineRecording](../debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/WeatherMachineRecording.kt).
 The adapters bind it before startup. The search child
 stays on the back stack while weather is open; popping weather destroys that weather executor.
-Host recreation with the same InstanceKeeper retains the existing stores. A new process creates fresh stores; Decompose may restore the route, and the parent starts a new refresh.
+Ordinary Decompose hosts can retain Stores through their InstanceKeeper. Android release and
+debug both use the saved-state session root, which creates new Stores from the saved checkpoint
+before showing the restored route.
 
 ## Recording and preview
 
@@ -169,8 +171,15 @@ Selecting an event renders that feature's saved data without running commands. R
 `actron-decompose-session` to replace the complete tree and resume all saved machine instances.
 Ordinary `childStack` serializers provide navigation state; the app does not implement a restoration
 coordinator. Each component installs its machine with `sessionMachine`; outside a restorable root
-that helper behaves like `retainedMachine`. Checkpoints are memory-only in the demo, but the library
-provides `encode`/`decode` for application-owned storage. A normal fresh process still reloads data.
+that helper behaves like `retainedMachine`.
+
+### Android process recreation
+
+`weatherSessionRoot` supplies a `savedStateKey`. The Activity's Decompose StateKeeper saves one
+bounded checkpoint when Android saves the task. A fresh Activity restores the route, search and
+weather Stores from that checkpoint. Completed reads are not repeated; pending reads can restart.
+If the checkpoint is unsettled or oversized, only navigation is saved and the Stores load fresh.
+The inspector's timeline is still in-memory and isn't part of the checkpoint.
 
 [WeatherRecording.kt](../debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/WeatherRecording.kt)
 keeps the existing `actron.weather.display/3` schema and machine definitions. Import validates

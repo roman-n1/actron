@@ -53,6 +53,8 @@ view-only recordings; imported recordings cannot resume a session.
 ### Debug and release initialization
 
 The inspector lives in `debugTools`; Android release depends only on `shared`.
+Both Android builds [restore the Weather session](docs/architecture.md#android-process-recreation)
+when the system recreates a saved task.
 
 ### Automatically generated tests and recordings
 

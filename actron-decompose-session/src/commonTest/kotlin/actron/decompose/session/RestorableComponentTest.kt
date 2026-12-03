@@ -17,11 +17,15 @@ import com.arkivanov.decompose.router.stack.push
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
+import com.arkivanov.essenty.statekeeper.SerializableContainer
+import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 
 class RestorableComponentTest {
@@ -75,6 +79,68 @@ class RestorableComponentTest {
                 host.close()
                 lifecycle.destroy()
             }
+        }
+
+    @Test
+    fun savedStateRestoresRouteAndStoresBeforeRendering() =
+        runTest {
+            val lifecycle = LifecycleRegistry().apply { resume() }
+            val state = StateKeeperDispatcher()
+            val host =
+                RestorableComponent(DefaultComponentContext(lifecycle, stateKeeper = state), "demo", "1", listOf(definition), "session", coroutineContext) {
+                    DemoRoot(it, definition)
+                }
+            val root = host.component.value
+            root.stack.value.active.instance
+                .dispatchAndAwait(Tick)
+            root.navigation.push(Route.Detail)
+            val detail = root.stack.value.active.instance
+            detail.dispatchAndAwait(Tick)
+            detail.dispatchAndAwait(Tick)
+
+            val saved = Json.encodeToString(SerializableContainer.serializer(), state.save())
+            lifecycle.destroy()
+
+            val nextLifecycle = LifecycleRegistry().apply { resume() }
+            val nextState = StateKeeperDispatcher(Json.decodeFromString(SerializableContainer.serializer(), saved))
+            val restored =
+                RestorableComponent(DefaultComponentContext(nextLifecycle, stateKeeper = nextState), "demo", "1", listOf(definition), "session", coroutineContext) {
+                    DemoRoot(it, definition)
+                }
+            try {
+                val stack = restored.component.value.stack.value
+                assertEquals(Route.Detail, stack.active.configuration)
+                assertEquals(2, stack.active.instance.state.value.context)
+                assertEquals(
+                    1,
+                    stack.backStack
+                        .single()
+                        .instance.state.value.context,
+                )
+            } finally {
+                nextLifecycle.destroy()
+            }
+        }
+
+    @Test
+    fun incompatibleCheckpointStartsFreshAndUnregistersWhenClosed() =
+        runTest {
+            val previous = StateKeeperDispatcher()
+            previous.register("session", SavedSessionState.serializer()) { SavedSessionState.Complete("invalid checkpoint") }
+            val state = StateKeeperDispatcher(previous.save())
+            val lifecycle = LifecycleRegistry().apply { resume() }
+            val host =
+                RestorableComponent(DefaultComponentContext(lifecycle, stateKeeper = state), "demo", "1", listOf(definition), "session", coroutineContext) {
+                    DemoRoot(it, definition)
+                }
+            try {
+                val active = host.component.value.stack.value.active
+                assertEquals(Route.Search, active.configuration)
+                assertEquals(0, active.instance.state.value.context)
+            } finally {
+                lifecycle.destroy()
+            }
+            assertFalse(state.isRegistered("session"))
         }
 
     @Test
