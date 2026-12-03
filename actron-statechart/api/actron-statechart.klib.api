@@ -1,6 +1,6 @@
 // Klib ABI Dump
-// Targets: [iosArm64, iosSimulatorArm64, js, wasmJs]
-// Alias: ios => [iosArm64, iosSimulatorArm64]
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Alias: native => [iosArm64, iosSimulatorArm64, iosX64, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -2736,13 +2736,13 @@ final class <#A: kotlin/Any> actron.statechart.machine/TypedStateRegistry { // a
     final val implicitTargets // actron.statechart.machine/TypedStateRegistry.implicitTargets|{}implicitTargets[0]
         final fun <get-implicitTargets>(): kotlin.collections/MutableSet<actron.statechart/StateId> // actron.statechart.machine/TypedStateRegistry.implicitTargets.<get-implicitTargets>|<get-implicitTargets>(){}[0]
     final val references // actron.statechart.machine/TypedStateRegistry.references|{}references[0]
-        // Targets: [ios, wasmJs]
+        // Targets: [native, wasmJs, wasmWasi]
         final fun <get-references>(): kotlin.collections/HashMap<actron.statechart/StateId, kotlin.reflect/KClass<out #A>> // actron.statechart.machine/TypedStateRegistry.references.<get-references>|<get-references>(){}[0]
 
         // Targets: [js]
         final fun <get-references>(): kotlin.collections/LinkedHashMap<actron.statechart/StateId, kotlin.reflect/KClass<out #A>> // actron.statechart.machine/TypedStateRegistry.references.<get-references>|<get-references>(){}[0]
     final val states // actron.statechart.machine/TypedStateRegistry.states|{}states[0]
-        // Targets: [ios, wasmJs]
+        // Targets: [native, wasmJs, wasmWasi]
         final fun <get-states>(): kotlin.collections/HashMap<actron.statechart/StateId, kotlin.reflect/KClass<out #A>> // actron.statechart.machine/TypedStateRegistry.states.<get-states>|<get-states>(){}[0]
 
         // Targets: [js]

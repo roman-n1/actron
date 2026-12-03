@@ -38,9 +38,11 @@ not change the journal format or promise persistence through a power cut.
 CI publishes each new variant to an isolated Maven repository, verifies its
 coordinates and payload, and compiles a separate consumer with no project dependency
 on Actron. It also runs the consumer on macOS Arm64, Linux x64, Windows
-x64, and the Node.js WASI host. Linux Arm64, iOS x64, tvOS, and watchOS variants are compile-checked, not
-run on devices; iOS Arm64 Simulator keeps its existing test job. The release workflow
-checks the same artifacts before uploading the unsigned Maven repository.
+x64, and the Node.js WASI host. Linux Arm64, iOS x64, tvOS, and watchOS variants
+are compile-checked, not run on devices. iOS x64, tvOS and watchOS consumer checks
+share one macOS runner but verify each publication separately. iOS Arm64 Simulator
+keeps its existing test job. The release workflow checks the same artifacts before
+uploading the unsigned Maven repository.
 
 The WASI checks use Node.js, not the browser or Wasm JS. During verification the
 same WASI test binary passed consistently on Node.js but intermittently trapped
