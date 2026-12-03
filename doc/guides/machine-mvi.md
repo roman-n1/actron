@@ -17,6 +17,9 @@ Use `store.present(stateMapper, actionMapper)` from `actron-statechart`. It expo
 `state: StateFlow<UiState>` and `onUiEvent(UiEvent)`. `UiActionMapper` receives the UI event,
 current domain context and a dispatch callback; it can validate/convert UI payloads and emit no
 action for obsolete selections. The machine never needs a UI type. Keep both mappers pure.
+If a business decision depends on the state when the action is **processed**, express it in
+the machine, not in a mapper reading an earlier snapshot. Weather sends Retry without a query;
+the Error state decides whether to retry and which query to use.
 `projectState` and `combineStates` expose derived StateFlows without another mutable state owner.
 
 `screenMachine` supports `onEvent<DomainAction> { state, action -> DomainEvent(...) }` at the

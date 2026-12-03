@@ -18,11 +18,13 @@ import com.arkivanov.essenty.lifecycle.destroy
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 
 class CitySearchComponentStateTest {
     @Test
@@ -81,6 +83,62 @@ class CitySearchComponentStateTest {
                 runCurrent()
                 assertEquals("Lisbon", state.value.query)
                 assertEquals("Tokyo", values.last().query)
+            } finally {
+                lifecycle.destroy()
+                store.closeAndJoin()
+            }
+        }
+
+    @Test
+    fun retryDoesNotReplaceANewerQueryQueuedByTheUi() =
+        runTest {
+            val lifecycle = LifecycleRegistry()
+            val searches = mutableListOf<String>()
+            val store =
+                MachineStore(
+                    machine =
+                        CitySearchMachine.create { query ->
+                            searches += query
+                            if (query == "Paris") error("offline")
+                            emptyList()
+                        },
+                    context = CitySearchState.Idle(),
+                    scope = backgroundScope,
+                    clock = MachineClock.monotonic(testScheduler.timeSource),
+                    coroutineContext = coroutineContext,
+                )
+            val component =
+                CitySearchComponent(
+                    componentContext = DefaultComponentContext(lifecycle),
+                    endpoint = ParentBridge<CitySearchEvent.CitySelected>().endpoint,
+                    coroutineContext = coroutineContext,
+                    store = store,
+                    settingsAction = {},
+                )
+            try {
+                store.start()
+                runCurrent()
+                component.onUiEvent(CitySearchIntent.QueryChanged("Paris"))
+                runCurrent()
+                advanceTimeBy(350)
+                runCurrent()
+                assertIs<CitySearchState.Error>(store.state.value.context)
+
+                component.onUiEvent(CitySearchIntent.Retry)
+                runCurrent()
+                advanceTimeBy(350)
+                runCurrent()
+                assertEquals(listOf("Paris", "Paris"), searches)
+                assertIs<CitySearchState.Error>(store.state.value.context)
+
+                component.onUiEvent(CitySearchIntent.QueryChanged("Tokyo"))
+                component.onUiEvent(CitySearchIntent.Retry)
+                runCurrent()
+                assertEquals("Tokyo", component.state.value.query)
+                advanceTimeBy(350)
+                runCurrent()
+                assertEquals(listOf("Paris", "Paris", "Tokyo"), searches)
+                assertIs<CitySearchState.Success>(store.state.value.context)
             } finally {
                 lifecycle.destroy()
                 store.closeAndJoin()

@@ -104,14 +104,13 @@ class WeatherPresentationMappingTest {
         assertEquals(listOf("Texas, United States"), model.results.last().details)
         val selection = model.results.last().select
         assertEquals(city.toSearchSelection(), selection)
-        assertEquals(CitySearchAction.SelectCity(city), selection.toAction(CitySearchState.Idle()))
+        assertEquals(CitySearchAction.SelectCity(city), selection.toAction())
     }
 
     @Test
-    fun searchIntentMappingUsesCurrentQueryForRetryAndKeepsInputUntrimmed() {
-        val state = CitySearchState.Debouncing(" Paris ", 5)
-        assertEquals(CitySearchAction.ChangeQuery(" Tokyo "), CitySearchIntent.QueryChanged(" Tokyo ").toAction(state))
-        assertEquals(CitySearchAction.ChangeQuery(" Paris "), CitySearchIntent.Retry.toAction(state))
+    fun searchIntentMappingKeepsInputAndSendsRetryWithoutAQuery() {
+        assertEquals(CitySearchAction.ChangeQuery(" Tokyo "), CitySearchIntent.QueryChanged(" Tokyo ").toAction())
+        assertEquals(CitySearchAction.Retry, CitySearchIntent.Retry.toAction())
     }
 
     @Test

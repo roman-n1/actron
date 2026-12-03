@@ -70,6 +70,9 @@ sealed interface CitySearchAction : Action {
     ) : CitySearchAction
 
     @Serializable
+    data object Retry : CitySearchAction
+
+    @Serializable
     data class Found(
         val revision: Long,
         val results: List<CityOption>,
@@ -94,8 +97,7 @@ object CitySearchMachine {
     fun create(repository: CitySearchRepository): ScreenMachine<CitySearchState, CitySearchAction, CitySearchEvent> =
         screenMachine(
             id = DefinitionId(value = "city-search"),
-            // v16 retains the debounce timer; Loading only owns the repository call.
-            version = DefinitionVersion(value = "17"),
+            version = DefinitionVersion(value = "18"),
             initial = CitySearchState.Idle(),
         ) {
             onEvent<CitySearchAction.SelectCity> { _, action -> CitySearchEvent.CitySelected(action.city) }
@@ -145,6 +147,9 @@ object CitySearchMachine {
             state<CitySearchState.Error> {
                 on<CitySearchAction.ChangeQuery> {
                     target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
+                }
+                on<CitySearchAction.Retry> {
+                    target { CitySearchState.QueryChanged(query = state.query, revision = state.revision + 1) }
                 }
             }
         }

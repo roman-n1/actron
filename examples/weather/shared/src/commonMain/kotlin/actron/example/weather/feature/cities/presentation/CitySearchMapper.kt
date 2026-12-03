@@ -46,10 +46,10 @@ fun CitySearchState.toUiState(controls: CitySearchControls = CitySearchControls.
 /** UI selection data is converted to a domain object before entering the machine. */
 fun City.toSearchSelection(): CitySearchIntent.SelectCity = CitySearchIntent.SelectCity(name, latitude, longitude)
 
-internal fun CitySearchIntent.toAction(state: CitySearchState): CitySearchAction =
+internal fun CitySearchIntent.toAction(): CitySearchAction =
     when (this) {
         is CitySearchIntent.QueryChanged -> CitySearchAction.ChangeQuery(query)
-        CitySearchIntent.Retry -> CitySearchAction.ChangeQuery(state.query)
+        CitySearchIntent.Retry -> CitySearchAction.Retry
         is CitySearchIntent.SelectCity -> CitySearchAction.SelectCity(City(name, latitude, longitude))
     }
 
