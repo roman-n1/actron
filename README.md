@@ -146,14 +146,10 @@ Sometimes the action should restart the current state without changing its data.
 action should emit an event without restarting the state. A screen with no events can use
 `Nothing`. See the [request and threading contract](doc/guides/machine-mvi.md).
 
-`reenter()` is not available in `1.0.0-beta.2`. In this one-state example, use
-`on<WeatherScreenAction.Refresh> { target { state } }` on that release, or use a
-[local Actron checkout](#installation) to try `reenter()`.
-
 Use `store.event` for transient events. If the UI must still handle an effect after recreation
 while the Store stays alive, opt into retention and use
 [`CollectPendingEffects(store.pendingEffects)`](actron-compose/pending-effects.md#collect-and-acknowledge).
-Your handler acknowledges the effect after handling it. The linked guide covers older versions.
+Your handler acknowledges the effect after handling it.
 
 For a first rollout in an existing app, see the [integration guide](doc/guides/integrating-actron.md).
 
@@ -261,7 +257,7 @@ The typed DSL supports [sealed phases](actron-statechart/README.md#state-types-s
 [parallel regions](actron-statechart/README.md#typed-parallel-regions),
 [hierarchy, history and completion](actron-statechart/README.md#typed-hierarchy-history-and-completion),
 and [child invocation](actron-statechart/README.md#state-local-typed-invocation).
-Explicit-ID definitions remain available for lower-level tools and existing users.
+For tooling that assigns node IDs directly, use explicit-ID definitions.
 
 ## See the state behind the screen
 
@@ -281,6 +277,8 @@ transition coverage. Pan, zoom, fit the diagram and select states or transitions
 The inspector is reusable through [actron-timetravel-compose](actron-timetravel-compose/README.md).
 
 ## 4. Inspect and share a recorded run
+
+![Weather Inspector steps through state transitions and resumes execution from a saved checkpoint.](doc/assets/weather-time-travel.gif)
 
 Viewing Weather history renders saved feature data without repeating network calls.
 **Live** returns to the existing components. **Export** shares a recording; **Import** opens it
@@ -302,16 +300,13 @@ skills: [modeling and integration](skills/actron-model/SKILL.md),
 [testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
 Ask the agent to read the relevant `SKILL.md`; installation is optional.
 
-For work inside this repository, read [AGENTS.md](AGENTS.md) first. For application code,
-verify the resolved Actron version and use its matching signatures and examples.
-`StoreBuilder` and `createRuntimeStore` are internal; application reducers use the StateChart
-`Machine`. The former standalone Store DSL is unsupported.
+For work inside this repository, read [AGENTS.md](AGENTS.md) first.
 
 ## Installation
 
-Add `mavenCentral()` to your Gradle dependency repositories. Set `actronVersion` to the
-version shown in the Maven Central badge above. For Kotlin Multiplatform, add the modules
-you need to `commonMain`.
+This README describes Actron at the current source revision. To run its examples as written,
+use [a local checkout](#local-checkout). For Maven dependencies, add `mavenCentral()` and
+choose a published Actron version. In Kotlin Multiplatform, add the modules you need to `commonMain`.
 
 ```kotlin
 // Kotlin Multiplatform build.gradle.kts in your application
@@ -330,24 +325,9 @@ kotlin {
 For an Android-only build, the same dependency line belongs in `dependencies { … }`.
 Use a single version for the Actron modules in your build.
 
-The module layout below is for a source checkout or the first release containing the
-consolidation. Published `1.0.0-beta.1` and `1.0.0-beta.2` artifacts retain the previous
-layout. When upgrading to the consolidated layout, replace these dependency coordinates;
-existing Kotlin imports and package names do not change.
+### Local checkout
 
-| Previous artifact(s) | Add instead |
-|---|---|
-| `actron-core`, `actron-observability` | `actron-statechart` |
-| `actron-diagnostics` | `actron-statechart` (same `actron.diagnostics` imports) |
-| `actron-statechart-test`, `actron-timetravel-test` | `actron-test` (test source sets only) |
-| `actron-statechart-compose` | `actron-compose` |
-| `actron-decompose-session` | `actron-decompose` |
-
-The former `actron-message` bus is not part of the current layout. Remove the dependency
-and use explicit application bridges, or [`MachineGroup` routes](actron-statechart/README.md#running-a-machine)
-when Store-to-Store delivery needs to be recorded and replayed.
-
-To develop against a local Actron checkout, add `includeBuild("../actron")` to your
+To use the Actron source checkout, add `includeBuild("../actron")` to your
 application's `settings.gradle.kts`. Gradle substitutes the local projects for the
 matching Maven coordinates.
 
@@ -369,24 +349,17 @@ Every library module has its own README with setup, examples and its contract.
 | [actron-timetravel-compose](actron-timetravel-compose/README.md) | Inspector UI and group replay/experiment controls |
 | [weather](examples/weather/README.md) | Compose Multiplatform MVI weather app with a live API and resizable debug panel; not a published library |
 
-## Project and compatibility
+## Project
 
-Actron is the independent [roman-n1/actron](https://github.com/roman-n1/actron) fork of
-[koma-kt/koma](https://github.com/koma-kt/koma) 4.0.0. Artifacts use `io.github.roman-n1`
-and packages use `actron.*`. Existing Koma consumers must migrate and recompile;
-source, binary and runtime interoperability with upstream Koma is unsupported.
-
-See [migration from Koma](doc/guides/migrating-from-koma.md), the
-[divergence inventory](doc/internal/design/2026-09-28-statechart-roadmap.md#divergence-inventory-vs-upstream-400),
-and the [unreleased API baseline](doc/internal/adr/2026-10-26-unreleased-api-baseline.md).
-Library and example sources follow the [absence policy](doc/guides/absence-policy.md).
+Actron is an independent fork of [Koma](https://github.com/koma-kt/koma).
+Maven artifacts use the `io.github.roman-n1` group and Kotlin packages use `actron.*`.
 
 ## Contributing and deeper reading
 
 - [Kotlin code style](doc/guides/code-style.md): `./gradlew ktlintCheck` to verify, `./scripts/format-kotlin.sh` to format the entire repository.
 
 - [Machine MVI guide](doc/guides/machine-mvi.md): decisions, commands, lifetime and execution policies.
-- [Absence policy](doc/guides/absence-policy.md): migration away from null and optional containers, API changes and the CI guard.
+- [Absence policy](doc/guides/absence-policy.md): non-null API contracts, platform boundaries and CI enforcement.
 - [Device resource budgets](verification/resource-soak/README.md): required Android/iOS soak runs, resource cleanup, memory plateau and commit latency reports.
 - [Internal documentation](doc/internal/README.md): architecture, decisions, review evidence and roadmap.
 - [IntelliJ plugin](tooling/intellij-plugin/README.md): K2 gutter, model Find Usages and diagram navigation.
@@ -395,8 +368,3 @@ Library and example sources follow the [absence policy](doc/guides/absence-polic
 - Published artifacts: `scripts/verify-published-consumer.sh jvm` builds an
   [independent Maven consumer](verification/published-consumer/README.md); CI also compiles its
   Android, JS, Wasm and iOS variants.
-
-Published-consumer checks reject upstream Koma dependencies in Actron's dependency graphs.
-
-The [MVI architecture audit](doc/architecture/api-audit.md) records API decisions, measured Weather changes
-and the [migration path](doc/architecture/migration-guide.md).
