@@ -71,11 +71,11 @@ Not adopted:
 
 ## Notes
 
-- Tests: [`JournalFileFormatTest`](../../../actron-observability/src/commonTest/kotlin/actron/observability/file/JournalFileFormatTest.kt)
+- Tests: [`JournalFileFormatTest`](../../../actron-statechart/src/commonTest/kotlin/actron/observability/file/JournalFileFormatTest.kt)
   round-trips every entry and payload kind, pins the bytes of a small segment, refuses a newer
   format, and, for what no hand reproduces, decodes every cut of a segment (always a prefix of
   the records with a mark) and every flipped bit of it (caught, never a wrong record);
-  [`JournalFileSinkTest`](../../../actron-observability/src/commonTest/kotlin/actron/observability/file/JournalFileSinkTest.kt)
+  [`JournalFileSinkTest`](../../../actron-statechart/src/commonTest/kotlin/actron/observability/file/JournalFileSinkTest.kt)
   reads back what a session published, rotates and prunes, loses only the partial frame of a
   crash, skips the rest of a damaged segment and reads the next, explains holes by gap records,
   and covers the tail, the export and pruning across sessions;

@@ -25,7 +25,7 @@ records how `actron-observability` turns them into a journal.
 ## Decision
 
 `actron-observability` is a new module on `actron-core` (no Compose, no logging dependency).
-[`RecordingSession`](../../../actron-observability/src/commonMain/kotlin/actron/observability/RecordingSession.kt)
+[`RecordingSession`](../../../actron-statechart/src/commonMain/kotlin/actron/observability/RecordingSession.kt)
 is the journal of one `MachineGroupId` in one `RuntimeSessionId`.
 
 Identity and order:
@@ -101,12 +101,12 @@ Not adopted:
 - Not in this stage: file segments with framing and checksums, rotation, export, the group cut of
   §8.1, checkpoints, and the replay session. `JournalGap` and `RecordingStopped` are the only
   session-level records so far.
-- Tests: [`RecordingSessionTest`](../../../actron-observability/src/commonTest/kotlin/actron/observability/RecordingSessionTest.kt)
+- Tests: [`RecordingSessionTest`](../../../actron-statechart/src/commonTest/kotlin/actron/observability/RecordingSessionTest.kt)
   (dense sequences from many threads, bounded retention, gap invariants, sink isolation, close),
-  [`JournalProbeTest`](../../../actron-observability/src/commonTest/kotlin/actron/observability/JournalProbeTest.kt)
+  [`JournalProbeTest`](../../../actron-statechart/src/commonTest/kotlin/actron/observability/JournalProbeTest.kt)
   (entries of a running Store, policy before retention, durations from the session's time source,
   two Stores in one group, recording changes nothing about the Store),
-  [`PayloadPolicyTest`](../../../actron-observability/src/commonTest/kotlin/actron/observability/PayloadPolicyTest.kt)
+  [`PayloadPolicyTest`](../../../actron-statechart/src/commonTest/kotlin/actron/observability/PayloadPolicyTest.kt)
   and [`LoggerJournalSinkTest`](../../../actron-logging/src/commonTest/kotlin/actron/logging/LoggerJournalSinkTest.kt)
   (no secret reaches the logger under the default policy).
 
