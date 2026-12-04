@@ -25,7 +25,7 @@ fun forbiddenCoroutineChart(scope: CoroutineScope) = actron.statechart.StateChar
 fun forbiddenRuntimeBypass(scope: CoroutineScope) = actron.core.createRuntimeStore<MachineSnapshot<Counter>, Increment, Ev>(machine.initialSnapshot(Counter()), scope.coroutineContext) {} // reject: internal API
 
 fun forbiddenRootBinding() =
-    typedStateMachine<Counter, Increment, SendPing, Ev>(
+    typedStateMachine<Counter, Increment, SampleCommand, Ev>(
         DefinitionId("root-binding"),
         DefinitionVersion("1"),
         Counter(),
@@ -34,7 +34,7 @@ fun forbiddenRootBinding() =
     ) { state<Counter>() }
 
 fun forbiddenRootWriters() =
-    typedStateMachine<Counter, Increment, SendPing, Ev>(
+    typedStateMachine<Counter, Increment, SampleCommand, Ev>(
         DefinitionId("root-writers"),
         DefinitionVersion("1"),
         Counter(),
@@ -56,6 +56,6 @@ fun forbiddenScreenCommand() =
         Counter(),
     ) {
         state<Counter> {
-            onEnter { command(SendPing) } // reject: command
+            onEnter { command(SampleCommand) } // reject: command
         }
     }

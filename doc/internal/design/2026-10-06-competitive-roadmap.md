@@ -136,7 +136,7 @@ OpenTelemetry spans describe receipt of a decision, not command IO duration. Par
 explicit, with bounded SpanContext metadata; missing SDK parents are flagged independently.
 Sentry and Crashlytics attach report-local keys rather than mutating global custom-key state.
 
-The modules are optional: actron-diagnostics supports every core KMP target;
+The causal-trace API is embedded in actron-statechart on every core KMP target and remains opt-in;
 actron-diagnostics-sdk provides OpenTelemetry/Sentry on JVM and Android;
 actron-diagnostics-crashlytics is Android-only and isolates the Firebase dependency. iOS clients
 can implement the common DiagnosticSink using their application-owned native SDKs.

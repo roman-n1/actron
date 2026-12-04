@@ -6,9 +6,6 @@ import actron.core.Event
 import actron.decompose.retainedMachine
 import actron.logging.Logger
 import actron.logging.simpleLogging
-import actron.message.Message
-import actron.message.message
-import actron.message.receiveMessages
 import actron.observability.StoreInstanceId
 import actron.statechart.compose.CollectPendingEffects
 import actron.statechart.machine.*
@@ -30,50 +27,55 @@ data object Increment : Action
 
 data object Ev : Event
 
-data object Ping : Message
-
-data object SendPing
+data object SampleCommand
 
 val machine =
-    typedStateMachine<Counter, Increment, SendPing, Ev>(
+    typedStateMachine<Counter, Increment, SampleCommand, Ev>(
         DefinitionId("published-counter"),
         DefinitionVersion("1"),
         Counter(),
     ) {
         state<Counter> {
             on<Increment> { target { state.copy(count = state.count + 1) } }
-            onEnter { if (state.count > 0) command(SendPing) }
+            onEnter { if (state.count > 0) event(Ev) }
         }
     }
 
-fun counter(scope: CoroutineScope): MachineStore<Counter, Increment, SendPing, Ev> =
-    MachineStore(machine, Counter(), CommandHandler { _, _ -> message(Ping) }, scope, coroutineContext = scope.coroutineContext) {
-        plugin(simpleLogging(logger = Logger { _, _, _ -> }))
-    }
-
-fun receiver(scope: CoroutineScope): MachineStore<Counter, Increment, SendPing, Ev> =
-    MachineStore(machine, Counter(), CommandHandler { _, _ -> }, scope, coroutineContext = scope.coroutineContext) {
-        plugin(receiveMessages { if (it == Ping) dispatch(Increment) })
-    }
-
-fun runningMachine(scope: CoroutineScope): MachineStore<Counter, Increment, SendPing, Ev> {
+fun connectedCounters(scope: CoroutineScope): Pair<MachineStore<Counter, Increment, SampleCommand, Ev>, MachineStore<Counter, Increment, SampleCommand, Ev>> {
     val group = MachineGroup()
-    val member = group.member<Counter, Increment, SendPing, Ev>(StoreInstanceId("published"))
-    return MachineStore(
-        machine,
-        Counter(),
-        CommandHandler { _, _ -> },
-        scope,
-        coroutineContext = scope.coroutineContext,
-        observers = listOf(member),
-    ).also { member.attach(it) }
+    val sender = group.member<Counter, Increment, SampleCommand, Ev>(StoreInstanceId("sender"))
+    val receiver = group.member<Counter, Increment, SampleCommand, Ev>(StoreInstanceId("receiver"))
+    val sourceStore =
+        MachineStore(
+            machine,
+            Counter(),
+            CommandHandler { _, _ -> },
+            scope,
+            coroutineContext = scope.coroutineContext,
+            observers = listOf(sender),
+        ) {
+            plugin(simpleLogging(logger = Logger { _, _, _ -> }))
+        }
+    val receivingStore =
+        MachineStore(
+            machine,
+            Counter(),
+            CommandHandler { _, _ -> },
+            scope,
+            coroutineContext = scope.coroutineContext,
+            observers = listOf(receiver),
+        )
+    sender.attach(sourceStore)
+    receiver.attach(receivingStore)
+    group.route(sender, receiver) { _, carry -> carry(Increment) }
+    return sourceStore to receivingStore
 }
 
 @Composable
-fun CounterUi(store: MachineStore<Counter, Increment, SendPing, Ev>): Int = rememberViewStore(store).select { it.context.count }
+fun CounterUi(store: MachineStore<Counter, Increment, SampleCommand, Ev>): Int = rememberViewStore(store).select { it.context.count }
 
 @Composable
-fun MachineUi(store: MachineStore<Counter, Increment, SendPing, Ev>) {
+fun MachineUi(store: MachineStore<Counter, Increment, SampleCommand, Ev>) {
     CollectPendingEffects(store.pendingEffects) { it.acknowledge() }
 }
 

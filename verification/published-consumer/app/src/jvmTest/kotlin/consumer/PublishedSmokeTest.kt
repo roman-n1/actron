@@ -9,25 +9,22 @@ import kotlin.test.assertEquals
 
 class PublishedSmokeTest {
     @Test
-    fun publishedMachinesComposeAdaptersAndMessageBusWorkTogether() =
+    fun publishedMachinesDeliverEventsThroughAnExplicitRoute() =
         runTest {
             System.getProperty("consumer.expected.java.feature")?.let {
                 assertEquals(it.toInt(), Runtime.version().feature(), "CI must execute the smoke on the requested Java runtime")
             }
-            val counter = counter(this)
-            val receiver = receiver(this)
-            val machine = runningMachine(this)
+            val (counter, receiver) = connectedCounters(this)
             try {
-                listOf(counter, receiver, machine).forEach { it.start() }
+                listOf(counter, receiver).forEach { it.start() }
                 runCurrent()
+                assertEquals(0, receiver.currentState.context.count)
                 counter.dispatch(Increment)
-                machine.dispatch(Increment)
                 runCurrent()
                 assertEquals(1, counter.currentState.context.count)
-                assertEquals(1, receiver.currentState.context.count, "message plugin was obtained from the published artifact")
-                assertEquals(1, machine.currentState.context.count)
+                assertEquals(1, receiver.currentState.context.count, "the declared route delivered the action")
             } finally {
-                listOf(counter, receiver, machine).forEach { it.close() }
+                listOf(counter, receiver).forEach { it.close() }
             }
         }
 }
