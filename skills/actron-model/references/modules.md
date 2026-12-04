@@ -9,7 +9,6 @@ Read only the modules relevant to the task. This map explains boundaries, not ev
 | Retained machine setup and lifecycle observation | `actron-decompose` |
 | Coordinated machine and navigation restoration, including host saved state where supported | `actron-decompose` |
 | Compose collection/rendering of Store snapshots | `actron-compose` |
-| Transient process-wide messages from command handlers | `actron-message`; not a substitute for typed machine commands |
 | Logging a Store | `actron-logging` |
 | Runtime test helpers for Stores and machines | `actron-test`; also hosts machine scenarios and trace export |
 | Application reducer: our StateChart Machine, typed DSL, hierarchy, parallel states, invoke, executor | `actron-statechart` |

@@ -5,11 +5,6 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Marker supertype for DSL scopes exposed from Store handlers.
- *
- * Extensions declared on it, such as `actron-message`'s `message()`, are available in every scope
- * that implements it: Actron's own `enter {}`, `action {}`, `exit {}`, `recover {}`, launch and
- * transaction scopes. Chart hooks and activities expose their underlying scope as `store`,
- * so they use `store.message(...)`.
  */
 interface StoreScope
 

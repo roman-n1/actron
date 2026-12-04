@@ -18,7 +18,6 @@ rootProject.name = "Actron"
 include(":actron-decompose")
 include(":actron-compose")
 include(":actron-logging")
-include(":actron-message")
 include(":actron-test")
 include(":actron-statechart")
 include(":actron-timetravel")

@@ -1049,8 +1049,7 @@ val store: Store<CounterState, CounterAction, CounterEvent> = createRuntimeStore
 
 Because a long-running method can block the *Store*, start background work from the hook with `scope.launch { ... }`.
 
-In the next section, we introduce built-in plugins.
-The source code is the `:actron-logging` and `:actron-message` modules in this repository, so you can use it as a reference for your plugin implementation.
+The `:actron-logging` module is a reference for writing plugins.
 
 ### Logging
 
@@ -1082,53 +1081,6 @@ plugin(
 
 If you want a different logging plugin shape entirely, implement your own Actron `Plugin` and reuse `Logger` or `DefaultLogger` from this module.
 
-### Message
-
-Plugin for sending messages between *Stores*.
-
-```kt
-implementation("io.github.roman-n1:actron-message:1.0.0-beta.1")
-```
-
-First, prepare classes for messages.
-
-```kt
-sealed interface MainMessage : Message {
-    data object LoggedOut : MainMessage
-    data class CommentLiked(val commentId: Int) : MainMessage
-}
-```
-
-Apply the `receiveMessages()` plugin factory function to the *Store* that receives messages.
-
-```kt
-val myPageStore: Store<MyPageState, MyPageAction, MyPageEvent> = createRuntimeStore {
-    // ...
-
-    plugin(
-        receiveMessages { message ->
-            when (message) {
-                MainMessage.LoggedOut -> dispatch(MyPageAction.doLogoutProcess)
-                // ...
-            }
-        }
-    )
-}
-```
-
-Define the `message()` specification at any point in the *Store* that sends messages.
-
-```kt
-val mainStore: Store<MainState, MainAction, MainEvent> = createRuntimeStore {
-    // ...
-
-    state<MainState.LoggedIn> { // leave the logged-in state
-        exit {
-            message(MainMessage.LoggedOut)
-        }
-    }
-}
-```
 </details>
 
 ## Project-specific AppStore Wrapper

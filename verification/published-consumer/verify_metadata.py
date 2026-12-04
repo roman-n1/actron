@@ -9,7 +9,7 @@ from pathlib import Path
 from platforms import ADDITIONAL, TOOLS, modules_for
 
 repo, group, version, target = Path(sys.argv[1]), *sys.argv[2:]
-production = {"actron-decompose", "actron-statechart", "actron-compose", "actron-logging", "actron-message", "actron-persistence"}
+production = {"actron-decompose", "actron-statechart", "actron-compose", "actron-logging", "actron-persistence"}
 tooling = {"actron-test", "actron-timetravel", "actron-timetravel-compose"}
 production.add("actron-diagnostics")
 if target in {"jvm", "android"}:
@@ -44,12 +44,13 @@ assert {module + "-" + suffix for module in modules for suffix in suffixes} <= m
 retired = {
     "actron-core", "actron-observability", "actron-statechart-compose",
     "actron-statechart-test", "actron-timetravel-test", "actron-decompose-session",
+    "actron-message",
 }
 
 def retired_artifact(name):
     return any(name == old or name.startswith(old + "-") for old in retired)
 
-assert not any(retired_artifact(name) for name in managed), "BOM exposes a consolidated artifact"
+assert not any(retired_artifact(name) for name in managed), "BOM exposes a retired artifact"
 
 def dependency(owner, dependency_group, name, dependency_version):
     assert not name.startswith("koma-"), (owner, "legacy Koma dependency", name)

@@ -2,7 +2,7 @@
 import sys
 
 HEADLESS = {
-    "actron-statechart", "actron-diagnostics", "actron-logging", "actron-message",
+    "actron-statechart", "actron-diagnostics", "actron-logging",
     "actron-persistence",
 }
 TOOLS = {"actron-test", "actron-timetravel"}
