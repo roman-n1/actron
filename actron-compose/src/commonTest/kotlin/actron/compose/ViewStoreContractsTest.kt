@@ -64,7 +64,7 @@ class ViewStoreContractsTest {
 
     @Test
     fun select_followsTheReplacementStoreAndIgnoresThePreviousSource() =
-        runTest(testDispatcher) {
+        runTest {
             val first = TestStore(UiState.Ready(1))
             val second = TestStore(UiState.Ready(10))
             val current = mutableStateOf(first)
@@ -73,14 +73,23 @@ class ViewStoreContractsTest {
                 selected += rememberViewStore(current.value).select { (it as UiState.Ready).value }
             }, afterSetContent = { pumpFrame ->
                 assertEquals(1, selected.last())
-                current.value = second
+                assertEquals(1, first.state.subscriptionCount.value)
+                Snapshot.withMutableSnapshot { current.value = second }
                 repeat(2) { pumpFrame() }
                 assertEquals(10, selected.last())
+                assertEquals(0, first.state.subscriptionCount.value)
+                assertEquals(1, second.state.subscriptionCount.value)
                 val afterReplacement = selected.toList()
                 first.state.value = UiState.Ready(99)
                 repeat(2) { pumpFrame() }
                 assertEquals(afterReplacement, selected)
-                second.state.value = UiState.Ready(12)
+
+                // Apply the collector's Compose state write on the test scheduler before
+                // pumping the frame, rather than letting Android's snapshot manager race it.
+                Snapshot.withMutableSnapshot {
+                    second.state.value = UiState.Ready(12)
+                    testScheduler.runCurrent()
+                }
                 repeat(2) { pumpFrame() }
                 assertEquals(12, selected.last())
             })
