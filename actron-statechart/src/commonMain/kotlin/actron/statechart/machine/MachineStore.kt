@@ -63,9 +63,8 @@ interface MachineStore<C : Any, A : Action, CMD : Any, E : Event> : Store<Machin
         action: A,
     ): Admission
 
-    /** Legacy access to the Store's [pendingEffects]. */
-    @Deprecated("Use pendingEffects.", ReplaceWith("pendingEffects", "actron.statechart.machine.pendingEffects"))
-    val mailbox: EffectMailbox<E>
+    /** Retained effects that are waiting for acknowledgement. */
+    val pendingEffects: PendingEffects<E>
 
     /**
      * Delivers the bridge message [message] carrying [action]: it becomes a
@@ -132,7 +131,7 @@ interface MachineStore<C : Any, A : Action, CMD : Any, E : Event> : Store<Machin
  * dispatcher for worker-thread confinement. Default/IO pools still serialize decisions but
  * do not pin them to one physical thread. This does not change UI collectors' context.
  * @param admission How many dispatched actions may wait; see [AdmissionPolicy]
- * @param mailbox What the mailbox keeps of the effects and for whom; see [MailboxConfig]
+ * @param pendingEffectsConfig Which effects to retain and how to deliver them; see [PendingEffectsConfig]
  * @param observers See the decisions as they are committed, ignored or refused; for example
  * `session.decisionsOf(store)` to journal them
  * @param builder Store configuration: plugins, exception handler, state saver, journal
@@ -147,9 +146,9 @@ fun <C : Any, A : Action, CMD : Any, E : Event> MachineStore(
     coroutineContext: CoroutineContext = kotlinx.coroutines.Dispatchers.Default,
     admission: AdmissionPolicy = AdmissionPolicy.Unbounded,
     observers: List<DecisionObserver<C, A, CMD, E>> = emptyList(),
-    mailbox: MailboxConfig<E> = MailboxConfig(),
+    pendingEffectsConfig: PendingEffectsConfig<E> = PendingEffectsConfig(),
     builder: MachineConfiguration<C, A, E>.() -> Unit = {},
-): MachineStore<C, A, CMD, E> = MachineStoreImpl(machine, context, handler, scope, clock, coroutineContext, admission, observers, mailbox, builder)
+): MachineStore<C, A, CMD, E> = MachineStoreImpl(machine, context, handler, scope, clock, coroutineContext, admission, observers, pendingEffectsConfig, builder)
 
 fun <C : Any, A : Action, E : Event> MachineStore(
     machine: ScreenMachine<C, A, E>,
@@ -159,9 +158,9 @@ fun <C : Any, A : Action, E : Event> MachineStore(
     coroutineContext: CoroutineContext = kotlinx.coroutines.Dispatchers.Default,
     admission: AdmissionPolicy = AdmissionPolicy.Unbounded,
     observers: List<DecisionObserver<C, A, Unit, E>> = emptyList(),
-    mailbox: MailboxConfig<E> = MailboxConfig(),
+    pendingEffectsConfig: PendingEffectsConfig<E> = PendingEffectsConfig(),
     builder: MachineConfiguration<C, A, E>.() -> Unit = {},
-): MachineStore<C, A, Unit, E> = MachineStore(machine, context, noCommandHandler(), scope, clock, coroutineContext, admission, observers, mailbox, builder)
+): MachineStore<C, A, Unit, E> = MachineStore(machine, context, noCommandHandler(), scope, clock, coroutineContext, admission, observers, pendingEffectsConfig, builder)
 
 @OptIn(InternalActronApi::class)
 internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
@@ -173,7 +172,7 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
     coroutineContext: CoroutineContext,
     private val admission: AdmissionPolicy,
     private val observers: List<DecisionObserver<C, A, CMD, E>>,
-    mailboxConfig: MailboxConfig<E>,
+    pendingEffectsConfig: PendingEffectsConfig<E>,
     builder: MachineConfiguration<C, A, E>.() -> Unit,
     private val origin: StoreOrigin<C, CMD> = StoreOrigin.Fresh,
     recovery: CommandRecoveryStrategy<CMD, A> = CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
@@ -195,7 +194,7 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
     private val executionScope = lifetime.scope
 
     // The effects of committed decisions: transient ones to the event flow, the others retained.
-    private val mailboxImpl = MailboxImpl(mailboxConfig, executionScope, ::report)
+    private val mailboxImpl = MailboxImpl(pendingEffectsConfig, executionScope, ::report)
 
     private val gate = MachineStoreGate()
     private val work = MachineStoreWork<A>(admission)
@@ -361,8 +360,7 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
 
     override val event: Flow<E> get() = mailboxImpl.transient
 
-    @Deprecated("Use pendingEffects.")
-    override val mailbox: EffectMailbox<E> get() = mailboxImpl
+    override val pendingEffects: PendingEffects<E> get() = mailboxImpl
 
     override val currentState: MachineSnapshot<C> get() = inner.currentState
 

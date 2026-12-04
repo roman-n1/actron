@@ -50,7 +50,6 @@ import actron.statechart.machine.MachineStore
 import actron.statechart.machine.MachineTime
 import actron.statechart.machine.decisionsOf
 import actron.statechart.machine.effectsOf
-import actron.statechart.machine.pendingEffects
 import actron.statechart.recordTo
 import actron.statechart.test.VirtualMachineClock
 import actron.timetravel.MachineRecorder
@@ -472,8 +471,8 @@ class InspectorTest {
                     scope,
                     VirtualMachineClock(testScheduler),
                     dispatcher,
-                    mailbox =
-                        actron.statechart.machine.MailboxConfig({
+                    pendingEffectsConfig =
+                        actron.statechart.machine.PendingEffectsConfig({
                             actron.statechart.machine.EffectPolicy
                                 .Retained()
                         }, listeners = listOf(session.effectsOf(tab1) { Payload.Projected(it.toString()) })),

@@ -30,8 +30,8 @@ builds the inspector and the replay on; this module is the journal only.
 - **Session.** `RecordingSession` keeps the last N records for inspection, queues every record for
   the sinks and writes them in order from one coroutine. Loss is explicit: an overflow of the
   writer's queue is counted and the next record that fits is preceded by a `JournalGap`.
-- **Sinks.** `JournalSink` receives records in order. `actron-logging` ships `LoggerJournalSink`,
-  which writes `JournalFormat.line` to a `Logger`; `JournalFileSink` (below) writes the records
+- **Sinks.** `JournalSink` receives records in order. [`LoggerJournalSink`](logging.md)
+  writes `JournalFormat.line` to a `Logger`; `JournalFileSink` (below) writes the records
   to a ring of checksummed segment files that survive the process.
 - **Other producers.** `session.publish(store, entry)` publishes an entry a probe cannot see,
   for a Store the session records. `actron-statechart` uses it for the decisions of a replay-ready
@@ -58,7 +58,6 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation("io.github.roman-n1:actron-statechart:1.0.0-beta.1")
-            implementation("io.github.roman-n1:actron-logging:1.0.0-beta.1") // LoggerJournalSink
         }
     }
     compilerOptions {
@@ -66,8 +65,8 @@ kotlin {
 }
 ```
 
-Journal APIs are part of `actron-statechart`. The logging dependency above is only needed
-for `LoggerJournalSink`. See the [runtime README](README.md) for checkout setup.
+Journal APIs and the opt-in `LoggerJournalSink` are part of `actron-statechart`.
+See the [runtime README](README.md) for checkout setup.
 
 ## Quick start
 

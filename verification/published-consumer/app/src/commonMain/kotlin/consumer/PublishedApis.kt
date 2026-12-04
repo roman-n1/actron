@@ -5,6 +5,7 @@ import actron.core.Action
 import actron.core.Event
 import actron.decompose.retainedMachine
 import actron.logging.Logger
+import actron.logging.LoggerJournalSink
 import actron.logging.simpleLogging
 import actron.observability.StoreInstanceId
 import actron.statechart.compose.CollectPendingEffects
@@ -41,6 +42,8 @@ val machine =
         }
     }
 
+fun journalOutput(logger: Logger) = LoggerJournalSink(logger = logger)
+
 fun connectedCounters(scope: CoroutineScope): Pair<MachineStore<Counter, Increment, SampleCommand, Ev>, MachineStore<Counter, Increment, SampleCommand, Ev>> {
     val group = MachineGroup()
     val sender = group.member<Counter, Increment, SampleCommand, Ev>(StoreInstanceId("sender"))
@@ -64,6 +67,7 @@ fun connectedCounters(scope: CoroutineScope): Pair<MachineStore<Counter, Increme
             scope,
             coroutineContext = scope.coroutineContext,
             observers = listOf(receiver),
+            pendingEffectsConfig = PendingEffectsConfig(policy = { EffectPolicy.Retained() }),
         )
     sender.attach(sourceStore)
     receiver.attach(receivingStore)

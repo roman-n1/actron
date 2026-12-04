@@ -94,7 +94,7 @@ fun <C : Any, A : Action, CMD : Any, E : Event> RecordingSession.decisionsOf(
  * Journals what the mailbox of [store] does with its effects: [JournalEntry.EffectQueued] with
  * what [describe] keeps of the effect (nothing by default), [JournalEntry.EffectHandlingStarted],
  * [JournalEntry.EffectAcknowledged] and [JournalEntry.EffectDiscarded]. Pass the result to
- * [MailboxConfig.listeners].
+ * [PendingEffectsConfig.listeners].
  */
 fun <E : Event> RecordingSession.effectsOf(
     store: StoreInstanceId,

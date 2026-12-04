@@ -9,7 +9,7 @@ import actron.statechart.machine.InvocationCheckpoint
 import actron.statechart.machine.InvokedMachine
 import actron.statechart.machine.InvokedMachineStore
 import actron.statechart.machine.MachineClock
-import actron.statechart.machine.MailboxConfig
+import actron.statechart.machine.PendingEffectsConfig
 import actron.statechart.machine.resumeInvokedMachineStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -37,7 +37,7 @@ class InvocationPersistence<PC : Any, PA : Action, PCMD : Any, PE : Event, CC : 
         clock: MachineClock = MachineClock.monotonic(),
         parentRecovery: CommandRecoveryStrategy<PCMD, PA> = CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
         childRecovery: CommandRecoveryStrategy<CCMD, CA> = CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
-        mailbox: MailboxConfig<PE> = MailboxConfig(),
+        pendingEffectsConfig: PendingEffectsConfig<PE> = PendingEffectsConfig(),
         onError: (Throwable) -> Unit = { error -> scope.launch { throw error } },
     ): InvokedMachineStore<PC, PA, PCMD, PE, CC, CA, CCMD, CE> =
         resumeInvokedMachineStore(
@@ -50,7 +50,7 @@ class InvocationPersistence<PC : Any, PA : Action, PCMD : Any, PE : Event, CC : 
             clock,
             parentRecovery,
             childRecovery,
-            mailbox,
+            pendingEffectsConfig,
             onError,
         )
 

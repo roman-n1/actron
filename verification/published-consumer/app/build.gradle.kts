@@ -51,7 +51,7 @@ kotlin {
             val version = providers.gradleProperty("consumer.version").get()
             implementation(project.dependencies.platform("$coordinate:actron-bom:$version"))
             // The runtime is intentionally reached through its production adapters.
-            listOf("actron-decompose", "actron-compose", "actron-logging", "actron-persistence").forEach { implementation("$coordinate:$it") }
+            listOf("actron-decompose", "actron-compose", "actron-persistence").forEach { implementation("$coordinate:$it") }
             if (target == "jvm" || target == "android") {
                 implementation("$coordinate:actron-diagnostics-sdk")
             }

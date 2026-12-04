@@ -80,7 +80,7 @@ class EffectMailboxStormTest {
                     CommandHandler<Nothing, Navigate> { _, _ -> },
                     executionScope,
                     coroutineContext = Dispatchers.Default,
-                    mailbox = MailboxConfig({ EffectPolicy.Retained() }, maxRetained = total, listeners = listOf(session.effectsOf(id))),
+                    pendingEffectsConfig = PendingEffectsConfig({ EffectPolicy.Retained() }, maxRetained = total, listeners = listOf(session.effectsOf(id))),
                 ) { exceptionHandler(ExceptionHandler { reported.trySend(it) }) }
             store.start()
             val acknowledged = Channel<EffectId>(Channel.UNLIMITED)

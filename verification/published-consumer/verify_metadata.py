@@ -9,7 +9,7 @@ from pathlib import Path
 from platforms import ADDITIONAL, TOOLS, modules_for
 
 repo, group, version, target = Path(sys.argv[1]), *sys.argv[2:]
-production = {"actron-decompose", "actron-statechart", "actron-compose", "actron-logging", "actron-persistence"}
+production = {"actron-decompose", "actron-statechart", "actron-compose", "actron-persistence"}
 tooling = {"actron-test", "actron-timetravel", "actron-timetravel-compose"}
 if target in {"jvm", "android"}:
     production.add("actron-diagnostics-sdk")
@@ -44,7 +44,7 @@ assert {module + "-" + suffix for module in modules for suffix in suffixes} <= m
 retired = {
     "actron-core", "actron-observability", "actron-statechart-compose",
     "actron-statechart-test", "actron-timetravel-test", "actron-decompose-session",
-    "actron-message",
+    "actron-message", "actron-logging",
 }
 
 def artifact_family(name, family):
@@ -60,6 +60,7 @@ assert not any(retired_artifact(name) for name in managed), "BOM exposes a retir
 def dependency(owner, dependency_group, name, dependency_version):
     assert not name.startswith("koma-"), (owner, "legacy Koma dependency", name)
     assert not retired_artifact(name), (owner, "retired Actron artifact", name)
+    assert not (dependency_group == "co.touchlab" and name.startswith("kermit")), (owner, "Kermit in Actron publication", name)
     if owner == "actron-statechart":
         assert not any(artifact_family(name, adapter) for adapter in diagnostic_adapters), (owner, "SDK adapter in StateChart", name)
         assert not dependency_group.startswith(("io.opentelemetry", "io.sentry", "com.google.firebase")), (owner, "vendor SDK in StateChart", name)

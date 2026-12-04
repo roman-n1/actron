@@ -143,7 +143,7 @@ class MachineStoreTestBridgeTest {
                 TestClock(scope.testScheduler),
                 dispatcher,
                 admission = admission,
-                mailbox = MailboxConfig(policy),
+                pendingEffectsConfig = PendingEffectsConfig(policy),
             ) { exceptionHandler(ExceptionHandler { handled += it }) }
 
         fun close() {
@@ -362,7 +362,7 @@ class MachineStoreTestBridgeTest {
                     executionScope,
                     coroutineContext = Dispatchers.Default,
                     observers = listOf(member),
-                    mailbox = MailboxConfig(policy),
+                    pendingEffectsConfig = PendingEffectsConfig(policy),
                 ) { exceptionHandler(ExceptionHandler.Ignore) }
             val recorder = store.createRecorder()
             member.attach(store)

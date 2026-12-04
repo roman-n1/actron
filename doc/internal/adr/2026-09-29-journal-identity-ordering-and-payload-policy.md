@@ -107,7 +107,7 @@ Not adopted:
   (entries of a running Store, policy before retention, durations from the session's time source,
   two Stores in one group, recording changes nothing about the Store),
   [`PayloadPolicyTest`](../../../actron-statechart/src/commonTest/kotlin/actron/observability/PayloadPolicyTest.kt)
-  and [`LoggerJournalSinkTest`](../../../actron-logging/src/commonTest/kotlin/actron/logging/LoggerJournalSinkTest.kt)
+  and [`LoggerJournalSinkTest`](../../../actron-statechart/src/commonTest/kotlin/actron/logging/LoggerJournalSinkTest.kt)
   (no secret reaches the logger under the default policy).
 
 ## Related

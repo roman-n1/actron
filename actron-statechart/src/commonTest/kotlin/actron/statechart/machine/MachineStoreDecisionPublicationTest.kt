@@ -83,7 +83,7 @@ class MachineStoreDecisionPublicationTest {
                     },
                 coroutineContext = StandardTestDispatcher(scope.testScheduler),
                 observers = observers,
-                mailbox = MailboxConfig(policy = { EffectPolicy.Retained() }),
+                pendingEffectsConfig = PendingEffectsConfig(policy = { EffectPolicy.Retained() }),
             ) {
                 exceptionHandler(ExceptionHandler { errors += it })
                 probe(

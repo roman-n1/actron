@@ -66,6 +66,8 @@ draw it, generate test paths from it, and run it as an ordinary Actron `Store`.
   `StateChartConformance` plugin, which checks a running Store against the chart.
 - **Runtime.** `MachineStore` queues inputs, commits machine decisions and executes commands.
   Compose observes its snapshots; application code does not own another mutable configuration.
+- **Observability.** [Ordered journals](observability.md) and [opt-in logging](logging.md)
+  inspect execution without changing machine decisions.
 - **Machine.** `actron.statechart.machine` decides a chart as a pure function over snapshots, with
   commands, timers and events as data: the replay-ready path of the time-travel work (see below).
 
@@ -483,11 +485,12 @@ pagination transport.
 
 The default `EffectPolicy.Transient` delivers to current `store.event` collectors only. To
 keep an effect while the UI is absent, choose `EffectPolicy.Retained(...)` or `EffectPolicy.Latest(key)`
-in `MailboxConfig.policy` at Store creation. `Latest` replaces older waiting effects of the same
-key. Capacity is bounded by `MailboxConfig.maxRetained`; effects may also be discarded when
-their retry budget is exhausted.
+in `PendingEffectsConfig.policy`, passed as `pendingEffectsConfig` at Store creation.
+`Latest` replaces older waiting effects of the same key. Capacity is bounded by
+`PendingEffectsConfig.maxRetained`; effects may also be discarded when their retry budget
+is exhausted.
 
-Import `actron.statechart.machine.pendingEffects` to access the Store's `PendingEffects<E>`.
+`store.pendingEffects` exposes the retained queue as `PendingEffects<E>`.
 Call `store.pendingEffects.subscribe()` to collect deliveries without Compose; acknowledge each
 one after handling it. The Compose equivalent is
 [`CollectPendingEffects(store.pendingEffects)`](../actron-compose/pending-effects.md#collect-and-acknowledge).
@@ -498,9 +501,6 @@ collector with a higher attempt count. This is not exactly-once delivery.
 Pending effects are represented in the executor checkpoint, but `StateSaver` only saves
 the machine snapshot. Do not rely on this API for delivery across process death. For that
 boundary, persist a business intent and use a stable business ID for idempotent handling.
-The [historical ADR](../doc/internal/adr/2026-09-30-effect-mailbox.md) describes the original
-policy design. See the [migration table](../actron-compose/pending-effects.md#migration)
-for the previous public names; configuration and checkpoint type names are unchanged.
 
 ### MachineStore runtime ownership
 

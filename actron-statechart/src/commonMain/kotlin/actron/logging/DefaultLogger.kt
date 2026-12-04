@@ -3,7 +3,7 @@ package actron.logging
 import kotlin.concurrent.Volatile
 
 /**
- * Default [Logger] implementation: Kermit where available, stdout on WASI.
+ * Default [Logger] implementation. Writes to standard output on every target.
  */
 object DefaultLogger : Logger {
     @Volatile
@@ -18,7 +18,7 @@ object DefaultLogger : Logger {
         message: () -> String,
     ) {
         if (isDisabled) return
-        PlatformLog.write(severity, tag, message)
+        println("[${severity.name}] $tag: ${message()}")
     }
 
     override fun log(
@@ -27,8 +27,7 @@ object DefaultLogger : Logger {
         throwable: Throwable,
         message: () -> String,
     ) {
-        if (isDisabled) return
-        PlatformLog.write(severity, tag, throwable, message)
+        super.log(severity, tag, throwable, message)
     }
 
     /**

@@ -41,10 +41,11 @@ source-project substitution, mixed fork versions, upstream Koma dependencies any
 resolved graph, and test/debug modules in the app graph. Actron does not support source,
 binary or runtime interoperability with upstream Koma 4.0.0.
 
-The CI workflow runs JVM, Android, JS, Wasm and both iOS architectures independently. Web and
-iOS checks compile consumer APIs; they do not run a browser UI or a physical-device app. JVM
-executes the smoke test. This verifies packaging and consumption; it does not replace runtime
-integration tests or a production pilot.
+The CI workflow groups the eight Apple consumer profiles in one macOS job, with a separate
+result and timing for each profile. Each profile still runs the same isolated consumer
+check, including the macOS Arm64 test. Web and iOS checks compile consumer APIs; they do not
+run a browser UI or a physical-device app. JVM executes the smoke test. This verifies packaging
+and consumption; it does not replace runtime integration tests or a production pilot.
 
 Adapter configuration contracts are checked against the **published API**, too. Positive common
 fixtures compile safe MachineStore configuration and the Decompose machine adapter. On JVM,

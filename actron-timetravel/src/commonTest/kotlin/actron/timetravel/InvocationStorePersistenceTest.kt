@@ -337,7 +337,7 @@ class InvocationStorePersistenceTest {
     fun retainedEffectsPreventUnsafeSaveAndClosedCheckpointFailsPromptly() =
         runTest {
             val machine = machine(parentEvent = true)
-            val store = InvokedMachineStore(machine, Parent.Idle(), CommandHandler { _, _ -> awaitCancellation() }, CommandHandler { _, _ -> awaitCancellation() }, backgroundScope, mailbox = MailboxConfig(policy = { EffectPolicy.Retained() }))
+            val store = InvokedMachineStore(machine, Parent.Idle(), CommandHandler { _, _ -> awaitCancellation() }, CommandHandler { _, _ -> awaitCancellation() }, backgroundScope, pendingEffectsConfig = PendingEffectsConfig(policy = { EffectPolicy.Retained() }))
             store.dispatch(Act.Open)
             testScheduler.runCurrent()
             assertEquals(1, store.pendingEffects.pending.size)
