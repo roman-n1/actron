@@ -558,6 +558,34 @@ class StoreRegressionTest {
             assertEquals(1, pokes)
         }
 
+    @Test
+    fun aFiniteEnterChainCanReachTheGuardBoundary() =
+        runTest(testDispatcher) {
+            val handled = mutableListOf<Throwable>()
+            val lastHop = 499
+            val store: Store<Loop, Action, Nothing> =
+                createRuntimeStore(Loop.Start) {
+                    coroutineContext(Dispatchers.Unconfined)
+                    exceptionHandler(ExceptionHandler { handled += it })
+                    state<Loop.Start> { action<Enter> { nextState { Loop.Left(0) } } }
+                    state<Loop.Left> {
+                        enter {
+                            if (state.hop < lastHop) nextState { Loop.Right(state.hop + 1) }
+                        }
+                    }
+                    state<Loop.Right> {
+                        enter {
+                            if (state.hop < lastHop) nextState { Loop.Left(state.hop + 1) }
+                        }
+                    }
+                }
+
+            store.dispatchAndAwaitForTest(Enter)
+
+            assertEquals(emptyList(), handled)
+            assertEquals(Loop.Right(lastHop), store.state.value)
+        }
+
     data object Nested : Action
 
     /**

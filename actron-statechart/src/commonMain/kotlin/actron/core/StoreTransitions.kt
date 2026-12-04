@@ -38,18 +38,25 @@ internal class StoreTransitions<S : State, A : Action, E : Event>(
         }
     }
 
-    /**
-     * Applies [nextState] after a handler finished in [state].
-     *
-     * When the state variant changes, the old state exits first and pending actions are cleared
-     * (per [PendingActionPolicy]) before the new state is committed, so actions dispatched in
-     * reaction to the new state, for example by plugins or state collectors, are kept.
-     */
     private suspend fun commitTransition(
         state: S,
         nextState: S,
         inErrorHandling: Boolean,
     ) {
+        if (commitStep(state, nextState)) enter(nextState, inErrorHandling)
+    }
+
+    /**
+     * Applies [nextState] after a handler finished in [state] and returns whether to enter it.
+     *
+     * When the state variant changes, the old state exits first and pending actions are cleared
+     * (per [PendingActionPolicy]) before the new state is committed, so actions dispatched in
+     * reaction to the new state, for example by plugins or state collectors, are kept.
+     */
+    private suspend fun commitStep(
+        state: S,
+        nextState: S,
+    ): Boolean {
         // Nothing commits after close(): a handler past its last suspension point would otherwise
         // still update the state, call the saver and the plugins after the Store was closed. The
         // current coroutine is checked, not the Store scope, so the cancellation seen here is the
@@ -71,19 +78,22 @@ internal class StoreTransitions<S : State, A : Action, E : Event>(
             effects.publishState(state, nextState)
         }
 
-        if (variantChanged) {
-            enter(nextState, inErrorHandling = inErrorHandling)
-        }
+        return variantChanged
     }
 
     suspend fun enter(
         state: S,
         inErrorHandling: Boolean = false,
     ) {
+        val previousDepth = enterChainDepth
         try {
-            enterChainDepth++
-            val nextState = stateScopes.enter(state, handlers.onEnter)
-            commitTransition(state, nextState, inErrorHandling = inErrorHandling)
+            var current = state
+            while (true) {
+                enterChainDepth++
+                val next = stateScopes.enter(current, handlers.onEnter)
+                if (!commitStep(current, next)) return
+                current = next
+            }
         } catch (t: Throwable) {
             rethrowIfNonRecoverable(t)
             if (inErrorHandling) {
@@ -91,13 +101,12 @@ internal class StoreTransitions<S : State, A : Action, E : Event>(
             }
             recover(effects.currentState, t as Exception)
         } finally {
-            enterChainDepth--
+            enterChainDepth = previousDepth
         }
     }
 
-    // Depth of nested `enter {}` transitions in the current commit; a chain longer than
-    // [MAX_ENTER_CHAIN] is an enter loop, which would otherwise overflow the stack or, when the
-    // handlers suspend, spin forever while holding the lock.
+    // Count entries across an iterative chain and its error recovery. The limit keeps a loop
+    // (including suspending handlers) from holding the lock indefinitely.
     private var enterChainDepth = 0
 
     suspend fun recover(
