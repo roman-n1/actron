@@ -339,9 +339,8 @@ Every library module has its own README with setup, examples and its contract.
 |---|---|
 | [actron-decompose](actron-decompose/README.md) | Retained machine setup, lifecycle observation and [session restoration](actron-decompose/session.md) |
 | [actron-compose](actron-compose/README.md) | `ViewStore`, state rendering, transient events and [pending effects](actron-compose/pending-effects.md) |
-| [actron-logging](actron-logging/README.md) | Store logging and structured journal output |
 | [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |
-| [actron-statechart](actron-statechart/README.md) | Machine DSL, [Store runtime](actron-statechart/core.md), validation, diagrams, [ordered journals](actron-statechart/observability.md) and [optional causal tracing](actron-statechart/diagnostics.md) |
+| [actron-statechart](actron-statechart/README.md) | Machine DSL, [Store runtime](actron-statechart/core.md), validation, diagrams, [ordered journals](actron-statechart/observability.md), [opt-in logging](actron-statechart/logging.md) and [optional causal tracing](actron-statechart/diagnostics.md) |
 | [actron-diagnostics-sdk](actron-diagnostics-sdk/README.md) | Optional OpenTelemetry and Sentry adapters for JVM/Android |
 | [actron-diagnostics-crashlytics](actron-diagnostics-crashlytics/README.md) | Optional Android Crashlytics adapter |
 | [actron-persistence](actron-persistence/README.md) | Current checkpoint codecs and restoration without debug tooling |

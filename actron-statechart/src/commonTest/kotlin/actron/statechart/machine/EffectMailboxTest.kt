@@ -108,7 +108,7 @@ class EffectMailboxTest {
                 CommandHandler<Nothing, Act> { _, _ -> },
                 executionScope,
                 coroutineContext = dispatcher,
-                mailbox = MailboxConfig(policy, maxRetained, listeners = listOf(session.effectsOf(id) { Payload.Projected(it.toString()) })),
+                pendingEffectsConfig = PendingEffectsConfig(policy, maxRetained, listeners = listOf(session.effectsOf(id) { Payload.Projected(it.toString()) })),
             ) { exceptionHandler(ExceptionHandler { reported += it }) }
         val events = mutableListOf<Ev>()
         val deliveries = mutableListOf<Delivery<Ev>>()

@@ -18,7 +18,7 @@ tasks.register("verifyPublishedGraphs") {
     group = "verification"
     doLast {
         val suffix = mapOf("jvm" to "jvm", "android" to "android", "js" to "js", "wasm" to "wasm-js", "ios" to "iossimulatorarm64").getValue(target)
-        val productionNames = mutableSetOf("actron-decompose", "actron-statechart", "actron-compose", "actron-logging", "actron-persistence")
+        val productionNames = mutableSetOf("actron-decompose", "actron-statechart", "actron-compose", "actron-persistence")
         if (target == "jvm" || target == "android") {
             productionNames += "actron-diagnostics-sdk"
         }
@@ -34,12 +34,14 @@ tasks.register("verifyPublishedGraphs") {
                 configuration.incoming.resolutionResult.allComponents
                     .map { it.id }
             check(components.none { it is ProjectComponentIdentifier && it.projectPath != projectName }) { "Source project substitution in $projectName" }
+            val externalModules = components.filterIsInstance<ModuleComponentIdentifier>()
             val upstream =
-                components.filterIsInstance<ModuleComponentIdentifier>().filter {
+                externalModules.filter {
                     it.group == "io.github.koma-kt" || it.module.startsWith("koma-")
                 }
             check(upstream.isEmpty()) { "Unsupported upstream Koma dependencies in $projectName: $upstream" }
-            val actron = components.filterIsInstance<ModuleComponentIdentifier>().filter { it.group == forkGroup }
+            check(externalModules.none { it.group == "co.touchlab" && it.module.startsWith("kermit") }) { "Unexpected Kermit in $projectName" }
+            val actron = externalModules.filter { it.group == forkGroup }
             check(actron.all { it.version == forkVersion }) { "Wrong fork version in $projectName: $actron" }
             return actron.filter { it.module != "actron-bom" }.map { it.module.removeSuffix("-$suffix") }.toSet()
         }

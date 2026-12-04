@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PublishedSmokeTest {
     @Test
@@ -23,6 +24,10 @@ class PublishedSmokeTest {
                 runCurrent()
                 assertEquals(1, counter.currentState.context.count)
                 assertEquals(1, receiver.currentState.context.count, "the declared route delivered the action")
+                val pending = receiver.pendingEffects.pending.single()
+                assertEquals(Ev, pending.event)
+                assertTrue(receiver.pendingEffects.acknowledge(pending.id))
+                assertTrue(receiver.pendingEffects.pending.isEmpty())
             } finally {
                 listOf(counter, receiver).forEach { it.close() }
             }

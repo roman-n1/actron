@@ -14,12 +14,10 @@ implementation("io.github.roman-n1:actron-compose:$actronVersion")
 The Compose artifact includes this adapter and brings `actron-statechart` with it.
 See the [platform matrix](../doc/guides/platform-support.md) for supported targets.
 See [installation](../README.md#installation) for version selection and local checkout setup.
-The names below are for a checkout or release containing the rename. On published
-`1.0.0-beta.2` use the old names in [Migration](#migration).
 
 ## Quick start
 
-At Store creation, pass `MailboxConfig` as the `mailbox` argument. Its `policy` selects
+At Store creation, pass `pendingEffectsConfig = PendingEffectsConfig(...)`. Its `policy` selects
 `EffectPolicy.Retained(...)` or `EffectPolicy.Latest(key)` for effects that should wait for
 the UI. The default policy is transient. See [effect policies](../actron-statechart/README.md#effects-in-compose).
 
@@ -27,7 +25,6 @@ the UI. The default policy is transient. See [effect policies](../actron-statech
 
 ```kotlin
 import actron.statechart.compose.CollectPendingEffects
-import actron.statechart.machine.pendingEffects
 
 @Composable
 fun ChatEffects(
@@ -57,18 +54,6 @@ This is not exactly-once delivery. An external action can finish before the ackn
 and the next collector may receive it again. Capacity, retry limits and the `Latest` policy
 can discard effects. There is no process-death guarantee; persist a business intent and use
 a stable business ID if an operation must survive process recreation.
-
-## Migration
-
-| Deprecated | Use instead |
-|---|---|
-| `EffectMailbox<E>` | `PendingEffects<E>` |
-| `store.mailbox` | `store.pendingEffects` (import `actron.statechart.machine.pendingEffects`) |
-| `MailboxEffect(...)` | `CollectPendingEffects(...)` (import `actron.statechart.compose.CollectPendingEffects`) |
-
-This renames the public consumption API, not its delivery semantics. The `mailbox` constructor
-argument, `MailboxConfig`, policies, delivery and checkpoint types keep their names. If your
-artifact version predates the rename, use the names in the left column.
 
 ## Tests
 

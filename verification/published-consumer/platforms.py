@@ -2,8 +2,7 @@
 import sys
 
 HEADLESS = {
-    "actron-statechart", "actron-logging",
-    "actron-persistence",
+    "actron-statechart", "actron-persistence",
 }
 TOOLS = {"actron-test", "actron-timetravel"}
 COMPOSE = {"actron-compose", "actron-timetravel-compose"}

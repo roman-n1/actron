@@ -23,11 +23,12 @@ jobs:
           - {target: android, os: ubuntu-latest}
           - {target: js, os: ubuntu-latest}
           - {target: wasm, os: ubuntu-latest}
-          - {target: ios, os: macos-26}
-          - {target: macosArm64, os: macos-26}
-          - target: apple-cross
+          # Keep the required "Maven consumer (ios)" check name. One runner checks all eight profiles.
+          - target: ios
             os: macos-26
-            targets: iosX64 tvosArm64 tvosSimulatorArm64 watchosArm64 watchosDeviceArm64 watchosSimulatorArm64
+            targets: >-
+              ios macosArm64 iosX64 tvosArm64 tvosSimulatorArm64
+              watchosArm64 watchosDeviceArm64 watchosSimulatorArm64
           - {target: linuxX64, os: ubuntu-latest}
           - {target: linuxArm64, os: ubuntu-latest}
           - {target: mingwX64, os: windows-2025}
@@ -59,12 +60,20 @@ jobs:
         shell: bash
         run: |
           status=0
+          {
+            printf '| Consumer profile | Result | Seconds |\n'
+            printf '| --- | --- | ---: |\n'
+          } >> "$GITHUB_STEP_SUMMARY"
           for target in $TARGETS; do
             echo "::group::Maven consumer ($target)"
+            started=$SECONDS
+            result=Passed
             if ! scripts/verify-published-consumer.sh "$target"; then
               echo "::error title=Maven consumer ($target)::Verification failed"
+              result=Failed
               status=1
             fi
+            printf '| %s | %s | %d |\n' "$target" "$result" "$((SECONDS - started))" >> "$GITHUB_STEP_SUMMARY"
             echo "::endgroup::"
           done
           exit "$status"

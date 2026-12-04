@@ -387,7 +387,7 @@ commands according to each side's recovery strategy, without executing entry hoo
 Child results are qualified by their owner, so late replies from an old child cannot reach a
 replacement. Parent/child feedback settles before any command from the decision starts.
 Parent transient events are available through `event` and retained effects through
-`pendingEffects` (import `actron.statechart.machine.pendingEffects`). Child events route
+`pendingEffects`. Child events route
 inside the composition. Persistence still rejects unacknowledged effects and undelivered terminal outcomes.
 
 The pure data API remains available: `save(checkpoint)`, `restore(saved)` and

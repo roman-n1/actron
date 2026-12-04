@@ -170,25 +170,15 @@ interface EffectListener<in E : Event> {
     ) {}
 }
 
-/** Legacy published view. Use [PendingEffects] in new code. */
-@Deprecated("Use PendingEffects for new consumers.")
-interface EffectMailbox<E : Event> : PendingEffects<E> {
-    override val pending: List<PendingEffect<E>>
-
-    override fun subscribe(): Flow<Delivery<E>>
-
-    override fun acknowledge(id: EffectId): Boolean
-}
-
 /**
- * Configuration of a [MachineStore]'s mailbox.
+ * Effect delivery and retention policy for a Store.
  *
- * @property policy The [EffectPolicy] of each effect; the default keeps nothing, as `Store.event` did
+ * @property policy The [EffectPolicy] of each effect; by default effects are transient
  * @property maxRetained How many effects may wait or be handled; beyond it the oldest waiting one
  * is discarded as [EffectDiscardReason.Overflow], or the new one when every one is being handled
  * @property listeners See what the mailbox does; `session.effectsOf(store)` journals it
  */
-class MailboxConfig<E : Event>(
+class PendingEffectsConfig<E : Event>(
     val policy: (E) -> EffectPolicy = { EffectPolicy.Transient },
     val maxRetained: Int = 64,
     val listeners: List<EffectListener<E>> = emptyList(),
@@ -202,12 +192,11 @@ class MailboxConfig<E : Event>(
  * The mailbox: a queue under a short lock, a doorbell for subscribers, and the transient effects
  * pumped to the Store's event flow by one coroutine.
  */
-@Suppress("DEPRECATION") // Implements the published legacy interface as well as PendingEffects.
 internal class MailboxImpl<E : Event>(
-    private val config: MailboxConfig<E>,
+    private val config: PendingEffectsConfig<E>,
     scope: CoroutineScope,
     private val report: (Throwable) -> Unit,
-) : EffectMailbox<E> {
+) : PendingEffects<E> {
     private val lock = Mutex()
     private val entries = ArrayDeque<Entry<E>>()
     private val doorbell = MutableStateFlow(0L)

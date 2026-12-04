@@ -21,7 +21,7 @@ import actron.statechart.machine.EffectPolicy
 import actron.statechart.machine.LaneId
 import actron.statechart.machine.Machine
 import actron.statechart.machine.MachineStore
-import actron.statechart.machine.MailboxConfig
+import actron.statechart.machine.PendingEffectsConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -106,12 +106,12 @@ class MachineTestDriverTest {
             onEnter(content) { event(Ev.Done) }
             onAction(root, ActionMatcher.of<Act.Tick>("Tick")) { context = context.copy(ticks = context.ticks + 1) }
         }
-    private val mailbox = MailboxConfig<Ev>({ if (it is Ev.Done) EffectPolicy.Retained() else EffectPolicy.Transient })
+    private val pendingEffectsConfig = PendingEffectsConfig<Ev>({ if (it is Ev.Done) EffectPolicy.Retained() else EffectPolicy.Transient })
 
     @Test
     fun aSend_decidesAndRegistersACommand_theTestAnswersIt_andReceivesTheEffects() =
         runTest {
-            val driver = MachineTestDriver(machine, Ctx(), this, mailbox = mailbox)
+            val driver = MachineTestDriver(machine, Ctx(), this, pendingEffectsConfig = pendingEffectsConfig)
             driver.start()
             driver.assertActive(setOf(root, idle))
 
@@ -146,7 +146,7 @@ class MachineTestDriverTest {
     @Test
     fun assertNoPendingWork_namesARunningCommand_ATimer_AnEffect_andAnUnreceivedEvent() =
         runTest {
-            val driver = MachineTestDriver(machine, Ctx(), this, mailbox = mailbox)
+            val driver = MachineTestDriver(machine, Ctx(), this, pendingEffectsConfig = pendingEffectsConfig)
             driver.start()
             driver.send(Act.Load)
 
@@ -167,7 +167,7 @@ class MachineTestDriverTest {
     @Test
     fun advanceBy_firesTheTimer_andTheCommandIsCancelledWithItsNode() =
         runTest {
-            val driver = MachineTestDriver(machine, Ctx(), this, mailbox = mailbox)
+            val driver = MachineTestDriver(machine, Ctx(), this, pendingEffectsConfig = pendingEffectsConfig)
             driver.start()
             driver.send(Act.Load)
             val fetch = driver.runningCommands.single()
@@ -194,7 +194,7 @@ class MachineTestDriverTest {
     @Test
     fun aFailedCommand_isFedAsAFailure_andARejectedSend_isReported() =
         runTest {
-            val driver = MachineTestDriver(machine, Ctx(), this, admission = AdmissionPolicy.Bounded(1), mailbox = mailbox)
+            val driver = MachineTestDriver(machine, Ctx(), this, admission = AdmissionPolicy.Bounded(1), pendingEffectsConfig = pendingEffectsConfig)
             driver.start()
             driver.send(Act.Load)
 

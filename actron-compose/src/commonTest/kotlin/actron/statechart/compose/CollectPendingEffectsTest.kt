@@ -2,11 +2,10 @@
 
 package actron.statechart.compose
 
-import actron.statechart.compose.MailboxFixture.Act
-import actron.statechart.compose.MailboxFixture.Ev
+import actron.statechart.compose.PendingEffectsFixture.Act
+import actron.statechart.compose.PendingEffectsFixture.Ev
 import actron.statechart.machine.Delivery
 import actron.statechart.machine.EffectId
-import actron.statechart.machine.pendingEffects
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.CompletableDeferred
@@ -23,7 +22,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -33,7 +31,7 @@ import kotlin.test.assertTrue
  * one as attempt 2, the latest block is used, a throwing block fails the composition and the
  * effect waits, and a storm of recreations loses and duplicates nothing.
  */
-class MailboxEffectTest {
+class CollectPendingEffectsTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private inner class Fixture(
@@ -42,7 +40,7 @@ class MailboxEffectTest {
         maxRetained: Int = 64,
     ) {
         val executionScope = CoroutineScope(testDispatcher + SupervisorJob(scope.backgroundScope.coroutineContext.job))
-        val store = MailboxFixture.store(executionScope, testDispatcher, maxRetained = maxRetained, budget = budget)
+        val store = PendingEffectsFixture.store(executionScope, testDispatcher, maxRetained = maxRetained, budget = budget)
 
         init {
             scope.testScheduler.runCurrent()
@@ -50,40 +48,13 @@ class MailboxEffectTest {
     }
 
     @Test
-    @Suppress("DEPRECATION") // Verify the old public entry points still use the same pending effects.
-    fun legacyCollectorHandlesTheSamePendingEffects() =
-        runTest(testDispatcher) {
-            val fixture = Fixture(this)
-            try {
-                val store = fixture.store
-                assertSame(store.mailbox, store.pendingEffects)
-                store.dispatch(Act.Navigate("legacy"))
-                runCurrent()
-                assertEquals(
-                    Ev.Navigate("legacy"),
-                    store.pendingEffects.pending
-                        .single()
-                        .event,
-                )
-
-                withComposeHarness {
-                    compose { MailboxEffect(store.mailbox) { it.acknowledge() } }
-                    pumpFrame()
-                    assertTrue(store.pendingEffects.pending.isEmpty())
-                }
-            } finally {
-                fixture.store.closeAndJoin()
-            }
-        }
-
-    @Test
-    fun replacingMailboxCancelsOldHandlingAndRetainsItsDeliveryForRetry() =
+    fun replacingEffectsCancelsOldHandlingAndRetainsItsDeliveryForRetry() =
         runTest(testDispatcher) {
             val old = Fixture(this)
             val next = Fixture(this)
             val cancelled = CompletableDeferred<Unit>()
             val received = mutableListOf<Delivery<Ev>>()
-            val selectedMailbox = mutableStateOf(old.store.pendingEffects)
+            val selectedEffects = mutableStateOf(old.store.pendingEffects)
             val callback =
                 mutableStateOf<suspend (Delivery<Ev>) -> Unit>({
                     try {
@@ -94,7 +65,7 @@ class MailboxEffectTest {
                 })
             try {
                 withComposeHarness {
-                    compose { CollectPendingEffects(selectedMailbox.value, callback.value) }
+                    compose { CollectPendingEffects(selectedEffects.value, callback.value) }
                     pumpFrame()
                     old.store.dispatch(Act.Navigate("old"))
                     next.store.dispatch(Act.Navigate("next"))
@@ -104,7 +75,7 @@ class MailboxEffectTest {
                             .single()
                             .handling,
                     )
-                    selectedMailbox.value = next.store.pendingEffects
+                    selectedEffects.value = next.store.pendingEffects
                     callback.value = {
                         received += it
                         it.acknowledge()
@@ -121,7 +92,7 @@ class MailboxEffectTest {
                         next.store.pendingEffects.pending
                             .isEmpty(),
                     )
-                    selectedMailbox.value = old.store.pendingEffects
+                    selectedEffects.value = old.store.pendingEffects
                     pumpFrame()
                     assertEquals(listOf<Ev>(Ev.Navigate("next"), Ev.Navigate("old")), received.map { it.event })
                     assertEquals(listOf(1, 2), received.map { it.attempt })
@@ -187,7 +158,7 @@ class MailboxEffectTest {
         }
 
     @Test
-    fun aDelivery_reachesTheBlock_andItsAcknowledgementLeavesTheMailbox() =
+    fun aDelivery_reachesTheBlock_andItsAcknowledgementRemovesItFromPendingEffects() =
         runTest(testDispatcher) {
             val f = Fixture(this)
             val received = mutableListOf<Delivery<Ev>>()
@@ -392,7 +363,7 @@ class MailboxEffectTest {
             val f = Fixture(this, maxRetained = effects)
             try {
                 repeat(effects) { f.store.dispatch(Act.Navigate("chat/$it")) }
-                verifyMailboxRecreations(f.store, effects, recreations)
+                verifyEffectsRecreations(f.store, effects, recreations)
             } finally {
                 f.store.closeAndJoin()
             }

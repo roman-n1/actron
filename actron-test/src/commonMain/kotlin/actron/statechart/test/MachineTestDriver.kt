@@ -15,9 +15,8 @@ import actron.statechart.machine.MachineConfiguration
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineSnapshot
 import actron.statechart.machine.MachineStore
-import actron.statechart.machine.MailboxConfig
 import actron.statechart.machine.PendingEffect
-import actron.statechart.machine.pendingEffects
+import actron.statechart.machine.PendingEffectsConfig
 import actron.statechart.machine.resumeMachineStore
 import actron.test.StoreRecorder
 import actron.test.createRecorder
@@ -47,7 +46,7 @@ import kotlin.time.Duration.Companion.seconds
  * @param scope The test's scope; the store's dispatcher and clock are its scheduler's
  * @param handler Runs the commands; the scripted one by default, answered by the test
  * @param admission The admission policy of the store
- * @param mailbox The mailbox configuration; effects are recorded whatever their policy
+ * @param pendingEffectsConfig The effect delivery configuration; all effects are recorded regardless of policy
  * @param builder Store configuration on top of the driver's (exception handler, saver, plugins)
  */
 class MachineTestDriver<C : Any, A : Action, CMD : Any, E : Event>(
@@ -56,7 +55,7 @@ class MachineTestDriver<C : Any, A : Action, CMD : Any, E : Event>(
     scope: TestScope,
     val handler: ScriptedCommandHandler<CMD, A> = ScriptedCommandHandler(),
     admission: AdmissionPolicy = AdmissionPolicy.Unbounded,
-    mailbox: MailboxConfig<E> = MailboxConfig(),
+    pendingEffectsConfig: PendingEffectsConfig<E> = PendingEffectsConfig(),
     checkpoint: ExecutorCheckpoint<C, CMD> = ExecutorCheckpoint.initial(machine.initialSnapshot(context)),
     observers: List<actron.statechart.machine.DecisionObserver<C, A, CMD, E>> = emptyList(),
     builder: MachineConfiguration<C, A, E>.() -> Unit = {},
@@ -79,12 +78,12 @@ class MachineTestDriver<C : Any, A : Action, CMD : Any, E : Event>(
     /** The store; every action a test sends goes through its admission. */
     val store: MachineStore<C, A, CMD, E> =
         if (checkpoint.snapshot.isStarted) {
-            resumeMachineStore(machine, checkpoint, handler, executionScope, dispatcher, VirtualMachineClock.startingNow(scheduler), listOf(coverageRecorder) + observers, admission = admission, mailbox = mailbox) {
+            resumeMachineStore(machine, checkpoint, handler, executionScope, dispatcher, VirtualMachineClock.startingNow(scheduler), listOf(coverageRecorder) + observers, admission = admission, pendingEffectsConfig = pendingEffectsConfig) {
                 exceptionHandler(ExceptionHandler { failureList += it })
                 builder()
             }
         } else {
-            MachineStore(machine, checkpoint.snapshot.context, handler, executionScope, VirtualMachineClock.startingNow(scheduler), dispatcher, admission = admission, mailbox = mailbox, observers = listOf(coverageRecorder) + observers) {
+            MachineStore(machine, checkpoint.snapshot.context, handler, executionScope, VirtualMachineClock.startingNow(scheduler), dispatcher, admission = admission, pendingEffectsConfig = pendingEffectsConfig, observers = listOf(coverageRecorder) + observers) {
                 exceptionHandler(ExceptionHandler { failureList += it })
                 builder()
             }

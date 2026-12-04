@@ -2,8 +2,8 @@
 
 package actron.statechart.compose
 
-import actron.statechart.compose.MailboxFixture.Act
-import actron.statechart.compose.MailboxFixture.Ev
+import actron.statechart.compose.PendingEffectsFixture.Act
+import actron.statechart.compose.PendingEffectsFixture.Ev
 import actron.statechart.machine.Delivery
 import actron.statechart.machine.EffectId
 import androidx.compose.runtime.Composable
@@ -24,12 +24,12 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
- * The storm of `MailboxEffectTest` with the store on real threads: its executor queues the
+ * The storm of `CollectPendingEffectsTest` with the store on real threads: its executor queues the
  * effects and rings the mailbox from `Dispatchers.Default` while the composition, on the test
  * dispatcher, is recreated after a delivery-start signal and before acknowledgement. The test
  * awaits each retry and acknowledgement while the producer continues on real threads.
  */
-class MailboxEffectRaceJvmTest {
+class CollectPendingEffectsRaceJvmTest {
     private val testDispatcher = StandardTestDispatcher()
 
     @Test
@@ -38,10 +38,10 @@ class MailboxEffectRaceJvmTest {
             val effects = 400
             val recreations = 200
             val storeScope = CoroutineScope(Dispatchers.Default + SupervisorJob(backgroundScope.coroutineContext.job))
-            val store = MailboxFixture.store(storeScope, coroutineContext = kotlinx.coroutines.Dispatchers.Default, maxRetained = effects)
+            val store = PendingEffectsFixture.store(storeScope, coroutineContext = kotlinx.coroutines.Dispatchers.Default, maxRetained = effects)
             try {
                 val producer = storeScope.launch { repeat(effects) { store.dispatch(Act.Navigate("chat/$it")) } }
-                verifyMailboxRecreations(store, effects, recreations)
+                verifyEffectsRecreations(store, effects, recreations)
                 producer.join()
             } finally {
                 store.closeAndJoin()

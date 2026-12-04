@@ -26,13 +26,3 @@ interface PendingEffects<E : Event> {
     /** Acknowledges [id], returning false if it is no longer pending. */
     fun acknowledge(id: EffectId): Boolean
 }
-
-/** The live Store's effects that are waiting for acknowledgement. */
-@Suppress("DEPRECATION") // Keep the getter required by existing MachineStore implementations.
-val <E : Event> MachineStore<*, *, *, E>.pendingEffects: PendingEffects<E>
-    get() = mailbox
-
-/** The invoked Store's pending parent effects. Child events are routed inside the composition. */
-@Suppress("DEPRECATION") // Keep the getter required by existing InvokedMachineStore implementations.
-val <E : Event> InvokedMachineStore<*, *, *, E, *, *, *, *>.pendingEffects: PendingEffects<E>
-    get() = mailbox

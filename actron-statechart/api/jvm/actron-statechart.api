@@ -1075,6 +1075,50 @@ public final class actron/diagnostics/TraceProvenance$Timer : actron/diagnostics
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class actron/logging/DefaultLogger : actron/logging/Logger {
+	public static final field INSTANCE Lactron/logging/DefaultLogger;
+	public final fun disable ()V
+	public fun log (Lactron/logging/Logger$Severity;Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)V
+	public fun log (Lactron/logging/Logger$Severity;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+}
+
+public abstract interface class actron/logging/Logger {
+	public fun log (Lactron/logging/Logger$Severity;Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)V
+	public abstract fun log (Lactron/logging/Logger$Severity;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class actron/logging/Logger$DefaultImpls {
+	public static fun log (Lactron/logging/Logger;Lactron/logging/Logger$Severity;Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class actron/logging/Logger$Severity : java/lang/Enum {
+	public static final field Debug Lactron/logging/Logger$Severity;
+	public static final field Error Lactron/logging/Logger$Severity;
+	public static final field Info Lactron/logging/Logger$Severity;
+	public static final field Verbose Lactron/logging/Logger$Severity;
+	public static final field Warn Lactron/logging/Logger$Severity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lactron/logging/Logger$Severity;
+	public static fun values ()[Lactron/logging/Logger$Severity;
+}
+
+public final class actron/logging/LoggerJournalSink : actron/observability/JournalSink {
+	public static final field Companion Lactron/logging/LoggerJournalSink$Companion;
+	public fun <init> ()V
+	public fun <init> (Lactron/logging/Logger;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lactron/logging/Logger;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun write (Lactron/observability/JournalRecord;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class actron/logging/LoggerJournalSink$Companion {
+	public final fun defaultSeverity (Lactron/observability/JournalRecord;)Lactron/logging/Logger$Severity;
+}
+
+public final class actron/logging/PluginKt {
+	public static final fun simpleLogging (Ljava/lang/String;Lactron/logging/Logger$Severity;Lactron/logging/Logger;Lkotlin/coroutines/CoroutineContext;)Lactron/core/Plugin;
+	public static synthetic fun simpleLogging$default (Ljava/lang/String;Lactron/logging/Logger$Severity;Lactron/logging/Logger;Lkotlin/coroutines/CoroutineContext;ILjava/lang/Object;)Lactron/core/Plugin;
+}
+
 public final class actron/observability/ActivationRef {
 	public fun <init> (Ljava/lang/String;J)V
 	public final fun component1 ()Ljava/lang/String;
@@ -4677,12 +4721,6 @@ public final class actron/statechart/machine/EffectListener$DefaultImpls {
 	public static fun onQueued (Lactron/statechart/machine/EffectListener;Lactron/core/InputAttribution;Lactron/statechart/machine/PendingEffect;)V
 }
 
-public abstract interface class actron/statechart/machine/EffectMailbox : actron/statechart/machine/PendingEffects {
-	public abstract fun acknowledge-Y2jtWgQ (J)Z
-	public abstract fun getPending ()Ljava/util/List;
-	public abstract fun subscribe ()Lkotlinx/coroutines/flow/Flow;
-}
-
 public abstract interface class actron/statechart/machine/EffectPolicy {
 	public fun exhausted (I)Z
 	public fun getName ()Ljava/lang/String;
@@ -5146,7 +5184,7 @@ public abstract interface class actron/statechart/machine/InvokedMachineStore : 
 	public synthetic fun getCurrentState ()Lactron/core/State;
 	public fun getCurrentState ()Lactron/statechart/machine/InvocationSnapshot;
 	public abstract fun getEvent ()Lkotlinx/coroutines/flow/Flow;
-	public abstract fun getMailbox ()Lactron/statechart/machine/EffectMailbox;
+	public abstract fun getPendingEffects ()Lactron/statechart/machine/PendingEffects;
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun start ()V
 }
@@ -5156,10 +5194,10 @@ public final class actron/statechart/machine/InvokedMachineStore$DefaultImpls {
 }
 
 public final class actron/statechart/machine/InvokedMachineStoreKt {
-	public static final fun InvokedMachineStore (Lactron/statechart/machine/InvokedMachine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/InvokedMachineStore;
-	public static synthetic fun InvokedMachineStore$default (Lactron/statechart/machine/InvokedMachine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/InvokedMachineStore;
-	public static final fun resumeInvokedMachineStore (Lactron/statechart/machine/InvokedMachine;Lactron/statechart/machine/InvocationCheckpoint;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/InvokedMachineStore;
-	public static synthetic fun resumeInvokedMachineStore$default (Lactron/statechart/machine/InvokedMachine;Lactron/statechart/machine/InvocationCheckpoint;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/InvokedMachineStore;
+	public static final fun InvokedMachineStore (Lactron/statechart/machine/InvokedMachine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/InvokedMachineStore;
+	public static synthetic fun InvokedMachineStore$default (Lactron/statechart/machine/InvokedMachine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/InvokedMachineStore;
+	public static final fun resumeInvokedMachineStore (Lactron/statechart/machine/InvokedMachine;Lactron/statechart/machine/InvocationCheckpoint;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/InvokedMachineStore;
+	public static synthetic fun resumeInvokedMachineStore$default (Lactron/statechart/machine/InvokedMachine;Lactron/statechart/machine/InvocationCheckpoint;Lactron/statechart/machine/CommandHandler;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/InvokedMachineStore;
 }
 
 public final class actron/statechart/machine/InvokedTimer {
@@ -5628,14 +5666,14 @@ public abstract interface class actron/statechart/machine/MachineStore : actron/
 	public abstract fun checkpoint (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun deliver (Lactron/statechart/machine/MessageId;Lactron/core/Action;)V
 	public abstract fun feed-wWF_zDg (Ljava/lang/String;Lactron/core/Action;)Lactron/statechart/machine/Admission;
-	public abstract fun getMailbox ()Lactron/statechart/machine/EffectMailbox;
+	public abstract fun getPendingEffects ()Lactron/statechart/machine/PendingEffects;
 }
 
 public final class actron/statechart/machine/MachineStoreKt {
-	public static final fun MachineStore (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/MachineStore;
-	public static final fun MachineStore (Lactron/statechart/machine/ScreenMachine;Ljava/lang/Object;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/MachineStore;
-	public static synthetic fun MachineStore$default (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/MachineStore;
-	public static synthetic fun MachineStore$default (Lactron/statechart/machine/ScreenMachine;Ljava/lang/Object;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/MachineStore;
+	public static final fun MachineStore (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/MachineStore;
+	public static final fun MachineStore (Lactron/statechart/machine/ScreenMachine;Ljava/lang/Object;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/MachineStore;
+	public static synthetic fun MachineStore$default (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/MachineStore;
+	public static synthetic fun MachineStore$default (Lactron/statechart/machine/ScreenMachine;Ljava/lang/Object;Lkotlinx/coroutines/CoroutineScope;Lactron/statechart/machine/MachineClock;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/AdmissionPolicy;Ljava/util/List;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/MachineStore;
 }
 
 public final class actron/statechart/machine/MachineTime : java/lang/Comparable {
@@ -5660,15 +5698,6 @@ public final class actron/statechart/machine/MachineTime : java/lang/Comparable 
 
 public final class actron/statechart/machine/MachineTime$Companion {
 	public final fun getZero-8PHqNVw ()J
-}
-
-public final class actron/statechart/machine/MailboxConfig {
-	public fun <init> ()V
-	public fun <init> (Lkotlin/jvm/functions/Function1;ILjava/util/List;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function1;ILjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getListeners ()Ljava/util/List;
-	public final fun getMaxRetained ()I
-	public final fun getPolicy ()Lkotlin/jvm/functions/Function1;
 }
 
 public final class actron/statechart/machine/MessageId {
@@ -5743,9 +5772,13 @@ public abstract interface class actron/statechart/machine/PendingEffects {
 	public abstract fun subscribe ()Lkotlinx/coroutines/flow/Flow;
 }
 
-public final class actron/statechart/machine/PendingEffectsKt {
-	public static final fun getPendingEffects (Lactron/statechart/machine/InvokedMachineStore;)Lactron/statechart/machine/PendingEffects;
-	public static final fun getPendingEffects (Lactron/statechart/machine/MachineStore;)Lactron/statechart/machine/PendingEffects;
+public final class actron/statechart/machine/PendingEffectsConfig {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function1;ILjava/util/List;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function1;ILjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getListeners ()Ljava/util/List;
+	public final fun getMaxRetained ()I
+	public final fun getPolicy ()Lkotlin/jvm/functions/Function1;
 }
 
 public final class actron/statechart/machine/RecoveryContract {
@@ -5900,8 +5933,8 @@ public abstract interface class actron/statechart/machine/ResultSink {
 }
 
 public final class actron/statechart/machine/ResumeMachineStoreKt {
-	public static final fun resumeMachineStore (Lactron/statechart/machine/Machine;Lactron/statechart/machine/ExecutorCheckpoint;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Ljava/util/List;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/MachineStore;
-	public static synthetic fun resumeMachineStore$default (Lactron/statechart/machine/Machine;Lactron/statechart/machine/ExecutorCheckpoint;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Ljava/util/List;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/MailboxConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/MachineStore;
+	public static final fun resumeMachineStore (Lactron/statechart/machine/Machine;Lactron/statechart/machine/ExecutorCheckpoint;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Ljava/util/List;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/MachineStore;
+	public static synthetic fun resumeMachineStore$default (Lactron/statechart/machine/Machine;Lactron/statechart/machine/ExecutorCheckpoint;Lactron/statechart/machine/CommandHandler;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/CoroutineContext;Lactron/statechart/machine/MachineClock;Ljava/util/List;Lactron/statechart/machine/CommandRecoveryStrategy;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/PendingEffectsConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/MachineStore;
 }
 
 public abstract interface class actron/statechart/machine/RetryBudget {

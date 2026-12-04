@@ -14,7 +14,7 @@ import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.EffectPolicy
 import actron.statechart.machine.Machine
 import actron.statechart.machine.MachineStore
-import actron.statechart.machine.MailboxConfig
+import actron.statechart.machine.PendingEffectsConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlin.coroutines.CoroutineContext
 
@@ -26,7 +26,7 @@ import kotlin.coroutines.CoroutineContext
  * [*] --> Idle      onAction Navigate(route): event Navigate(route) [Retained]
  * ```
  */
-internal object MailboxFixture {
+internal object PendingEffectsFixture {
     sealed interface Act : Action {
         data class Navigate(
             val route: String,
@@ -66,6 +66,6 @@ internal object MailboxFixture {
             CommandHandler<Nothing, Act> { _, _ -> },
             scope,
             coroutineContext = coroutineContext,
-            mailbox = MailboxConfig(policy = { EffectPolicy.Retained(budget) }, maxRetained = maxRetained),
+            pendingEffectsConfig = PendingEffectsConfig(policy = { EffectPolicy.Retained(budget) }, maxRetained = maxRetained),
         ) { exceptionHandler(ExceptionHandler { report(it) }) }.also { it.start() }
 }

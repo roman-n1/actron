@@ -135,6 +135,7 @@
     <ID>TooGenericExceptionCaught:InvokedMachineStore.kt:InvocationStoreImpl$error: Exception</ID>
     <ID>TooGenericExceptionCaught:JournalFileSink.kt:JournalFileSink$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:JournalProbe.kt:JournalProbe$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LoggingDelivery.kt:LoggingDelivery$e: Exception</ID>
     <ID>TooGenericExceptionCaught:Machine.kt:Machine$e: Exception</ID>
     <ID>TooGenericExceptionCaught:Machine.kt:Machine$error: Exception</ID>
     <ID>TooGenericExceptionCaught:MachineStore.kt:MachineStoreImpl$e: Exception</ID>

@@ -1049,38 +1049,8 @@ val store: Store<CounterState, CounterAction, CounterEvent> = createRuntimeStore
 
 Because a long-running method can block the *Store*, start background work from the hook with `scope.launch { ... }`.
 
-The `:actron-logging` module is a reference for writing plugins.
-
-### Logging
-
-Plugin for logging Store operations.
-
-```kt
-implementation("io.github.roman-n1:actron-logging:1.0.0-beta.1")
-```
-
-Apply the `simpleLogging()` plugin factory function to your *Store* to log actions, events, and state changes.
-
-```kt
-val store: Store<CounterState, CounterAction, CounterEvent> = createRuntimeStore {
-    // ...
-
-    plugin(simpleLogging())
-}
-```
-
-For example, you can pass your own `Logger` to `simpleLogging()`:
-
-```kt
-plugin(
-    simpleLogging(
-        logger = YourLogger(),
-    ),
-)
-```
-
-If you want a different logging plugin shape entirely, implement your own Actron `Plugin` and reuse `Logger` or `DefaultLogger` from this module.
-
+For a reference plugin and ready-to-use examples, see
+[opt-in Store logging](../../actron-statechart/logging.md).
 </details>
 
 ## Project-specific AppStore Wrapper

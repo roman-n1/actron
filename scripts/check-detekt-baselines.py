@@ -7,15 +7,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 
-# User-authorized relocation of the existing logging failure boundary, 2026-10-25.
-# Exact module/section/ID pairs only: the source must disappear and no debt is added.
 AUTHORIZED_RELOCATIONS = {
-    "config/detekt/baselines/actron-logging.xml": (
-        (
-            ("CurrentIssues", "TooGenericExceptionCaught:Plugin.kt:<no name provided>$e: Exception"),
-            ("CurrentIssues", "TooGenericExceptionCaught:LoggingDelivery.kt:LoggingDelivery$e: Exception"),
-        ),
-    ),
     # User-authorized identity-only update after removing StoreLifecycle, 2026-10-26.
     "config/detekt/baselines/actron-statechart.xml": (
         (("CurrentIssues", 'TooManyFunctions:InvokedMachineStore.kt:InvocationStoreImpl<PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD : Any, CE : Event> : InvokedMachineStoreStoreLifecycle'), ("CurrentIssues", 'TooManyFunctions:InvokedMachineStore.kt:InvocationStoreImpl<PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD : Any, CE : Event> : InvokedMachineStore')),
@@ -27,7 +19,7 @@ AUTHORIZED_RELOCATIONS = {
 # Module consolidation moves only existing finding identities, from baselines that
 # genuinely disappear. It does not authorize additions or reuse in a later PR.
 CONSOLIDATED_BASELINES = {
-    "actron-statechart": ("actron-core", "actron-observability"),
+    "actron-statechart": ("actron-core", "actron-observability", "actron-logging"),
     "actron-test": ("actron-statechart-test", "actron-timetravel-test"),
     "actron-compose": ("actron-statechart-compose",),
     "actron-decompose": ("actron-decompose-session",),

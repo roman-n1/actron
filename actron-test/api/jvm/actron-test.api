@@ -362,8 +362,8 @@ public final class actron/statechart/test/MachineScenario {
 }
 
 public final class actron/statechart/test/MachineTestDriver {
-	public fun <init> (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lkotlinx/coroutines/test/TestScope;Lactron/statechart/test/ScriptedCommandHandler;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/MailboxConfig;Lactron/statechart/machine/ExecutorCheckpoint;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lkotlinx/coroutines/test/TestScope;Lactron/statechart/test/ScriptedCommandHandler;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/MailboxConfig;Lactron/statechart/machine/ExecutorCheckpoint;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lkotlinx/coroutines/test/TestScope;Lactron/statechart/test/ScriptedCommandHandler;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/PendingEffectsConfig;Lactron/statechart/machine/ExecutorCheckpoint;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lactron/statechart/machine/Machine;Ljava/lang/Object;Lkotlinx/coroutines/test/TestScope;Lactron/statechart/test/ScriptedCommandHandler;Lactron/statechart/machine/AdmissionPolicy;Lactron/statechart/machine/PendingEffectsConfig;Lactron/statechart/machine/ExecutorCheckpoint;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun acknowledge-Y2jtWgQ (J)Z
 	public final fun advanceBy-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun advanceUntilIdle (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

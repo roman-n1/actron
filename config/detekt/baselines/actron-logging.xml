@@ -1,7 +1,0 @@
-<?xml version="1.0" ?>
-<SmellBaseline>
-  <ManuallySuppressedIssues/>
-  <CurrentIssues>
-    <ID>TooGenericExceptionCaught:LoggingDelivery.kt:LoggingDelivery$e: Exception</ID>
-  </CurrentIssues>
-</SmellBaseline>

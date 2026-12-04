@@ -38,52 +38,6 @@ class BaselineRatchetTest(unittest.TestCase):
         self.assertTrue(guard.additions(baseline(), baseline("new module debt")))
 
 
-class AuthorizedLoggingRelocationTest(unittest.TestCase):
-    path = "config/detekt/baselines/actron-logging.xml"
-    old = "TooGenericExceptionCaught:Plugin.kt:<no name provided>$e: Exception"
-    new = "TooGenericExceptionCaught:LoggingDelivery.kt:LoggingDelivery$e: Exception"
-
-    def test_exact_authorized_relocation_is_allowed(self):
-        self.assertEqual(set(), guard.additions(baseline(self.old), baseline(self.new), self.path))
-
-    def test_old_entry_must_be_removed(self):
-        self.assertEqual(
-            {("CurrentIssues", self.new)},
-            guard.additions(baseline(self.old), baseline(self.old, self.new), self.path),
-        )
-
-    def test_source_debt_must_exist_at_review_base(self):
-        self.assertEqual({("CurrentIssues", self.new)}, guard.additions(baseline(), baseline(self.new), self.path))
-
-    def test_other_new_debt_is_still_rejected(self):
-        self.assertEqual(
-            {("CurrentIssues", "other finding")},
-            guard.additions(baseline(self.old), baseline(self.new, "other finding"), self.path),
-        )
-
-    def test_relocation_is_scoped_to_one_module(self):
-        self.assertEqual(
-            {("CurrentIssues", self.new)},
-            guard.additions(baseline(self.old), baseline(self.new), "config/detekt/baselines/other.xml"),
-        )
-
-    def test_manual_suppression_is_not_an_authorized_target(self):
-        self.assertEqual(
-            {("ManuallySuppressedIssues", self.new)},
-            guard.additions(baseline(self.old), baseline(manual=f"<ID>{escape(self.new)}</ID>"), self.path),
-        )
-
-    def test_old_location_cannot_be_reintroduced_after_relocation(self):
-        self.assertEqual(
-            {("CurrentIssues", self.old)},
-            guard.additions(baseline(self.new), baseline(self.old, self.new), self.path),
-        )
-
-    def test_any_other_target_is_rejected(self):
-        target = self.new.replace("$e:", "$other:")
-        self.assertEqual({("CurrentIssues", target)}, guard.additions(baseline(self.old), baseline(target), self.path))
-
-
 class AuthorizedStoreContractRelocationTest(unittest.TestCase):
     path = "config/detekt/baselines/actron-statechart.xml"
     pairs = (
@@ -107,15 +61,17 @@ class AuthorizedStoreContractRelocationTest(unittest.TestCase):
 
 class ConsolidationTest(unittest.TestCase):
     def test_only_existing_debt_from_removed_module_can_move(self):
-        old = "config/detekt/baselines/actron-core.xml"
-        original = {old: baseline("existing")}
-        self.assertEqual(
-            {("CurrentIssues", "existing")},
-            guard.retired_entries("actron-statechart", original, set(), original.__getitem__),
-        )
-        self.assertFalse(guard.retired_entries("actron-statechart", original, {old}, original.__getitem__))
-        self.assertFalse(guard.retired_entries("actron-compose", original, set(), original.__getitem__))
-        self.assertFalse(guard.retired_entries("actron-statechart", {}, set(), original.__getitem__))
+        for module in ("actron-core", "actron-logging"):
+            with self.subTest(module=module):
+                old = f"config/detekt/baselines/{module}.xml"
+                original = {old: baseline("existing")}
+                self.assertEqual(
+                    {("CurrentIssues", "existing")},
+                    guard.retired_entries("actron-statechart", original, set(), original.__getitem__),
+                )
+                self.assertFalse(guard.retired_entries("actron-statechart", original, {old}, original.__getitem__))
+                self.assertFalse(guard.retired_entries("actron-compose", original, set(), original.__getitem__))
+                self.assertFalse(guard.retired_entries("actron-statechart", {}, set(), original.__getitem__))
 
 
 if __name__ == "__main__":

@@ -37,8 +37,8 @@ interface InvokedMachineStore<PC : Any, PA : Action, PCMD : Any, PE : Event, CC 
     /** Child events are routed inside the composition. Parent effects are exposed here. */
     override val event: Flow<PE>
 
-    @Deprecated("Use pendingEffects.", ReplaceWith("pendingEffects", "actron.statechart.machine.pendingEffects"))
-    val mailbox: EffectMailbox<PE>
+    /** Retained parent effects that are waiting for acknowledgement. */
+    val pendingEffects: PendingEffects<PE>
 
     override fun start()
 
@@ -68,7 +68,7 @@ fun <PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD 
     scope: CoroutineScope,
     coroutineContext: CoroutineContext = scope.coroutineContext,
     clock: MachineClock = MachineClock.monotonic(),
-    mailbox: MailboxConfig<PE> = MailboxConfig(),
+    pendingEffectsConfig: PendingEffectsConfig<PE> = PendingEffectsConfig(),
     onError: (Throwable) -> Unit = { error -> scope.launch { throw error } },
 ): InvokedMachineStore<PC, PA, PCMD, PE, CC, CA, CCMD, CE> =
     InvocationStoreImpl(
@@ -81,7 +81,7 @@ fun <PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD 
         clock,
         CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
         CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
-        mailbox,
+        pendingEffectsConfig,
         onError,
     )
 
@@ -101,7 +101,7 @@ fun <PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD 
     clock: MachineClock = MachineClock.monotonic(),
     parentRecovery: CommandRecoveryStrategy<PCMD, PA> = CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
     childRecovery: CommandRecoveryStrategy<CCMD, CA> = CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
-    mailbox: MailboxConfig<PE> = MailboxConfig(),
+    pendingEffectsConfig: PendingEffectsConfig<PE> = PendingEffectsConfig(),
     onError: (Throwable) -> Unit = { error -> scope.launch { throw error } },
 ): InvokedMachineStore<PC, PA, PCMD, PE, CC, CA, CCMD, CE> {
     fun <C : Any, A : Action, CMD : Any, E : Event> validate(
@@ -127,7 +127,7 @@ fun <PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD 
             require(child.checkpoint.now == checkpoint.parent.now) { "Invocation checkpoints must share a clock instant" }
         }
     }
-    return InvocationStoreImpl(machine, checkpoint, parentHandler, childHandler, scope, coroutineContext, clock.rebased(checkpoint.parent.now), parentRecovery, childRecovery, mailbox, onError)
+    return InvocationStoreImpl(machine, checkpoint, parentHandler, childHandler, scope, coroutineContext, clock.rebased(checkpoint.parent.now), parentRecovery, childRecovery, pendingEffectsConfig, onError)
 }
 
 private class InvocationStoreImpl<PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD : Any, CE : Event>(
@@ -140,7 +140,7 @@ private class InvocationStoreImpl<PC : Any, PA : Action, PCMD : Any, PE : Event,
     private val clock: MachineClock,
     parentRecovery: CommandRecoveryStrategy<PCMD, PA>,
     private val childRecovery: CommandRecoveryStrategy<CCMD, CA>,
-    mailboxConfig: MailboxConfig<PE>,
+    pendingEffectsConfig: PendingEffectsConfig<PE>,
     private val onError: (Throwable) -> Unit,
 ) : InvokedMachineStore<PC, PA, PCMD, PE, CC, CA, CCMD, CE> {
     init {
@@ -153,11 +153,10 @@ private class InvocationStoreImpl<PC : Any, PA : Action, PCMD : Any, PE : Event,
     private val messages = Channel<() -> Unit>(Channel.UNLIMITED)
     private val mutableState = MutableStateFlow(initial.snapshot)
     override val state: StateFlow<InvocationSnapshot<PC, CC>> = mutableState.asStateFlow()
-    private val effects = MailboxImpl(mailboxConfig, execution, ::report)
+    private val effects = MailboxImpl(pendingEffectsConfig, execution, ::report)
     override val event: Flow<PE> get() = effects.transient
 
-    @Deprecated("Use pendingEffects.")
-    override val mailbox: EffectMailbox<PE> get() = effects
+    override val pendingEffects: PendingEffects<PE> get() = effects
     private var started = false
     private val parent = InvocationSide(initial.parent.snapshot, initial.parent.lanes, parentHandler, parentRecovery, execution, clock, ::post, { input -> process(InvocationInput.Parent(input)) }, ::report, machine.parent.activities)
     private var child: RunningChild<CC, CA, CCMD> =

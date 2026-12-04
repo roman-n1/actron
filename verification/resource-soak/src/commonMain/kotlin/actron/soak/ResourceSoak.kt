@@ -39,8 +39,7 @@ import actron.statechart.machine.MachineConfiguration
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineSnapshot
 import actron.statechart.machine.MachineStore
-import actron.statechart.machine.MailboxConfig
-import actron.statechart.machine.pendingEffects
+import actron.statechart.machine.PendingEffectsConfig
 import actron.statechart.recordTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -528,7 +527,7 @@ internal suspend fun runBatch(
                     coroutineContext = scope.coroutineContext,
                     admission = AdmissionPolicy.Bounded(ADMISSION),
                     observers = listOf(observer),
-                    mailbox = MailboxConfig(policy = { EffectPolicy.Retained() }, maxRetained = MAILBOX),
+                    pendingEffectsConfig = PendingEffectsConfig(policy = { EffectPolicy.Retained() }, maxRetained = MAILBOX),
                 ) {
                     exceptionHandler(ExceptionHandler { error -> errors.update { (it + error.toString()).takeLast(20) } })
                     journal.install(this, index)

@@ -1,11 +1,10 @@
 package actron.statechart.compose
 
-import actron.statechart.compose.MailboxFixture.Act
-import actron.statechart.compose.MailboxFixture.Ev
+import actron.statechart.compose.PendingEffectsFixture.Act
+import actron.statechart.compose.PendingEffectsFixture.Ev
 import actron.statechart.machine.Delivery
 import actron.statechart.machine.EffectId
 import actron.statechart.machine.MachineStore
-import actron.statechart.machine.pendingEffects
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
@@ -14,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Recreate only after a delivery starts; await acknowledgement before advancing to the next effect. */
-internal suspend fun TestScope.verifyMailboxRecreations(
+internal suspend fun TestScope.verifyEffectsRecreations(
     store: MachineStore<Unit, Act, Nothing, Ev>,
     effects: Int,
     recreations: Int,

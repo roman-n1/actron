@@ -48,7 +48,7 @@ fun <C : Any, A : Action, CMD : Any, E : Event> resumeMachineStore(
     observers: List<DecisionObserver<C, A, CMD, E>> = emptyList(),
     recovery: CommandRecoveryStrategy<CMD, A> = CommandRecoveryStrategy { CommandRecoveryDecision.Restart },
     admission: AdmissionPolicy = AdmissionPolicy.Unbounded,
-    mailbox: MailboxConfig<E> = MailboxConfig(),
+    pendingEffectsConfig: PendingEffectsConfig<E> = PendingEffectsConfig(),
     builder: MachineConfiguration<C, A, E>.() -> Unit = {},
 ): MachineStore<C, A, CMD, E> {
     require(checkpoint.snapshot.definition == machine.id && checkpoint.snapshot.version == machine.version) { "Checkpoint belongs to a different machine" }
@@ -68,7 +68,7 @@ fun <C : Any, A : Action, CMD : Any, E : Event> resumeMachineStore(
         coroutineContext,
         admission,
         observers,
-        mailbox,
+        pendingEffectsConfig,
         builder,
         StoreOrigin.Resumed(checkpoint),
         recovery,
