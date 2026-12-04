@@ -55,12 +55,12 @@ must produce its own diagnostic. The captured compiler log remains under `build/
 ## Host toolchain profile
 
 To check compatibility before wiring a real feature, run the standalone consumer with the
-messenger checkout's wrapper and version catalog. Set `ANDROID_HOME` to the installed SDK
+wrapper and version catalog of a consumer project. Set `ANDROID_HOME` to the installed SDK
 for the Android run because the isolated project has its own settings.
 
 ```bash
-ACTRON_CONSUMER_PROJECT=../kmp_messenger_2 scripts/verify-published-consumer.sh android
-ACTRON_CONSUMER_PROJECT=../kmp_messenger_2 scripts/verify-published-consumer.sh ios
+ACTRON_CONSUMER_PROJECT=/path/to/consumer-project scripts/verify-published-consumer.sh android
+ACTRON_CONSUMER_PROJECT=/path/to/consumer-project scripts/verify-published-consumer.sh ios
 ```
 
 Actron is still published with its own build. Only the isolated consumer uses the host's

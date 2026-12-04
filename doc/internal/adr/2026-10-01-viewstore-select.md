@@ -5,7 +5,7 @@
 ## Background
 
 koma-kt/koma#189 (item 3) lists derived state and selector helpers among the Compose
-ergonomics. The fork's messenger maps a machine's snapshot to a UI model with a pure `UiMapper`
+ergonomics. A host application maps a machine's snapshot to a UI model with a pure `UiMapper`
 (`MachineSnapshot<C> -> UiModel`, handoff §3); reading `viewStore.state` and mapping in the
 composable recomposes everything on every change of the snapshot, most of which the model does
 not show.

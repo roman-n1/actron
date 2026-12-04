@@ -9,7 +9,7 @@ wiring) and inter-store communication (item 6: typed and scoped channels, reques
 explicit lifecycle ownership). The fork's answer to both is `MachineGroup` ([group replay
 ADR](./2026-09-30-group-replay.md)): a bridge of routed effects with journaled message ids, a
 consistent cut, a recorded order. The roadmap plan of 2026-10-01 kept that answer and named
-what it lacked for the messenger's tabs: a route whose receiver type is checked where it is
+what it lacked for independent tabs: a route whose receiver type is checked where it is
 written; a way to remove a route; and members that leave. Until now a member could only be
 attached: a closed member kept its messages in flight forever, a cut with a closed member
 failed, and `BridgeSent(delivered = true)` to a closed store was a lie.
@@ -49,8 +49,7 @@ failed, and `BridgeSent(delivered = true)` to a closed store was a lie.
 
 Not adopted, on purpose:
 
-- A child store, `scope` or `forEach` in the library (TCA's composition): the messenger's
-  owner of composition is Decompose (retained instances, `InstanceKeeper`, a `StoreInstanceId`
+- A child store, `scope` or `forEach` in the library (TCA's composition): the owner of composition in an application is Decompose (retained instances, `InstanceKeeper`, a `StoreInstanceId`
   per tab); the library gives the wiring (routes) and the membership, not the tree.
 - A global typed bus: `actron-message` stays process-wide and outside replay (handoff §10); a
   group's bridge is addressed and recorded.

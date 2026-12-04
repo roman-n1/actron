@@ -19,7 +19,7 @@ private fun machine(
     val idle = StateId("idle")
     val sent = StateId("sent")
     return Machine(
-        DefinitionId("messenger-send-review"),
+        DefinitionId("submission-review"),
         DefinitionVersion(version),
         StateChartDefinition(
             idle,

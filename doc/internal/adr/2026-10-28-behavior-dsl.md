@@ -56,7 +56,7 @@ because it embeds recording JSON. Machine definition versions change where behav
 - Review added entry-output codec round trips and reproduced an opaque JSON-null context
   failure before fixing it. Explicit null payloads now remain distinct from missing fields.
 
-## Messenger-oriented updates (2026-11-04)
+## Application integration updates (2026-11-04)
 
 Action handlers now offer `updateState` for a complete same-phase replacement without
 exit/re-entry. They still read one immutable snapshot and propose at most one change.

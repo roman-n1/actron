@@ -12,7 +12,7 @@ the core of the machine and the journal, held by `apiCheck`, and that the format
 ([format freeze policy](./2026-10-01-format-freeze-policy.md)). The marker was on every
 declaration of `actron-statechart`, `actron-observability` and `actron-timetravel` since they were
 written: it said the API moved with every stage. The stages are over (tracks A to C); what the
-messenger will build on must not require an opt-in that says "this may change".
+applications build on must not require an opt-in that says "this may change".
 
 ## Decision
 
@@ -29,7 +29,7 @@ and `apiCheck` holds each module's surface from then on:
   `MachineGroup` and its routes, the mailbox, the observers, the identities and the sources'
   data types (`SourceId`, `SourceSnapshot`). `ExternalSource` (the contract an adapter
   implements), `MachineStore.feed` and `MachineGroup.source` stay experimental: the sources'
-  place in the cut is the least exercised part (no adapter runs in the messenger yet).
+  place in the cut is the least exercised part (adapter coverage is still limited).
 - **5.0-3c:** the recording formats of `actron-timetravel`: `Recording`, `RecordedStep`,
   `RecordingCodec` with `FormatMigration` and `DecodedRecording`, `GroupRecording` and
   `GroupRecorder`, `RecordingFileFormat`, `RecordingFileSink`, `RecordingFiles`,
@@ -67,7 +67,7 @@ Not adopted:
   feature, and a stable API there would make `apiDump` churn part of every such PR.
 - Keeping `InputId` experimental and opting in inside the journal: every consumer naming an
   `InputId` (every journal reader) would still need the opt-in, which is the thing 5.0 removes.
-- A `@RequiresOptIn` of the fork's own (`ForkApi`): the distinction the messenger needs is
+- A `@RequiresOptIn` of the fork's own (`ForkApi`): the distinction applications need is
   stable versus moving, which the existing marker already draws.
 
 ## Notes

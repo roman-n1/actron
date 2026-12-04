@@ -98,7 +98,7 @@ The committed sample baseline is updated intentionally from the executable expor
 
 ```shell
 ./gradlew :behaviour-review:exportBehaviour
-cp verification/behaviour-review/build/behaviour-review/model.actron.json .actron/baselines/messenger-send.actron.json
+cp verification/behaviour-review/build/behaviour-review/model.actron.json .actron/baselines/submission.actron.json
 ```
 
 Applications register their own machines/export tasks and baseline paths; the library cannot

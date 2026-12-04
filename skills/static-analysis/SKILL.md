@@ -5,10 +5,10 @@ description: "Настройка и диагностика ktlint/Detekt Actron:
 
 # Статический анализ
 
-Адаптирован из static-analysis KMP Messenger. Источник правды —
+Источник правды —
 [code-style](../../doc/guides/code-style.md), `.editorconfig`, `gradle/ktlint.gradle.kts`,
 `gradle/detekt.gradle.kts`, `config/detekt/detekt.yml` и CI.
-Версии совпадают с исходным проектом: ktlint 1.8.0, Detekt 2.0.0-alpha.6.
+Версии Actron: ktlint 1.8.0, Detekt 2.0.0-alpha.6.
 
 - Формат проверяет ktlint, smells/bugs/complexity — Detekt без formatting ruleset.
 - `./gradlew ktlintCheck detekt`; модульно — `./gradlew :actron-statechart:detekt`.

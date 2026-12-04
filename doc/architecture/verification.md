@@ -27,5 +27,4 @@ Key added tests:
 Existing JVM tests also exercise pure transitions, guards, late command results, group routing,
 effect delivery, coverage and imported-recording isolation. The new session tests ran on JVM,
 JS Node and Wasm Node. API dump/check compiled affected iOS libraries, but iOS simulator/device
-execution and Android device execution were not run. No live server-write recovery, Maven publication
-or actual Messenger migration was performed. Builds retain existing compiler/deprecation warnings.
+execution and Android device execution were not run. Live server-write recovery and Maven publication were not tested. Builds retain existing compiler/deprecation warnings.

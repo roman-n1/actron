@@ -371,7 +371,6 @@ and observeEvent overloads. A destroyed component cancels its own observers, man
 the lifecycle callback, and an already destroyed/reentrantly destroyed lifecycle cannot leave an
 observer registered. The retained Store is independently owned by InstanceKeeper through Essenty's
 existing getOrCreateCloseable; no second retention framework or mutable state copy is introduced.
-No Messenger feature or user-owned weather build changes are part of this integration.
 
 A distinguishing core test found a real registration gap: an emitter queued before observeEvent
 could run after the handle returned yet before the collector was registered, dropping the event.

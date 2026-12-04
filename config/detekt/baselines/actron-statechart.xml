@@ -52,10 +52,8 @@
     <ID>CognitiveComplexMethod:StateChartParallelPropertyTest.kt:StateChartParallelPropertyTest$@Test fun parallelIssuesEqualTheReferenceAndComeBetweenHistoryAndEndpoints</ID>
     <ID>CognitiveComplexMethod:StateChartParallelPropertyTest.kt:StateChartParallelPropertyTest$@Test fun randomWalksAgreeWithTheReferenceAndKeepTheInvariants</ID>
     <ID>CognitiveComplexMethod:StateChartParallelPropertyTest.kt:StateChartParallelPropertyTest$@Test fun storesFollowingRandomParallelChartsConformAndOneWrongRegionIsReported</ID>
-    <ID>CognitiveComplexMethod:StateChartParallelTest.kt:StateChartParallelTest$private fun createStore: Store&lt;MessengerState, MessengerAction, MessengerEvent&gt;</ID>
     <ID>CognitiveComplexMethod:StateChartTimerPropertyTest.kt:StateChartTimerPropertyTest$@Test fun timerIssuesEqualTheReferenceInTheirPlace</ID>
     <ID>CognitiveComplexMethod:StateChartTimerPropertyTest.kt:StateChartTimerPropertyTest$@Test fun walksWithTimersAgreeWithTheReferenceAndKeepTheRunningTimersExact</ID>
-    <ID>CognitiveComplexMethod:StateChartTimerTest.kt:StateChartTimerTest$private fun TestScope.createStore: Store&lt;MessengerState, MessengerAction, MessengerEvent&gt;</ID>
     <ID>CognitiveComplexMethod:Validation.kt:fun StateChartDefinition.validate: List&lt;ValidationIssue&gt;</ID>
     <ID>CognitiveComplexMethod:Validation.kt:internal fun StateChartDefinition.hierarchyIssues: List&lt;ValidationIssue&gt;</ID>
     <ID>CognitiveComplexMethod:Validation.kt:internal fun StateChartDefinition.historyIssues: List&lt;ValidationIssue&gt;</ID>

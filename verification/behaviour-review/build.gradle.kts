@@ -15,7 +15,7 @@ tasks.register<JavaExec>("exportBehaviour") {
     val directory = outputDir.get().asFile
     outputs.dir(directory)
     workingDir(rootProject.layout.projectDirectory)
-    val baseline = rootProject.file(providers.gradleProperty("actron.behaviour.baseline").getOrElse(".actron/baselines/messenger-send.actron.json"))
+    val baseline = rootProject.file(providers.gradleProperty("actron.behaviour.baseline").getOrElse(".actron/baselines/submission.actron.json"))
     inputs.files(provider { if (baseline.isFile) listOf(baseline) else emptyList() })
     args(directory.absolutePath, baseline.absolutePath)
 }

@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Example tests for parallel states on a messenger that is online in three regions at once:
+ * Example tests for parallel states on a workspace that is online in three regions at once:
  * entry and exit of every region, one action firing in two regions, a transition of the parallel
  * state that exits all of them, conflicts, a transition between regions, history, validation,
  * Mermaid, paths and conformance.
@@ -58,30 +58,30 @@ import kotlin.test.assertTrue
  */
 
 class StateChartParallelTest {
-    sealed interface MessengerAction : Action {
-        data object Connect : MessengerAction
+    sealed interface WorkspaceAction : Action {
+        data object Connect : WorkspaceAction
 
-        data object Resume : MessengerAction
+        data object Resume : WorkspaceAction
 
-        data object Reopen : MessengerAction
+        data object Reopen : WorkspaceAction
 
-        data object Drop : MessengerAction
+        data object Drop : WorkspaceAction
 
-        data object Restore : MessengerAction
+        data object Restore : WorkspaceAction
 
-        data object GiveUp : MessengerAction
+        data object GiveUp : WorkspaceAction
 
-        data object Sync : MessengerAction
+        data object Sync : WorkspaceAction
 
-        data object Synced : MessengerAction
+        data object Synced : WorkspaceAction
 
-        data object Open : MessengerAction
+        data object Open : WorkspaceAction
 
-        data object Escape : MessengerAction
+        data object Escape : WorkspaceAction
 
-        data object Resync : MessengerAction
+        data object Resync : WorkspaceAction
 
-        data object Logout : MessengerAction
+        data object Logout : WorkspaceAction
     }
 
     enum class Link { Connected, Reconnecting }
@@ -90,17 +90,17 @@ class StateChartParallelTest {
 
     enum class Screen { Inbox, Conversation }
 
-    sealed interface MessengerState : State {
-        data object Offline : MessengerState
+    sealed interface WorkspaceState : State {
+        data object Offline : WorkspaceState
 
         data class Online(
             val link: Link,
             val sync: Syncing,
             val screen: Screen,
-        ) : MessengerState
+        ) : WorkspaceState
     }
 
-    sealed interface MessengerEvent : Event
+    sealed interface WorkspaceEvent : Event
 
     private val offline = StateId("Offline")
     private val online = StateId("Online")
@@ -117,24 +117,24 @@ class StateChartParallelTest {
     private val inbox = StateId("Inbox")
     private val conversation = StateId("Conversation")
 
-    private inline fun <reified A : MessengerAction> on(name: String) = ActionMatcher.of<A>(name)
+    private inline fun <reified A : WorkspaceAction> on(name: String) = ActionMatcher.of<A>(name)
 
-    private val connect = Transition(offline, online, on<MessengerAction.Connect>("Connect"))
-    private val resume = Transition(offline, onlineHistory, on<MessengerAction.Resume>("Resume"))
-    private val reopen = Transition(offline, chatHistory, on<MessengerAction.Reopen>("Reopen"))
-    private val drop = Transition(connected, reconnecting, on<MessengerAction.Drop>("Drop"))
-    private val restore = Transition(reconnecting, connected, on<MessengerAction.Restore>("Restore"))
-    private val giveUp = Transition(reconnecting, offline, on<MessengerAction.GiveUp>("GiveUp"))
-    private val startSync = Transition(idle, syncing, on<MessengerAction.Sync>("Sync"))
-    private val synced = Transition(syncing, idle, on<MessengerAction.Synced>("Synced"))
-    private val pause = Transition(syncing, paused, on<MessengerAction.Drop>("Drop"))
-    private val unpause = Transition(paused, syncing, on<MessengerAction.Restore>("Restore"))
-    private val abandon = Transition(paused, idle, on<MessengerAction.GiveUp>("GiveUp"))
-    private val open = Transition(inbox, conversation, on<MessengerAction.Open>("Open"))
-    private val close = Transition(conversation, inbox, on<MessengerAction.Escape>("Escape"))
-    private val resync = Transition(conversation, syncing, on<MessengerAction.Resync>("Resync"))
-    private val logout = Transition(online, offline, on<MessengerAction.Logout>("Logout"))
-    private val escape = Transition(online, offline, on<MessengerAction.Escape>("Escape"))
+    private val connect = Transition(offline, online, on<WorkspaceAction.Connect>("Connect"))
+    private val resume = Transition(offline, onlineHistory, on<WorkspaceAction.Resume>("Resume"))
+    private val reopen = Transition(offline, chatHistory, on<WorkspaceAction.Reopen>("Reopen"))
+    private val drop = Transition(connected, reconnecting, on<WorkspaceAction.Drop>("Drop"))
+    private val restore = Transition(reconnecting, connected, on<WorkspaceAction.Restore>("Restore"))
+    private val giveUp = Transition(reconnecting, offline, on<WorkspaceAction.GiveUp>("GiveUp"))
+    private val startSync = Transition(idle, syncing, on<WorkspaceAction.Sync>("Sync"))
+    private val synced = Transition(syncing, idle, on<WorkspaceAction.Synced>("Synced"))
+    private val pause = Transition(syncing, paused, on<WorkspaceAction.Drop>("Drop"))
+    private val unpause = Transition(paused, syncing, on<WorkspaceAction.Restore>("Restore"))
+    private val abandon = Transition(paused, idle, on<WorkspaceAction.GiveUp>("GiveUp"))
+    private val open = Transition(inbox, conversation, on<WorkspaceAction.Open>("Open"))
+    private val close = Transition(conversation, inbox, on<WorkspaceAction.Escape>("Escape"))
+    private val resync = Transition(conversation, syncing, on<WorkspaceAction.Resync>("Resync"))
+    private val logout = Transition(online, offline, on<WorkspaceAction.Logout>("Logout"))
+    private val escape = Transition(online, offline, on<WorkspaceAction.Escape>("Escape"))
 
     private val chart =
         StateChartDefinition(
@@ -177,13 +177,13 @@ class StateChartParallelTest {
                 ),
         )
 
-    private val activeLeavesOf: (MessengerState) -> Set<StateId> = { state ->
+    private val activeLeavesOf: (WorkspaceState) -> Set<StateId> = { state ->
         when (state) {
-            MessengerState.Offline -> {
+            WorkspaceState.Offline -> {
                 setOf(offline)
             }
 
-            is MessengerState.Online -> {
+            is WorkspaceState.Online -> {
                 setOf(
                     when (state.link) {
                         Link.Connected -> connected
@@ -204,33 +204,33 @@ class StateChartParallelTest {
     }
 
     // The configuration overload is used throughout: one leaf cannot describe three regions.
-    private val runtime = StateChartRuntime(chart, { s: MessengerState -> activeLeavesOf(s).first() })
+    private val runtime = StateChartRuntime(chart, { s: WorkspaceState -> activeLeavesOf(s).first() })
 
     @Test
     fun recordThatNamesAStateAndItsInitialChildEntersEachOnce() {
         // A caller-made record: Chat and Inbox, Chat's initial child. Entering Chat already enters Inbox.
-        val result = runtime.step(StateConfiguration(setOf(offline), mapOf(onlineHistory to setOf(chat, inbox))), MessengerState.Offline, MessengerAction.Resume)
+        val result = runtime.step(StateConfiguration(setOf(offline), mapOf(onlineHistory to setOf(chat, inbox))), WorkspaceState.Offline, WorkspaceAction.Resume)
         assertEquals(listOf(online, connection, sync, chat, connected, idle, inbox), (result as StepResult.Transitioned).entered)
     }
 
     /** Steps from [configuration] with [actions]; returns every result. The chart has no guards. */
     private fun walk(
         configuration: StateConfiguration,
-        vararg actions: MessengerAction,
+        vararg actions: WorkspaceAction,
     ): List<StepResult.Transitioned> {
         var current = configuration
         return actions.map { action ->
-            (runtime.step(current, MessengerState.Offline, action) as StepResult.Transitioned).also { current = it.configuration }
+            (runtime.step(current, WorkspaceState.Offline, action) as StepResult.Transitioned).also { current = it.configuration }
         }
     }
 
-    private fun online(vararg actions: MessengerAction) = walk(runtime.initialConfiguration(), MessengerAction.Connect, *actions).last().configuration
+    private fun online(vararg actions: WorkspaceAction) = walk(runtime.initialConfiguration(), WorkspaceAction.Connect, *actions).last().configuration
 
     // region runtime
 
     @Test
     fun enteringTheParallelStateEntersEveryRegionOutermostFirst() {
-        val result = walk(runtime.initialConfiguration(), MessengerAction.Connect).single()
+        val result = walk(runtime.initialConfiguration(), WorkspaceAction.Connect).single()
         assertEquals(listOf(offline), result.exited)
         assertEquals(listOf(online, connection, sync, chat, connected, idle, inbox), result.entered)
         assertEquals(StateConfiguration(setOf(online, connection, sync, chat, connected, idle, inbox)), result.configuration)
@@ -239,19 +239,19 @@ class StateChartParallelTest {
 
     @Test
     fun oneActionFiresInTwoRegionsAtOnce() {
-        val result = walk(online(MessengerAction.Sync), MessengerAction.Drop).single()
+        val result = walk(online(WorkspaceAction.Sync), WorkspaceAction.Drop).single()
         assertEquals(listOf(drop, pause), result.transitions)
         // Same depth: reverse declaration order out, declaration order in.
         assertEquals(listOf(syncing, connected), result.exited)
         assertEquals(listOf(reconnecting, paused), result.entered)
         assertEquals(listOf(reconnecting, paused, inbox), chart.activeLeaves(result.configuration))
         // Without Syncing, Drop only fires in Connection.
-        assertEquals(listOf(drop), walk(online(), MessengerAction.Drop).single().transitions)
+        assertEquals(listOf(drop), walk(online(), WorkspaceAction.Drop).single().transitions)
     }
 
     @Test
     fun transitionOfTheParallelStateExitsEveryRegionOnce() {
-        val result = walk(online(MessengerAction.Sync, MessengerAction.Open), MessengerAction.Logout).single()
+        val result = walk(online(WorkspaceAction.Sync, WorkspaceAction.Open), WorkspaceAction.Logout).single()
         // Three leaves chose Logout; it is taken once.
         assertEquals(listOf(logout), result.transitions)
         assertEquals(listOf(conversation, syncing, connected, chat, sync, connection, online), result.exited)
@@ -263,20 +263,20 @@ class StateChartParallelTest {
     fun innerTransitionBeatsTheParallelStatesOwnWhicheverLeafChoseFirst() {
         // Connected and Idle choose Online --Escape--> Offline before Conversation chooses its own
         // Escape; Conversation's source lies inside Online, so it replaces the outer one.
-        val inConversation = online(MessengerAction.Open)
-        val result = walk(inConversation, MessengerAction.Escape).single()
+        val inConversation = online(WorkspaceAction.Open)
+        val result = walk(inConversation, WorkspaceAction.Escape).single()
         assertEquals(listOf(close), result.transitions)
         assertEquals(listOf(conversation), result.exited)
         assertEquals(listOf(inbox), result.entered)
         // From the inbox nothing inner handles Escape, so the whole parallel state is left.
-        assertEquals(listOf(escape), walk(result.configuration, MessengerAction.Escape).single().transitions)
+        assertEquals(listOf(escape), walk(result.configuration, WorkspaceAction.Escape).single().transitions)
     }
 
     @Test
     fun conflictBetweenUnrelatedSourcesKeepsTheFirstChosen() {
         // Reconnecting --GiveUp--> Offline exits everything, so Paused --GiveUp--> Idle conflicts
         // with it; neither source contains the other, and Connection's leaf chose first.
-        val result = walk(online(MessengerAction.Sync, MessengerAction.Drop), MessengerAction.GiveUp).single()
+        val result = walk(online(WorkspaceAction.Sync, WorkspaceAction.Drop), WorkspaceAction.GiveUp).single()
         assertEquals(listOf(giveUp), result.transitions)
         assertEquals(setOf(offline), result.configuration.active)
     }
@@ -284,8 +284,8 @@ class StateChartParallelTest {
     @Test
     fun transitionBetweenRegionsExitsAndReentersTheParallelState() {
         // As in SCXML, the domain is a compound state, never a parallel one: here the root.
-        val before = online(MessengerAction.Drop, MessengerAction.Open)
-        val result = walk(before, MessengerAction.Resync).single()
+        val before = online(WorkspaceAction.Drop, WorkspaceAction.Open)
+        val result = walk(before, WorkspaceAction.Resync).single()
         assertEquals(listOf(resync), result.transitions)
         assertEquals(listOf(conversation, idle, reconnecting, chat, sync, connection, online), result.exited)
         assertEquals(listOf(online, connection, sync, chat, connected, syncing, inbox), result.entered)
@@ -295,8 +295,8 @@ class StateChartParallelTest {
 
     @Test
     fun deepHistoryOfTheParallelStateRestoresEveryRegion() {
-        val before = online(MessengerAction.Sync, MessengerAction.Drop, MessengerAction.Open)
-        val (logoutStep, resumeStep) = walk(before, MessengerAction.Logout, MessengerAction.Resume)
+        val before = online(WorkspaceAction.Sync, WorkspaceAction.Drop, WorkspaceAction.Open)
+        val (logoutStep, resumeStep) = walk(before, WorkspaceAction.Logout, WorkspaceAction.Resume)
         assertEquals(
             mapOf(onlineHistory to setOf(reconnecting, paused, conversation), chatHistory to setOf(conversation)),
             logoutStep.configuration.history,
@@ -304,13 +304,13 @@ class StateChartParallelTest {
         assertEquals(listOf(online, connection, sync, chat, reconnecting, paused, conversation), resumeStep.entered)
         assertEquals(onlineHistory, resumeStep.target)
         // Nothing recorded yet: the deep history without a default enters every region's initial state.
-        assertEquals(listOf(online, connection, sync, chat, connected, idle, inbox), walk(runtime.initialConfiguration(), MessengerAction.Resume).single().entered)
+        assertEquals(listOf(online, connection, sync, chat, connected, idle, inbox), walk(runtime.initialConfiguration(), WorkspaceAction.Resume).single().entered)
     }
 
     @Test
     fun historyOfARegionEntersTheParallelStateAndTheOtherRegionsThroughTheirInitialStates() {
-        val before = online(MessengerAction.Drop, MessengerAction.Open)
-        val (_, reopenStep) = walk(before, MessengerAction.Logout, MessengerAction.Reopen)
+        val before = online(WorkspaceAction.Drop, WorkspaceAction.Open)
+        val (_, reopenStep) = walk(before, WorkspaceAction.Logout, WorkspaceAction.Reopen)
         assertEquals(listOf(online, connection, sync, chat, connected, idle, conversation), reopenStep.entered)
     }
 
@@ -345,12 +345,12 @@ class StateChartParallelTest {
                     ),
                 transitions = listOf(Transition(a1, a2, go), Transition(b1, b2, go), Transition(p, out, leave), Transition(out, h, back), Transition(out, d, deepBack)),
             )
-        val runtime = StateChartRuntime(twoRegions, { _: MessengerState -> p })
+        val runtime = StateChartRuntime(twoRegions, { _: WorkspaceState -> p })
 
         fun step(
             configuration: StateConfiguration,
             action: Small,
-        ) = runtime.step(configuration, MessengerState.Offline, action) as StepResult.Transitioned
+        ) = runtime.step(configuration, WorkspaceState.Offline, action) as StepResult.Transitioned
         val start = runtime.initialConfiguration()
         assertEquals(setOf(p, a, b, a1, b1), start.active)
         // A shallow history with a default region that nothing has recorded yet: B, and A initially.
@@ -379,8 +379,8 @@ class StateChartParallelTest {
     // region validation
 
     @Test
-    fun messengerIsValid() {
-        assertEquals(emptyList(), chart.validate(sampleActions = listOf(MessengerAction.Escape, MessengerAction.Drop, MessengerAction.GiveUp)))
+    fun workspaceIsValid() {
+        assertEquals(emptyList(), chart.validate(sampleActions = listOf(WorkspaceAction.Escape, WorkspaceAction.Drop, WorkspaceAction.GiveUp)))
     }
 
     @Test
@@ -406,8 +406,8 @@ class StateChartParallelTest {
         assertEquals(emptyList(), chart.copy(states = chart.states.map { if (it.id == onlineHistory) HistoryState(onlineHistory, online, deep = true, default = paused) else it }).validate())
         // Without the invalid default, the runtime accepts too few regions: one region behaves like a compound state.
         val accepted = lonely.copy(states = lonely.states.filter { it.id != StateId("BadDefault") }, transitions = listOf(connect, logout))
-        val runtime = StateChartRuntime(accepted, { _: MessengerState -> offline })
-        val entered = (runtime.step(runtime.initialConfiguration(), MessengerState.Offline, MessengerAction.Connect) as StepResult.Transitioned).entered
+        val runtime = StateChartRuntime(accepted, { _: WorkspaceState -> offline })
+        val entered = (runtime.step(runtime.initialConfiguration(), WorkspaceState.Offline, WorkspaceAction.Connect) as StepResult.Transitioned).entered
         assertEquals(listOf(online, chat, inbox), entered)
     }
 
@@ -518,7 +518,7 @@ class StateChartParallelTest {
         )
         // Replayed on the runtime, one action per transition, it ends in the same leaves.
         var configuration = runtime.initialConfiguration()
-        for (action in listOf(MessengerAction.Connect, MessengerAction.Sync, MessengerAction.Drop)) configuration = walk(configuration, action).single().configuration
+        for (action in listOf(WorkspaceAction.Connect, WorkspaceAction.Sync, WorkspaceAction.Drop)) configuration = walk(configuration, action).single().configuration
         assertEquals(
             kotlin.test
                 .assertNotNull(path)
@@ -552,47 +552,56 @@ class StateChartParallelTest {
     private fun createStore(
         forgetful: Boolean,
         firstScreen: Screen = Screen.Inbox,
-    ): Store<MessengerState, MessengerAction, MessengerEvent> =
-        createRuntimeStore(MessengerState.Offline) {
+    ): Store<WorkspaceState, WorkspaceAction, WorkspaceEvent> =
+        createRuntimeStore(WorkspaceState.Offline) {
             coroutineContext(Dispatchers.Unconfined)
-            state<MessengerState.Offline> {
-                action<MessengerAction.Connect> { nextState { MessengerState.Online(Link.Connected, Syncing.Idle, firstScreen) } }
+            state<WorkspaceState.Offline> {
+                action<WorkspaceAction.Connect> { nextState { WorkspaceState.Online(Link.Connected, Syncing.Idle, firstScreen) } }
             }
-            state<MessengerState.Online> {
-                action<MessengerAction.Drop> {
-                    nextState { state.copy(link = Link.Reconnecting, sync = if (state.sync == Syncing.Syncing) Syncing.Paused else state.sync) }
+            state<WorkspaceState.Online> {
+                action<WorkspaceAction.Drop> {
+                    nextState { onConnectionDrop(state) }
                 }
-                action<MessengerAction.Sync> { if (state.sync == Syncing.Idle) nextState { state.copy(sync = Syncing.Syncing) } }
-                action<MessengerAction.Open> { nextState { state.copy(screen = Screen.Conversation) } }
-                action<MessengerAction.Escape> {
-                    nextState { if (state.screen == Screen.Conversation) state.copy(screen = Screen.Inbox) else MessengerState.Offline }
+                action<WorkspaceAction.Sync> { if (state.sync == Syncing.Idle) nextState { state.copy(sync = Syncing.Syncing) } }
+                action<WorkspaceAction.Open> { nextState { state.copy(screen = Screen.Conversation) } }
+                action<WorkspaceAction.Escape> {
+                    nextState { onEscape(state) }
                 }
-                action<MessengerAction.Resync> {
-                    nextState { MessengerState.Online(Link.Connected, Syncing.Syncing, if (forgetful) state.screen else Screen.Inbox) }
+                action<WorkspaceAction.Resync> {
+                    nextState { onResync(state, forgetful) }
                 }
-                action<MessengerAction.Logout> { nextState { MessengerState.Offline } }
+                action<WorkspaceAction.Logout> { nextState { WorkspaceState.Offline } }
             }
         }
 
+    private fun onConnectionDrop(state: WorkspaceState.Online): WorkspaceState = state.copy(link = Link.Reconnecting, sync = if (state.sync == Syncing.Syncing) Syncing.Paused else state.sync)
+
+    private fun onEscape(state: WorkspaceState.Online): WorkspaceState = if (state.screen == Screen.Conversation) state.copy(screen = Screen.Inbox) else WorkspaceState.Offline
+
+    private fun onResync(
+        state: WorkspaceState.Online,
+        forgetful: Boolean,
+    ): WorkspaceState = WorkspaceState.Online(Link.Connected, Syncing.Syncing, if (forgetful) state.screen else Screen.Inbox)
+
     private val script =
         listOf(
-            MessengerAction.Connect,
-            MessengerAction.Sync,
-            MessengerAction.Drop,
-            MessengerAction.Open,
-            MessengerAction.Escape,
-            MessengerAction.Open,
-            MessengerAction.Resync,
-            MessengerAction.Logout,
+            WorkspaceAction.Connect,
+            WorkspaceAction.Sync,
+            WorkspaceAction.Drop,
+            WorkspaceAction.Open,
+            WorkspaceAction.Escape,
+            WorkspaceAction.Open,
+            WorkspaceAction.Resync,
+            WorkspaceAction.Logout,
         )
 
     @Test
     fun storeThatMovesEveryRegionAsTheChartSaysConforms() =
         runTest {
-            val conformance = StateChartConformance.withActiveLeaves<MessengerState, MessengerAction, MessengerEvent>(chart, activeLeavesOf)
+            val conformance = StateChartConformance.withActiveLeaves<WorkspaceState, WorkspaceAction, WorkspaceEvent>(chart, activeLeavesOf)
             val store = createStore(forgetful = false).patch { plugin(conformance) }
             script.forEach { store.dispatchAndAwait(it) }
-            assertEquals(MessengerState.Offline, store.currentState)
+            assertEquals(WorkspaceState.Offline, store.currentState)
             assertEquals(emptyList(), conformance.violations)
             // Drop changed two regions: both transitions are covered, in declaration order of the old leaves.
             assertEquals(listOf(connect, startSync, drop, pause, open, close, resync, logout), conformance.coveredTransitions.toList())
@@ -601,15 +610,15 @@ class StateChartParallelTest {
     @Test
     fun storeThatKeepsARegionTheChartResetsIsReported() =
         runTest {
-            val conformance = StateChartConformance.withActiveLeaves<MessengerState, MessengerAction, MessengerEvent>(chart, activeLeavesOf)
+            val conformance = StateChartConformance.withActiveLeaves<WorkspaceState, WorkspaceAction, WorkspaceEvent>(chart, activeLeavesOf)
             val store = createStore(forgetful = true).patch { plugin(conformance) }
             script.forEach { store.dispatchAndAwait(it) }
             // Resync exits and re-enters Online, so the chat must be back in the inbox. The two regions
             // that did move look like Restore, not Resync.
             assertEquals(
                 listOf(
-                    ConformanceViolation.UnexpectedTrigger(reconnecting, connected, MessengerAction.Resync),
-                    ConformanceViolation.UnexpectedTrigger(paused, syncing, MessengerAction.Resync),
+                    ConformanceViolation.UnexpectedTrigger(reconnecting, connected, WorkspaceAction.Resync),
+                    ConformanceViolation.UnexpectedTrigger(paused, syncing, WorkspaceAction.Resync),
                 ),
                 conformance.violations,
             )
@@ -620,17 +629,17 @@ class StateChartParallelTest {
         runTest {
             // The Store reports Online with only two regions' leaves, then adds the third one.
             val two =
-                StateChartConformance.withActiveLeaves<MessengerState, MessengerAction, MessengerEvent>(chart) { s ->
-                    activeLeavesOf(s).let { leaves -> if (s is MessengerState.Online && s.screen == Screen.Conversation) leaves else leaves - inbox }
+                StateChartConformance.withActiveLeaves<WorkspaceState, WorkspaceAction, WorkspaceEvent>(chart) { s ->
+                    activeLeavesOf(s).let { leaves -> if (s is WorkspaceState.Online && s.screen == Screen.Conversation) leaves else leaves - inbox }
                 }
             val store = createStore(forgetful = false).patch { plugin(two) }
-            listOf(MessengerAction.Connect, MessengerAction.Open, MessengerAction.Escape).forEach { store.dispatchAndAwait(it) }
+            listOf(WorkspaceAction.Connect, WorkspaceAction.Open, WorkspaceAction.Escape).forEach { store.dispatchAndAwait(it) }
             // Connected and Idle are equally close (both share Online with it); the first declared is named.
             // Then a leaf disappears without a new one: it is reported with the closest remaining leaf.
             assertEquals(
                 listOf(
-                    ConformanceViolation.UndeclaredTransition(connected, conversation, MessengerAction.Open),
-                    ConformanceViolation.UndeclaredTransition(conversation, connected, MessengerAction.Escape),
+                    ConformanceViolation.UndeclaredTransition(connected, conversation, WorkspaceAction.Open),
+                    ConformanceViolation.UndeclaredTransition(conversation, connected, WorkspaceAction.Escape),
                 ),
                 two.violations,
             )
@@ -641,11 +650,11 @@ class StateChartParallelTest {
         runTest {
             // Connect must enter the inbox; only Resume, through the deep history the plugin has not
             // seen record anything, could enter the conversation.
-            val conformance = StateChartConformance.withActiveLeaves<MessengerState, MessengerAction, MessengerEvent>(chart, activeLeavesOf)
+            val conformance = StateChartConformance.withActiveLeaves<WorkspaceState, WorkspaceAction, WorkspaceEvent>(chart, activeLeavesOf)
             val store = createStore(forgetful = false, firstScreen = Screen.Conversation).patch { plugin(conformance) }
-            store.dispatchAndAwait(MessengerAction.Connect)
+            store.dispatchAndAwait(WorkspaceAction.Connect)
             // Offline shares no ancestor with any new leaf, so the first new leaf is named.
-            assertEquals(listOf(ConformanceViolation.UnexpectedTrigger(offline, connected, MessengerAction.Connect)), conformance.violations)
+            assertEquals(listOf(ConformanceViolation.UnexpectedTrigger(offline, connected, WorkspaceAction.Connect)), conformance.violations)
         }
 
     // endregion

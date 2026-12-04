@@ -10,8 +10,7 @@
 
 The fork writes five formats: the journal's record model and its segment layout
 (`actron-observability`), the recording's JSON and its segment layout, and the group's order file
-(`actron-timetravel`). Each has a version constant and moved with every stage of the handoff; the
-messenger will keep journals and recordings across app versions, so a reader must read what an
+(`actron-timetravel`). Each has a version constant and moved with every stage of the handoff; applications may keep journals and recordings across app versions, so a reader must read what an
 earlier writer wrote, or say that it cannot, and never guess. `5.0.0` without a suffix requires
 this policy (roadmap, "Version 5.0"); this ADR states it and `FormatVersionsTest` holds it.
 

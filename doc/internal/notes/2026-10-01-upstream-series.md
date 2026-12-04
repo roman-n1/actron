@@ -87,7 +87,7 @@ Then the stability fixes, one by one:
 Not proposed: `dispatchIf`, `validateRecovery`, the open `StoreScope` (fork-only by design, see the
 inventory's "removable when"), steps 2–3 of the roadmap before #280 lands.
 
-## Shrinking the fork-only core delta (fork PRs, one row each, when messenger work allows)
+## Shrinking the fork-only core delta (fork PRs, one row each)
 
 - b5 `dispatchIf`: an `ActivityDispatch<A>(action, activation)` envelope dispatched through the plain
   `dispatch()`; the chart's single `action<Action>` handler unwraps it and returns without

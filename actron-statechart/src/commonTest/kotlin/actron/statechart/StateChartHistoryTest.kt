@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 
 /**
  * Example tests for history states: recording on exit, restoring on entry, defaults, validation,
- * Mermaid, paths and conformance, on a small messenger.
+ * Mermaid, paths and conformance, on a small workspace.
  *
  * ```
  * [*] --> Splash

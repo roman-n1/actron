@@ -73,7 +73,7 @@ Not adopted:
   milliseconds each, acknowledging some and dying with the rest in hand: every effect is
   acknowledged exactly once, none is lost or discarded, the journal has one queue and one
   acknowledgement per effect with attempts counting up, the mailbox ends empty).
-- Left for later: the messenger's categories of effects and their describers, and delivering
+- Left for later: application-specific categories of effects and their describers, and delivering
   a `Latest` effect's supersession to a subscriber that is handling the older one.
 
 ## Addendum 2026-09-30: a retry budget per policy

@@ -478,7 +478,7 @@ Refinements; code in branch `feature/statechart-store` (`StateChartStore.kt`).
   `TimerFired`. Correctness does not depend on the moment the coroutine is cancelled: best-effort cancellation ties
   the timer task to the source's activation, but the token decides. Timers with an equal delay from one
   node fire in start (declaration) order; if the first exits the source, the second arrives
-  with a stale token (messenger: `retry` and `giveUp` at 5 s each).
+  with a stale token (workspace fixture: `retry` and `giveUp` at 5 s each).
 - **Start and restore.** The initial state is built at build time: `initialConfiguration()` and
   tokens `1..n` for `initialTimers()`. A fresh start (Actron handed back exactly this object — compared by
   reference) runs the enter hooks of the initial configuration from the outside in with `action = null`, then
@@ -496,7 +496,7 @@ Refinements; code in branch `feature/statechart-store` (`StateChartStore.kt`).
   third rounds), only the failed hooks' context changes and launches are dropped.
 - **Conformance.** `StateChartConformance.withActiveLeaves<ChartState<C>, A, E>(definition) { it.activeLeaves(definition).toSet() }`
   on the adapter yields no violations; self-loop timers remain uncovered (wave 4 decision).
-- **Tests.** `StateChartStoreTest` — the messenger (parallel: a connection with `retry`/`giveUp` at 5 s,
+- **Tests.** `StateChartStoreTest` — workspace session (parallel: a connection with `retry`/`giveUp` at 5 s,
   a chat with deep history, a 3 s typing timer, a sync job in `onEnter`, a ping activity), restore,
   plugins/actron-test/conformance, errors. `StateChartStorePropertyTest` — random charts
   `forEachTimerChart` (+ random effects) and random schedules of actions/virtual time
@@ -510,8 +510,8 @@ Refinements; code in branch `feature/statechart-store` (`StateChartStore.kt`).
 
 The semantics did not change; the library code did not change.
 
-- **Example.** `actron-statechart/src/commonTest/kotlin/actron/statechart/example/`: `MessengerChart.kt`
-  (the chart, context, services, Store factory — the file that gets copied) and `MessengerChartTest.kt`
+- **Example.** `actron-statechart/src/commonTest/kotlin/actron/statechart/example/`: `WorkspaceChart.kt`
+  (the chart, context, services, Store factory — the file that gets copied) and `WorkspaceChartTest.kt`
   (scenarios in virtual time, `validate`, Mermaid, a model-based test). Adapter details already
   covered by `StateChartStoreTest` (hook order, restore, stale timers, errors) are not
   repeated.
@@ -538,6 +538,6 @@ The semantics did not change; the library code did not change.
 3. Parallel regions.
 4. Timers (`Trigger.After`).
 5. The `StateChartStore` adapter with effects, onEnter/onExit and timers.
-6. The "messenger" example in tests and the roadmap update.
+6. The workspace fixture in tests and the roadmap update.
 
 Each wave is a separate branch and PR in the fork, with its own property tests.

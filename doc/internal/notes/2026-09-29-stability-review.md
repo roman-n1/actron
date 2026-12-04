@@ -4,8 +4,7 @@
 
 ## Background
 
-We plan to build the state machines of a KMP messenger on Actron, so the whole project was reviewed
-for bugs and missing tests. Each issue below was reproduced with a failing test before it was
+This review covered Actron bugs and missing tests. Each issue below was reproduced with a failing test before it was
 fixed; the tests stay as regression tests.
 
 ## Fixed
@@ -178,7 +177,7 @@ Statecharts (`actron-statechart`)
 ## Fixed in the fourth round
 
 The fourth round audited the documentation against the behaviour, the test helpers under
-misuse, the throughput of the round-3 locks, and ran an end-to-end messenger scenario and
+misuse, the throughput of the round-3 locks, and ran an end-to-end workspace scenario and
 property-based fuzzing of the statechart tooling against the runtime.
 
 Core and helpers
@@ -196,7 +195,7 @@ Core and helpers
   `coroutineScope`/`async` round. The lock itself stays: correctness first, and 140k events/s
   is far above what a UI consumes. Dispatch throughput (55-60k/s) is unchanged since round 2.
 
-End-to-end messenger scenario (core + statechart + message + logging + test)
+End-to-end workspace scenario (core + statechart + message + logging + test)
 
 - A plugin hook that threw in one round hid that round from the plugins registered after it
   (`coroutineScope` cancelled the sibling hooks; registration order stopped at the failure): a
@@ -420,8 +419,8 @@ at the persistence and observer boundaries, the `CancellationException` rule).
 Reviewed and left as is: the tracked-lane bookkeeping costs one coroutine and one lock
 acquisition per launch completion (about 73k launches/s against 173k untracked on the JVM);
 `ExceptionHandler.Rethrow` as the default turns a handler report into an uncaught exception, so
-the messenger must set a handler; `patch()` after `collectState {}` is rejected only once the
-collector has run (it is rejected deterministically after `state.first()`); the messenger example
+a consumer must set a handler; `patch()` after `collectState {}` is rejected only once the
+collector has run (it is rejected deterministically after `state.first()`); the workspace fixture
 re-sends a message when `MessageDelivered` arrives while Settings is open (the send should live
 in a region that Settings does not exit); rin drags `compose.ui` 1.6.10 into a consumer's graph,
 so a JS/Wasm consumer needs a newer Compose Multiplatform of its own; `publish.yml` fires on
@@ -696,7 +695,7 @@ from it.
 ## Open questions
 
 Known behavior that is by design or needs a decision; take it into account when writing
-messenger features.
+application features.
 
 - Store events use an unbuffered `SharedFlow` (see the event SharedFlow ADR): events emitted with
   no collector are lost (from the startup `enter {}` before `eventEffect` subscribes, and from
@@ -716,7 +715,7 @@ messenger features.
 - `StoreRecorder` uses plain lists; read them only after the Store is idle when it runs on a
   multi-threaded dispatcher.
 - `simpleLogging` logs full `toString()` of actions, events and states; do not enable it in release
-  builds for messenger data.
+  builds for application data.
 - A plugin's `onAction` or `onStart` that throws still aborts the action or the startup (nothing
   is committed yet at that point); `onState` and `onEvent` failures are only reported. A plugin
   whose `onStart` can throw after launching work must clean that work up or make its own retry
@@ -776,7 +775,7 @@ messenger features.
   `anActionQueuedByAnActivityBeforeASelfLoopTimerFires_isDiscarded`). Keep a heartbeat timer in
   its own region, apart from a socket reader. Gating on "the node is still active" instead of
   the activation would keep such actions but let an action from a previous activation through
-  after a quick exit and re-entry; a decision for the messenger's design.
+  after a quick exit and re-entry; the application owns this policy.
 - An invalid `recover {}` in a `StateChartStore` (one that changes configuration or timers) is
   reported as the `IllegalArgumentException` of the validation with the original failure attached
   as a suppressed exception; a logger that does not print suppressed exceptions shows only the

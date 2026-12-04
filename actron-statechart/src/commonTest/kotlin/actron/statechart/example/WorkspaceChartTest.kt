@@ -5,19 +5,19 @@ import actron.statechart.StateChartConformance
 import actron.statechart.StateChartPath
 import actron.statechart.StateId
 import actron.statechart.Transition
-import actron.statechart.example.MessengerChart.backoff
-import actron.statechart.example.MessengerChart.chat
-import actron.statechart.example.MessengerChart.chatList
-import actron.statechart.example.MessengerChart.composing
-import actron.statechart.example.MessengerChart.connecting
-import actron.statechart.example.MessengerChart.definition
-import actron.statechart.example.MessengerChart.failed
-import actron.statechart.example.MessengerChart.online
-import actron.statechart.example.MessengerChart.retryWait
-import actron.statechart.example.MessengerChart.sending
-import actron.statechart.example.MessengerChart.settings
-import actron.statechart.example.MessengerChart.signedOut
-import actron.statechart.example.MessengerChart.signingIn
+import actron.statechart.example.WorkspaceChart.backoff
+import actron.statechart.example.WorkspaceChart.chat
+import actron.statechart.example.WorkspaceChart.chatList
+import actron.statechart.example.WorkspaceChart.composing
+import actron.statechart.example.WorkspaceChart.connecting
+import actron.statechart.example.WorkspaceChart.definition
+import actron.statechart.example.WorkspaceChart.failed
+import actron.statechart.example.WorkspaceChart.online
+import actron.statechart.example.WorkspaceChart.retryWait
+import actron.statechart.example.WorkspaceChart.sending
+import actron.statechart.example.WorkspaceChart.settings
+import actron.statechart.example.WorkspaceChart.signedOut
+import actron.statechart.example.WorkspaceChart.signingIn
 import actron.statechart.toMermaid
 import actron.statechart.transitionCoveragePaths
 import actron.statechart.validate
@@ -44,11 +44,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * End-to-end tests of the messenger example ([MessengerChart], [MessengerStore]): each scenario
+ * End-to-end tests of the workspace example ([WorkspaceChart], [WorkspaceStore]): each scenario
  * drives the real Store with fake services in virtual time, and the model-based test replays every
  * path [transitionCoveragePaths] generates.
  *
- * The chart, as a diagram, is in the KDoc of [MessengerChart]; `mermaidDiagramShowsTheWholeChart`
+ * The chart, as a diagram, is in the KDoc of [WorkspaceChart]; `mermaidDiagramShowsTheWholeChart`
  * checks it. In short:
  *
  * ```
@@ -66,12 +66,12 @@ import kotlin.time.Duration.Companion.seconds
  * and failing work; and why a timer self-loop is never covered by the conformance plugin.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class MessengerChartTest {
+class WorkspaceChartTest {
     /**
      * Services that answer in virtual time: sign-in takes 1 s and accepts the password "secret",
      * connecting takes 0.5 s, sending takes 1 s. Failures are scripted per test.
      */
-    private class FakeServices : MessengerServices {
+    private class FakeServices : WorkspaceServices {
         var connectFailures = 0
         var sendFailures = 0
         var connectCalls = 0
@@ -120,7 +120,7 @@ class MessengerChartTest {
     }
 
     /** Services that never answer, so only the test moves the chart. */
-    private object SilentServices : MessengerServices {
+    private object SilentServices : WorkspaceServices {
         override suspend fun signIn(
             login: String,
             password: String,
@@ -136,8 +136,8 @@ class MessengerChartTest {
         ): Unit = awaitCancellation()
     }
 
-    private val MessengerStore.leaves: List<StateId> get() = currentState.activeLeaves(definition)
-    private val MessengerStore.context: MessengerContext get() = currentState.context
+    private val WorkspaceStore.leaves: List<StateId> get() = currentState.activeLeaves(definition)
+    private val WorkspaceStore.context: WorkspaceContext get() = currentState.context
 
     private fun TestScope.advance(duration: Duration) {
         advanceTimeBy(duration)
@@ -145,21 +145,21 @@ class MessengerChartTest {
     }
 
     private suspend fun TestScope.send(
-        store: MessengerStore,
-        vararg actions: MessengerAction,
+        store: WorkspaceStore,
+        vararg actions: WorkspaceAction,
     ) {
         for (action in actions) store.dispatchAndAwait(action)
         runCurrent()
     }
 
-    private fun TestScope.messenger(
-        services: MessengerServices,
+    private fun TestScope.workspace(
+        services: WorkspaceServices,
         policy: RetryPolicy = RetryPolicy(),
-    ): MessengerStore = MessengerStore(services, MessengerContext(policy = policy), backgroundScope.coroutineContext)
+    ): WorkspaceStore = WorkspaceStore(services, WorkspaceContext(policy = policy), backgroundScope.coroutineContext)
 
     /** Signs in with the fake's 1 s delay: the Store is then in Session, Connecting and ChatList. */
-    private suspend fun TestScope.signIn(store: MessengerStore): MessengerStore {
-        send(store, MessengerAction.SubmitCredentials("roman", "secret"))
+    private suspend fun TestScope.signIn(store: WorkspaceStore): WorkspaceStore {
+        send(store, WorkspaceAction.SubmitCredentials("roman", "secret"))
         advance(1.seconds)
         return store
     }
@@ -170,18 +170,18 @@ class MessengerChartTest {
     fun signInFailsWithAnEventThenSucceedsAndStartsBothRegions() =
         runTest {
             val services = FakeServices()
-            val store = messenger(services)
+            val store = workspace(services)
             val recorder = store.createRecorder()
-            send(store, MessengerAction.SubmitCredentials("roman", "wrong"))
+            send(store, WorkspaceAction.SubmitCredentials("roman", "wrong"))
             assertEquals(listOf(signingIn), store.leaves)
             advance(1.seconds)
             assertEquals(listOf(signedOut), store.leaves)
-            assertEquals(listOf(MessengerEvent.SignInError("wrong password")), recorder.events)
+            assertEquals(listOf(WorkspaceEvent.SignInError("wrong password")), recorder.events)
 
-            send(store, MessengerAction.SubmitCredentials("roman", "secret"))
+            send(store, WorkspaceAction.SubmitCredentials("roman", "secret"))
             advance(1.seconds)
             assertEquals(listOf(connecting, chatList), store.leaves, "one leaf per region")
-            assertEquals(MessengerAccount.Authenticated("roman"), store.context.account)
+            assertEquals(WorkspaceAccount.Authenticated("roman"), store.context.account)
             advance(500.milliseconds)
             assertEquals(listOf(online, chatList), store.leaves)
             store.close()
@@ -191,12 +191,12 @@ class MessengerChartTest {
     fun reconnectBacksOffQuicklyThenSlowlyWhileTheChatKeepsWorking() =
         runTest {
             val services = FakeServices().apply { connectFailures = Int.MAX_VALUE }
-            val store = signIn(messenger(services, RetryPolicy(quickReconnects = 2)))
+            val store = signIn(workspace(services, RetryPolicy(quickReconnects = 2)))
             advance(500.milliseconds)
             assertEquals(backoff, store.leaves.first())
             assertEquals(1, store.context.connectAttempts)
             // The other region does not care: the user opens a chat while offline.
-            send(store, MessengerAction.OpenChat("family"))
+            send(store, WorkspaceAction.OpenChat("family"))
             assertEquals(listOf(backoff, composing), store.leaves)
 
             advance(2.seconds) // quick backoff: attempt 2
@@ -225,10 +225,10 @@ class MessengerChartTest {
     fun aFailedMessageIsResentThenMarkedFailedAndCanBeRetried() =
         runTest {
             val services = FakeServices().apply { sendFailures = 2 }
-            val store = messenger(services, RetryPolicy(resends = 1))
+            val store = workspace(services, RetryPolicy(resends = 1))
             val recorder = store.createRecorder()
             signIn(store)
-            send(store, MessengerAction.OpenChat("family"), MessengerAction.SendMessage("hi"))
+            send(store, WorkspaceAction.OpenChat("family"), WorkspaceAction.SendMessage("hi"))
             assertEquals(sending, store.leaves.last())
             advance(1.seconds)
             assertEquals(retryWait, store.leaves.last())
@@ -236,10 +236,10 @@ class MessengerChartTest {
             assertEquals(sending, store.leaves.last())
             advance(1.seconds + 3.seconds) // fails again: no resend left
             assertEquals(failed, store.leaves.last())
-            assertEquals(listOf(MessengerEvent.MessageNotSent("hi")), recorder.events)
+            assertEquals(listOf(WorkspaceEvent.MessageNotSent("hi")), recorder.events)
             assertEquals(2, services.sendCalls)
 
-            send(store, MessengerAction.RetryMessage)
+            send(store, WorkspaceAction.RetryMessage)
             advance(1.seconds)
             assertEquals(composing, store.leaves.last())
             assertEquals(listOf("family" to "hi"), services.sent)
@@ -252,15 +252,15 @@ class MessengerChartTest {
     fun closingSettingsReturnsToTheSameChatAndResumesTheSend() =
         runTest {
             val services = FakeServices()
-            val store = signIn(messenger(services))
-            send(store, MessengerAction.OpenChat("family"), MessengerAction.SendMessage("hi"))
+            val store = signIn(workspace(services))
+            send(store, WorkspaceAction.OpenChat("family"), WorkspaceAction.SendMessage("hi"))
             advance(500.milliseconds)
-            send(store, MessengerAction.OpenSettings)
+            send(store, WorkspaceAction.OpenSettings)
             assertEquals(listOf(online, settings), store.leaves)
             advance(10.seconds)
             assertEquals(emptyList(), services.sent, "leaving Sending cancelled the call")
 
-            send(store, MessengerAction.CloseSettings) // deep history: back in Chat > Sending
+            send(store, WorkspaceAction.CloseSettings) // deep history: back in Chat > Sending
             assertEquals(listOf(online, sending), store.leaves)
             assertTrue(store.currentState.isActive(chat))
             advance(1.seconds)
@@ -274,12 +274,12 @@ class MessengerChartTest {
     fun signingOutLeavesEveryRegionAndStopsTheirWork() =
         runTest {
             val services = FakeServices().apply { connectFailures = Int.MAX_VALUE }
-            val store = signIn(messenger(services))
-            send(store, MessengerAction.OpenChat("family"), MessengerAction.SendMessage("hi"))
+            val store = signIn(workspace(services))
+            send(store, WorkspaceAction.OpenChat("family"), WorkspaceAction.SendMessage("hi"))
             advance(500.milliseconds) // connect failed; the send is still running
-            send(store, MessengerAction.SignOut)
+            send(store, WorkspaceAction.SignOut)
             assertEquals(listOf(signedOut), store.leaves)
-            assertEquals(MessengerContext(), store.context)
+            assertEquals(WorkspaceContext(), store.context)
             val calls = services.connectCalls
             advance(60.seconds)
             assertEquals(calls, services.connectCalls, "no backoff timer survives sign-out")
@@ -295,22 +295,22 @@ class MessengerChartTest {
     /** One action per action matcher of the chart, for validation and for replaying paths. */
     private val sampleActions =
         listOf(
-            MessengerAction.SubmitCredentials("roman", "secret"),
-            MessengerAction.SignInSucceeded("roman"),
-            MessengerAction.SignInFailed("wrong password"),
-            MessengerAction.SignOut,
-            MessengerAction.ConnectionOpened,
-            MessengerAction.ConnectFailed,
-            MessengerAction.ConnectionLost,
-            MessengerAction.OpenChat("family"),
-            MessengerAction.CloseChat,
-            MessengerAction.SendMessage("hi"),
-            MessengerAction.MessageDelivered,
-            MessengerAction.SendFailed,
-            MessengerAction.RetryMessage,
-            MessengerAction.DiscardMessage,
-            MessengerAction.OpenSettings,
-            MessengerAction.CloseSettings,
+            WorkspaceAction.SubmitCredentials("roman", "secret"),
+            WorkspaceAction.SignInSucceeded("roman"),
+            WorkspaceAction.SignInFailed("wrong password"),
+            WorkspaceAction.SignOut,
+            WorkspaceAction.ConnectionOpened,
+            WorkspaceAction.ConnectFailed,
+            WorkspaceAction.ConnectionLost,
+            WorkspaceAction.OpenChat("family"),
+            WorkspaceAction.CloseChat,
+            WorkspaceAction.SendMessage("hi"),
+            WorkspaceAction.MessageDelivered,
+            WorkspaceAction.SendFailed,
+            WorkspaceAction.RetryMessage,
+            WorkspaceAction.DiscardMessage,
+            WorkspaceAction.OpenSettings,
+            WorkspaceAction.CloseSettings,
         )
 
     @Test
@@ -329,8 +329,8 @@ class MessengerChartTest {
      */
     private fun policyFor(path: StateChartPath) =
         RetryPolicy(
-            quickReconnects = if (MessengerChart.slowReconnect in path.transitions) 0 else 3,
-            resends = if (MessengerChart.giveUpSending in path.transitions) 0 else 2,
+            quickReconnects = if (WorkspaceChart.slowReconnect in path.transitions) 0 else 3,
+            resends = if (WorkspaceChart.giveUpSending in path.transitions) 0 else 2,
         )
 
     /**
@@ -343,10 +343,10 @@ class MessengerChartTest {
         path: StateChartPath,
     ): Set<Transition> {
         val conformance =
-            StateChartConformance.withActiveLeaves<ChartState<MessengerContext>, MessengerAction, MessengerEvent>(definition) {
+            StateChartConformance.withActiveLeaves<ChartState<WorkspaceContext>, WorkspaceAction, WorkspaceEvent>(definition) {
                 it.activeLeaves(definition).toSet()
             }
-        val store = messenger(SilentServices, policyFor(path)).patch { plugin(conformance) }
+        val store = workspace(SilentServices, policyFor(path)).patch { plugin(conformance) }
         store.startAndAwait()
         runCurrent()
         assertEquals(path.startLeaves, store.leaves, "path $index start")
@@ -380,13 +380,13 @@ class MessengerChartTest {
             // The conformance plugin sees leaves, not guards or clocks: Backoff -> Connecting is explained
             // by the first timer that leads there, quickReconnect, even on the path where slowReconnect
             // fired. The replay itself proved slowReconnect: the leaves changed only after 30 s.
-            assertEquals(listOf(MessengerChart.slowReconnect), definition.transitions.filter { it !in covered }, "the Store took every transition")
+            assertEquals(listOf(WorkspaceChart.slowReconnect), definition.transitions.filter { it !in covered }, "the Store took every transition")
         }
 
     // endregion
 
     private companion object {
-        /** Exactly the diagram in the KDoc of [MessengerChart]. */
+        /** Exactly the diagram in the KDoc of [WorkspaceChart]. */
         val MERMAID =
             """
             stateDiagram-v2
