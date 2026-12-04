@@ -39,7 +39,6 @@ consumer_value() {
 GROUP=$(value group)
 VERSION=$(value version)
 MODULES=(actron-decompose actron-statechart actron-compose actron-logging actron-test actron-persistence actron-timetravel actron-timetravel-compose)
-MODULES+=(actron-diagnostics)
 if [[ "$HEADLESS" == true ]]; then MODULES=("${HEADLESS_MODULES[@]}"); fi
 case "$TARGET" in
   jvm) MODULES+=(actron-diagnostics-sdk) ;;

@@ -1,5 +1,7 @@
 # actron-diagnostics-crashlytics
 
+The [common diagnostics API](../actron-statechart/diagnostics.md) is part of `actron-statechart`.
+
 Android-only Firebase adapter. Construct CrashlyticsDiagnosticSink with the application's initialized
 FirebaseCrashlytics. Decision metadata becomes a log breadcrumb; failures use a sanitized exception
 and report-local CustomKeysAndValues. No global custom-key mutation or SDK initialization is performed.

@@ -52,7 +52,6 @@ kotlin {
             implementation(project.dependencies.platform("$coordinate:actron-bom:$version"))
             // The runtime is intentionally reached through its production adapters.
             listOf("actron-decompose", "actron-compose", "actron-logging", "actron-persistence").forEach { implementation("$coordinate:$it") }
-            implementation("$coordinate:actron-diagnostics")
             if (target == "jvm" || target == "android") {
                 implementation("$coordinate:actron-diagnostics-sdk")
             }

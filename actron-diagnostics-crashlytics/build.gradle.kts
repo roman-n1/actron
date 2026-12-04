@@ -21,7 +21,7 @@ kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_11 }
     }
     sourceSets {
-        commonMain.dependencies { api(project(":actron-diagnostics")) }
+        commonMain.dependencies { api(project(":actron-statechart")) }
         commonTest.dependencies { implementation(libs.kotlin.test) }
         androidMain.dependencies { api("com.google.firebase:firebase-crashlytics:20.0.4") }
         getByName("androidHostTest").dependencies { implementation("org.mockito:mockito-core:5.20.0") }

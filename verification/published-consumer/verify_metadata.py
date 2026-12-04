@@ -11,7 +11,6 @@ from platforms import ADDITIONAL, TOOLS, modules_for
 repo, group, version, target = Path(sys.argv[1]), *sys.argv[2:]
 production = {"actron-decompose", "actron-statechart", "actron-compose", "actron-logging", "actron-persistence"}
 tooling = {"actron-test", "actron-timetravel", "actron-timetravel-compose"}
-production.add("actron-diagnostics")
 if target in {"jvm", "android"}:
     production.add("actron-diagnostics-sdk")
 if target == "android":
@@ -38,7 +37,8 @@ for item in bom.findall("m:dependencyManagement/m:dependencies/m:dependency", ns
     assert item.findtext("m:groupId", namespaces=ns) == group
     assert item.findtext("m:version", namespaces=ns) == version
     managed[item.findtext("m:artifactId", namespaces=ns)] = version
-assert modules | {"actron-diagnostics", "actron-diagnostics-sdk", "actron-diagnostics-crashlytics"} <= managed.keys(), managed
+diagnostic_adapters = {"actron-diagnostics-sdk", "actron-diagnostics-crashlytics"}
+assert modules | diagnostic_adapters <= managed.keys(), managed
 assert {module + "-" + suffix for module in modules for suffix in suffixes} <= managed.keys(), managed
 
 retired = {
@@ -47,14 +47,22 @@ retired = {
     "actron-message",
 }
 
+def artifact_family(name, family):
+    return name == family or name.startswith(family + "-")
+
 def retired_artifact(name):
-    return any(name == old or name.startswith(old + "-") for old in retired)
+    if any(artifact_family(name, adapter) for adapter in diagnostic_adapters):
+        return False
+    return artifact_family(name, "actron-diagnostics") or any(artifact_family(name, old) for old in retired)
 
 assert not any(retired_artifact(name) for name in managed), "BOM exposes a retired artifact"
 
 def dependency(owner, dependency_group, name, dependency_version):
     assert not name.startswith("koma-"), (owner, "legacy Koma dependency", name)
     assert not retired_artifact(name), (owner, "retired Actron artifact", name)
+    if owner == "actron-statechart":
+        assert not any(artifact_family(name, adapter) for adapter in diagnostic_adapters), (owner, "SDK adapter in StateChart", name)
+        assert not dependency_group.startswith(("io.opentelemetry", "io.sentry", "com.google.firebase")), (owner, "vendor SDK in StateChart", name)
     if not name.startswith("actron-"):
         return
     assert dependency_group == group, (owner, "wrong dependency group", dependency_group, name)

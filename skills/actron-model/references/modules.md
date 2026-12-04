@@ -18,7 +18,7 @@ Read only the modules relevant to the task. This map explains boundaries, not ev
 | Bounded recording, replay and branching | `actron-timetravel` |
 | History panel, graph, resizing, locale, diagnostics UI | `actron-timetravel-compose`; supplies UI, not app navigation |
 | Bounded ordered diagnostic journal / storage | `actron-statechart` |
-| Causal traces spanning decisions, commands, timers and effects | `actron-diagnostics` |
+| Causal traces spanning decisions, commands, timers and effects | `actron-statechart`; attach `CausalTraceHub` explicitly |
 | JVM/Android OpenTelemetry or Sentry integration | `actron-diagnostics-sdk`; optional backend adapter |
 | Android Crashlytics integration | `actron-diagnostics-crashlytics`; optional Android adapter |
 

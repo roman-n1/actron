@@ -25,7 +25,7 @@ kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_11 }
     }
     sourceSets {
-        commonMain.dependencies { api(project(":actron-diagnostics")) }
+        commonMain.dependencies { api(project(":actron-statechart")) }
         commonTest.dependencies { implementation(libs.kotlin.test) }
         jvmMain { kotlin.srcDir("src/jvmSharedMain/kotlin") }
         androidMain { kotlin.srcDir("src/jvmSharedMain/kotlin") }
