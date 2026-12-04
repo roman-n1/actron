@@ -1,6 +1,9 @@
-# actron-diagnostics
+# Causal diagnostics
 
-Common KMP diagnostics over actual machine decisions. CausalTraceHub correlates inputs,
+The common API ships with `actron-statechart` and keeps the `actron.diagnostics` package.
+Tracing is opt-in: a Store does not collect traces unless the application attaches an observer.
+
+These are KMP diagnostics over actual machine decisions. CausalTraceHub correlates inputs,
 committed transitions, commands, timers and cross-Store bridge effects with bounded metadata.
 Attach its observer before Store startup and share the hub/unique StoreInstanceIds across a group.
 Unknown/evicted provenance is explicitly incomplete; payloads and original exceptions are not retained.
@@ -16,7 +19,8 @@ the application's input id and any real outbox command provenance. It records co
 as a `TraceAssessment.Receipt`, without re-evaluating guards. Full replay/audit data uses application codecs
 and the optional Time Travel module.
 
-SDK bridges are separate optional artifacts. See the
+SDK bridges are separate optional artifacts: [OpenTelemetry and Sentry](../actron-diagnostics-sdk/README.md)
+for JVM and Android, and [Crashlytics](../actron-diagnostics-crashlytics/README.md) for Android. See the
 [contract/design guide](../doc/internal/design/2026-10-06-competitive-roadmap.md).
 
 Causal lineage and input provenance use meaningful non-null domain alternatives. Diagnostics

@@ -120,15 +120,10 @@ or the bounded recorder to capture every decision, independently of UI collectio
 Scheduler inputs, command completion and timer bookkeeping remain inside the executor.
 Plugins observe committed snapshots and machine effects; they cannot install another reducer.
 
-```kotlin
-MachineStore(machine, initial, handler, scope) {
-    plugin(receiveMessages { message ->
-        if (message == RefreshRequested) dispatch(Action.Refresh)
-    })
-}
-```
+Use explicit application bridges for component communication. When Store-to-Store messages
+must be recorded and replayed, declare [`MachineGroup` routes](../../actron-statechart/README.md#running-a-machine)
+between the participating Stores.
 
-The example uses `actron.message.receiveMessages`; domain messages/actions are application types.
 Snapshot persistence, failure handlers and execution policies remain independent runtime options.
 
 ## Repository calls and command handlers

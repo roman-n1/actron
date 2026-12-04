@@ -40,7 +40,7 @@ Updated: 2026-10-21
 | Причинность | CausalTraceHub связывает входы, команды, таймеры и межмашинные эффекты при наличии provenance | В HistoryPanel нет связанного браузера причин и следствий |
 | IDE | Экспорт модели, граф, gutter и source maps | Нет описанного в plugin README подключения к живой time travel сессии |
 
-Источники: [Compose UI](../../../actron-timetravel-compose/README.md), [replay и recording](../../../actron-timetravel/README.md), [Weather](../../../examples/weather/README.md), [IDE](../../../tooling/intellij-plugin/README.md), [CausalTraceHub](../../../actron-diagnostics/src/commonMain/kotlin/actron/diagnostics/CausalTrace.kt).
+Источники: [Compose UI](../../../actron-timetravel-compose/README.md), [replay и recording](../../../actron-timetravel/README.md), [Weather](../../../examples/weather/README.md), [IDE](../../../tooling/intellij-plugin/README.md), [CausalTraceHub](../../../actron-statechart/src/commonMain/kotlin/actron/diagnostics/CausalTrace.kt).
 
 ## Сравнение проектов
 

@@ -18,8 +18,7 @@ tasks.register("verifyPublishedGraphs") {
     group = "verification"
     doLast {
         val suffix = mapOf("jvm" to "jvm", "android" to "android", "js" to "js", "wasm" to "wasm-js", "ios" to "iossimulatorarm64").getValue(target)
-        val productionNames = mutableSetOf("actron-decompose", "actron-statechart", "actron-compose", "actron-message", "actron-logging", "actron-persistence")
-        productionNames += "actron-diagnostics"
+        val productionNames = mutableSetOf("actron-decompose", "actron-statechart", "actron-compose", "actron-logging", "actron-persistence")
         if (target == "jvm" || target == "android") {
             productionNames += "actron-diagnostics-sdk"
         }

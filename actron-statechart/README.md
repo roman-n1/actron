@@ -979,7 +979,7 @@ the actual observations. Selection during an attempted automatic macrostep is di
 a committed transition; a later failure can roll it back.
 
 For bounded command/timer/bridge causality shared across Stores, use the optional
-[actron-diagnostics](../actron-diagnostics/README.md) hub and platform SDK sinks.
+[built-in causal-trace hub](diagnostics.md) and optional platform SDK sinks.
 
 ## Durable workflow and migrations
 

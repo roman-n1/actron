@@ -338,9 +338,14 @@ existing Kotlin imports and package names do not change.
 | Previous artifact(s) | Add instead |
 |---|---|
 | `actron-core`, `actron-observability` | `actron-statechart` |
+| `actron-diagnostics` | `actron-statechart` (same `actron.diagnostics` imports) |
 | `actron-statechart-test`, `actron-timetravel-test` | `actron-test` (test source sets only) |
 | `actron-statechart-compose` | `actron-compose` |
 | `actron-decompose-session` | `actron-decompose` |
+
+The former `actron-message` bus is not part of the current layout. Remove the dependency
+and use explicit application bridges, or [`MachineGroup` routes](actron-statechart/README.md#running-a-machine)
+when Store-to-Store delivery needs to be recorded and replayed.
 
 To develop against a local Actron checkout, add `includeBuild("../actron")` to your
 application's `settings.gradle.kts`. Gradle substitutes the local projects for the
@@ -354,11 +359,9 @@ Every library module has its own README with setup, examples and its contract.
 |---|---|
 | [actron-decompose](actron-decompose/README.md) | Retained machine setup, lifecycle observation and [session restoration](actron-decompose/session.md) |
 | [actron-compose](actron-compose/README.md) | `ViewStore`, state rendering, transient events and [pending effects](actron-compose/pending-effects.md) |
-| [actron-message](actron-message/README.md) | Transient messages from command handlers and runtime subscriptions |
 | [actron-logging](actron-logging/README.md) | Store logging and structured journal output |
 | [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |
-| [actron-statechart](actron-statechart/README.md) | Machine DSL, [Store runtime](actron-statechart/core.md), validation, diagrams and [ordered journals](actron-statechart/observability.md) |
-| [actron-diagnostics](actron-diagnostics/README.md) | KMP causal traces for decisions, commands, timers and bridge effects |
+| [actron-statechart](actron-statechart/README.md) | Machine DSL, [Store runtime](actron-statechart/core.md), validation, diagrams, [ordered journals](actron-statechart/observability.md) and [optional causal tracing](actron-statechart/diagnostics.md) |
 | [actron-diagnostics-sdk](actron-diagnostics-sdk/README.md) | Optional OpenTelemetry and Sentry adapters for JVM/Android |
 | [actron-diagnostics-crashlytics](actron-diagnostics-crashlytics/README.md) | Optional Android Crashlytics adapter |
 | [actron-persistence](actron-persistence/README.md) | Current checkpoint codecs and restoration without debug tooling |

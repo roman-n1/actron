@@ -1,5 +1,7 @@
 # actron-diagnostics-sdk
 
+The [common diagnostics API](../actron-statechart/diagnostics.md) is part of `actron-statechart`.
+
 OpenTelemetryDiagnosticSink and SentryDiagnosticSink adapt common CausalTraceEvents on JVM/Android.
 Supply an application-owned Tracer or IScopes. The adapters do not initialize SDKs or configure
 transports/collection. Metadata-only synthetic failures omit the original exception/payload.

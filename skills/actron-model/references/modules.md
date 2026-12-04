@@ -9,7 +9,6 @@ Read only the modules relevant to the task. This map explains boundaries, not ev
 | Retained machine setup and lifecycle observation | `actron-decompose` |
 | Coordinated machine and navigation restoration, including host saved state where supported | `actron-decompose` |
 | Compose collection/rendering of Store snapshots | `actron-compose` |
-| Transient process-wide messages from command handlers | `actron-message`; not a substitute for typed machine commands |
 | Logging a Store | `actron-logging` |
 | Runtime test helpers for Stores and machines | `actron-test`; also hosts machine scenarios and trace export |
 | Application reducer: our StateChart Machine, typed DSL, hierarchy, parallel states, invoke, executor | `actron-statechart` |
@@ -19,7 +18,7 @@ Read only the modules relevant to the task. This map explains boundaries, not ev
 | Bounded recording, replay and branching | `actron-timetravel` |
 | History panel, graph, resizing, locale, diagnostics UI | `actron-timetravel-compose`; supplies UI, not app navigation |
 | Bounded ordered diagnostic journal / storage | `actron-statechart` |
-| Causal traces spanning decisions, commands, timers and effects | `actron-diagnostics` |
+| Causal traces spanning decisions, commands, timers and effects | `actron-statechart`; attach `CausalTraceHub` explicitly |
 | JVM/Android OpenTelemetry or Sentry integration | `actron-diagnostics-sdk`; optional backend adapter |
 | Android Crashlytics integration | `actron-diagnostics-crashlytics`; optional Android adapter |
 

@@ -31,7 +31,8 @@ running Gradle. This catches a default-JVM-target problem that source-project te
 `app` consumes production modules only. Core, statechart and observability are intentionally
 transitive dependencies. Common code compiles Compose `ViewStore`, pending-effect collection,
 and checkpoint persistence without debugger dependencies. The JVM smoke executes StateChart
-MachineStores, command-handler messages, the message bus, and a logging plugin. CI builds with JDK 17 and executes the JVM smoke with a real JDK 11, so
+MachineStores, an explicit `MachineGroup` route, and a logging plugin. CI builds with JDK 17 and
+executes the JVM smoke with a real JDK 11, so
 target-11 bytecode calling newer Java APIs is detected. Locally set
 `ACTRON_CONSUMER_JAVA11_HOME=/path/to/jdk-11` to do the same; otherwise the local smoke uses the
 Gradle runtime and reports that limitation. `tooling` separately compiles MachineTestDriver, actron-test helpers and
