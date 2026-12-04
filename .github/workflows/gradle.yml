@@ -46,6 +46,12 @@ jobs:
             os: ubuntu-latest
             # Compose Wasm test executables need the same bounded compiler budget as JS.
             gradle-options: --no-parallel --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g
+          - target: :actron-core:linuxX64Test :actron-observability:linuxX64Test
+            os: ubuntu-latest
+          - target: :actron-observability:mingwX64Test
+            os: windows-2025
+          - target: :actron-core:wasmWasiTest :actron-statechart:wasmWasiTest :actron-logging:wasmWasiTest
+            os: ubuntu-latest
           # The device target is compiled where the simulator is tested; a device build needs a Mac.
           - target: apiCheck checkDebugGraph compileKotlinIosArm64
             os: macos-26
@@ -93,4 +99,5 @@ jobs:
             ./gradlew checkNullability -Pactron.nullability.base="$POLICY_BASE"
           fi
       - name: Build with Gradle
+        shell: bash
         run: ./gradlew ${{ matrix.target }} ${{ matrix.gradle-options }}

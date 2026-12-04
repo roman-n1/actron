@@ -28,6 +28,10 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "published-actron-consumer"
-include(":app", ":tooling")
+if (providers.gradleProperty("consumer.headless").getOrElse("false") == "true") {
+    include(":headless")
+} else {
+    include(":app", ":tooling")
+}
 
 include(":nullability-policy")

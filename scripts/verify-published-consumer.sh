@@ -2,34 +2,45 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TARGET=${1:-jvm}
+PYTHON=${PYTHON:-python3}
 CONSUMER_ROOT=${ACTRON_CONSUMER_PROJECT:-$ROOT}
 CONSUMER_WRAPPER="$CONSUMER_ROOT/gradlew"
 if [[ "$CONSUMER_ROOT" != "$ROOT" ]]; then
   CONSUMER_WRAPPER=$(cd "$CONSUMER_ROOT" && pwd)/gradlew
 fi
+MATRIX="$ROOT/verification/published-consumer/platforms.py"
+HEADLESS=false
 case "$TARGET" in
   jvm) PUBLICATIONS=(Jvm); TASKS=(:app:jvmTest :tooling:compileKotlinJvm) ;;
   android) PUBLICATIONS=(Android); TASKS=(:app:compileAndroidMain :tooling:compileAndroidMain) ;;
   js) PUBLICATIONS=(Js); TASKS=(:app:compileKotlinJs :tooling:compileKotlinJs) ;;
   wasm) PUBLICATIONS=(WasmJs); TASKS=(:app:compileKotlinWasmJs :tooling:compileKotlinWasmJs) ;;
   ios) PUBLICATIONS=(IosArm64 IosSimulatorArm64); TASKS=(:app:compileKotlinIosArm64 :app:compileKotlinIosSimulatorArm64 :tooling:compileKotlinIosArm64 :tooling:compileKotlinIosSimulatorArm64) ;;
-  *) printf 'Usage: %s [jvm|android|js|wasm|ios]\n' "$0" >&2; exit 2 ;;
+  *)
+    headless_config=$("$PYTHON" "$MATRIX" "$TARGET")
+    { read -r publication execution; read -ra HEADLESS_MODULES; } <<< "$headless_config"
+    HEADLESS=true
+    PUBLICATIONS=("$publication")
+    TASKS=(":headless:compileTestKotlin$publication")
+    if [[ "$execution" == test ]]; then TASKS=(":headless:${TARGET}Test"); fi
+    ;;
 esac
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/actron-published-consumer.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 # Read the actual publishing coordinates and plugin versions, without duplicating release values.
-value() { python3 "$ROOT/verification/published-consumer/config.py" "$ROOT" "$1"; }
+value() { "$PYTHON" "$ROOT/verification/published-consumer/config.py" "$ROOT" "$1"; }
 consumer_value() {
   if [[ "$CONSUMER_ROOT" == "$ROOT" ]]; then
     value "$1"
   else
-    python3 "$ROOT/verification/published-consumer/config.py" "$CONSUMER_ROOT" "$2"
+    "$PYTHON" "$ROOT/verification/published-consumer/config.py" "$CONSUMER_ROOT" "$2"
   fi
 }
 GROUP=$(value group)
 VERSION=$(value version)
 MODULES=(actron-decompose actron-decompose-session actron-core actron-compose actron-logging actron-message actron-test actron-statechart actron-observability actron-persistence actron-timetravel actron-statechart-test actron-timetravel-test actron-timetravel-compose actron-statechart-compose)
 MODULES+=(actron-diagnostics)
+if [[ "$HEADLESS" == true ]]; then MODULES=("${HEADLESS_MODULES[@]}"); fi
 case "$TARGET" in
   jvm) MODULES+=(actron-diagnostics-sdk) ;;
   android) MODULES+=(actron-diagnostics-sdk actron-diagnostics-crashlytics) ;;
@@ -41,7 +52,7 @@ for module in "${MODULES[@]}"; do
   done
 done
 "$ROOT/gradlew" -p "$ROOT" "${PUBLISH_TASKS[@]}" -Pactron.consumer.repository="$WORK/maven" --no-configuration-cache --max-workers=2 --no-daemon
-python3 "$ROOT/verification/published-consumer/verify_metadata.py" "$WORK/maven" "$GROUP" "$VERSION" "$TARGET"
+"$PYTHON" "$ROOT/verification/published-consumer/verify_metadata.py" "$WORK/maven" "$GROUP" "$VERSION" "$TARGET"
 PROPERTIES=(-Pconsumer.repository="$WORK/maven" -Pconsumer.group="$GROUP" -Pconsumer.version="$VERSION" -Pconsumer.target="$TARGET"
   -Pconsumer.kotlin="$(consumer_value kotlin kotlin)" -Pconsumer.agp="$(consumer_value agp android-gradlePlugin)" -Pconsumer.compose="$(consumer_value compose-multiplatform composeMultiplatform)" -Pconsumer.coroutines="$(consumer_value coroutines kotlinxCoroutinesCore)"
   -Pconsumer.compileSdk="$(consumer_value android-compileSdk android-compileSdk)")
@@ -62,6 +73,13 @@ awk '/^<!-- compiled-quick-start -->$/ { marker=1; next }
      code && /^```$/ { done=1; exit }
      code { print }
      END { if (!done || !code) exit 1 }' "$ROOT/README.md" > "$WORK/positive/ReadmeCounter.kt"
+if [[ "$HEADLESS" == true ]]; then
+  modules=$(IFS=,; echo "${MODULES[*]}")
+  "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" -Pconsumer.headless=true \
+    -Pconsumer.modules="$modules" -Pconsumer.contractSources="$WORK/positive" "${TASKS[@]}" --no-configuration-cache --max-workers=2 --no-daemon
+  printf 'Published consumer verification passed: %s (%s:%s)\n' "$TARGET" "$GROUP" "$VERSION"
+  exit 0
+fi
 cp "$ROOT/verification/published-consumer/contracts/PositiveContracts.kt" "$WORK/positive/"
 cp "$ROOT/verification/published-consumer/contracts/"*.kt "$WORK/negative/"
 "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" -Pconsumer.contractSources="$WORK/positive" "${TASKS[@]}" verifyPublishedGraphs --no-configuration-cache --max-workers=2 --no-daemon
@@ -72,6 +90,6 @@ if [[ "$TARGET" == jvm ]]; then
     printf 'Forbidden adapter DSL compiled successfully; contract verification failed\n' >&2
     exit 1
   fi
-  python3 "$ROOT/verification/published-consumer/verify_negative.py" "$WORK/negative/NegativeContracts.kt" "$REPORTS/negative-compile.log"
+  "$PYTHON" "$ROOT/verification/published-consumer/verify_negative.py" "$WORK/negative/NegativeContracts.kt" "$REPORTS/negative-compile.log"
 fi
 printf 'Published consumer verification passed: %s (%s:%s)\n' "$TARGET" "$GROUP" "$VERSION"

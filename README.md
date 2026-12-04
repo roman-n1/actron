@@ -96,6 +96,12 @@ but may use different threads. See the [full threading contract](doc/guides/mach
 The Store engine has no public construction DSL. For retained components, use
 [`retainedMachine`](actron-decompose/README.md).
 
+## Platform support
+
+The state-machine runtime is independent of the UI framework. See the
+[Kotlin target matrix](doc/guides/platform-support.md) for headless modules, adapters,
+file-backed journals, and what CI builds or runs on each target.
+
 ## Requests and results
 
 Use the same `screenMachine` for a real screen. In [Weather's city search](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt),

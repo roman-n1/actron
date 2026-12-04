@@ -6,16 +6,24 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from platforms import ADDITIONAL, TOOLS, modules_for
+
 repo, group, version, target = Path(sys.argv[1]), *sys.argv[2:]
 production = {"actron-decompose", "actron-core", "actron-compose", "actron-logging", "actron-message", "actron-statechart", "actron-observability", "actron-statechart-compose", "actron-persistence"}
 tooling = {"actron-test", "actron-statechart-test", "actron-timetravel", "actron-timetravel-test", "actron-timetravel-compose"}
-production.add("actron-diagnostics")
+production.update({"actron-diagnostics", "actron-decompose-session"})
 if target in {"jvm", "android"}:
     production.add("actron-diagnostics-sdk")
 if target == "android":
     production.add("actron-diagnostics-crashlytics")
+if target in ADDITIONAL:
+    _, suffix, _, _ = ADDITIONAL[target]
+    tooling = TOOLS | {"actron-timetravel-compose"} if target == "macosArm64" else TOOLS
+    production = modules_for(target) - tooling
+    suffixes = [suffix]
+else:
+    suffixes = {"jvm": ["jvm"], "android": ["android"], "js": ["js"], "wasm": ["wasm-js"], "ios": ["iosarm64", "iossimulatorarm64"]}[target]
 modules = production | tooling
-suffixes = {"jvm": ["jvm"], "android": ["android"], "js": ["js"], "wasm": ["wasm-js"], "ios": ["iosarm64", "iossimulatorarm64"]}[target]
 ns = {"m": "http://maven.apache.org/POM/4.0.0"}
 edges = {module: set() for module in modules}
 
@@ -58,6 +66,9 @@ for module in sorted(modules):
         metadata = json.loads((folder / (stem + ".module")).read_text())
         component = metadata["component"]
         assert component["group"] == group and component["module"] == module and component["version"] == version, artifact
+        if artifact == module:
+            coordinates = {variant["available-at"]["module"] for variant in metadata["variants"] if "available-at" in variant}
+            assert {module + "-" + suffix for suffix in suffixes} <= coordinates, (artifact, coordinates)
         if artifact != module:
             assert (folder / component["url"]).is_file(), (artifact, "missing root metadata")
         if module in {"actron-compose", "actron-statechart-compose"}:

@@ -11,13 +11,13 @@ plugins {
 val forkGroup = providers.gradleProperty("consumer.group").get()
 val forkVersion = providers.gradleProperty("consumer.version").get()
 val target = providers.gradleProperty("consumer.target").get()
-val suffix = mapOf("jvm" to "jvm", "android" to "android", "js" to "js", "wasm" to "wasm-js", "ios" to "iossimulatorarm64").getValue(target)
 
 // Resolve real published variants. POM/metadata checks alone cannot detect accidental source
 // substitution, missing transitive dependencies or debug tooling entering a release graph.
 tasks.register("verifyPublishedGraphs") {
     group = "verification"
     doLast {
+        val suffix = mapOf("jvm" to "jvm", "android" to "android", "js" to "js", "wasm" to "wasm-js", "ios" to "iossimulatorarm64").getValue(target)
         val productionNames = mutableSetOf("actron-decompose", "actron-core", "actron-compose", "actron-message", "actron-logging", "actron-observability", "actron-statechart", "actron-statechart-compose", "actron-persistence")
         productionNames += "actron-diagnostics"
         if (target == "jvm" || target == "android") {

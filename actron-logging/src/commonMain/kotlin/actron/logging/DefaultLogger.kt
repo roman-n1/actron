@@ -1,10 +1,9 @@
 package actron.logging
 
 import kotlin.concurrent.Volatile
-import co.touchlab.kermit.Logger.Companion as Kermit
 
 /**
- * Default [Logger] implementation backed by Kermit.
+ * Default [Logger] implementation: Kermit where available, stdout on WASI.
  */
 object DefaultLogger : Logger {
     @Volatile
@@ -19,13 +18,7 @@ object DefaultLogger : Logger {
         message: () -> String,
     ) {
         if (isDisabled) return
-        when (severity) {
-            Logger.Severity.Verbose -> Kermit.v(tag = tag, message = message)
-            Logger.Severity.Debug -> Kermit.d(tag = tag, message = message)
-            Logger.Severity.Info -> Kermit.i(tag = tag, message = message)
-            Logger.Severity.Warn -> Kermit.w(tag = tag, message = message)
-            Logger.Severity.Error -> Kermit.e(tag = tag, message = message)
-        }
+        PlatformLog.write(severity, tag, message)
     }
 
     override fun log(
@@ -35,13 +28,7 @@ object DefaultLogger : Logger {
         message: () -> String,
     ) {
         if (isDisabled) return
-        when (severity) {
-            Logger.Severity.Verbose -> Kermit.v(throwable = throwable, tag = tag, message = message)
-            Logger.Severity.Debug -> Kermit.d(throwable = throwable, tag = tag, message = message)
-            Logger.Severity.Info -> Kermit.i(throwable = throwable, tag = tag, message = message)
-            Logger.Severity.Warn -> Kermit.w(throwable = throwable, tag = tag, message = message)
-            Logger.Severity.Error -> Kermit.e(throwable = throwable, tag = tag, message = message)
-        }
+        PlatformLog.write(severity, tag, throwable, message)
     }
 
     /**

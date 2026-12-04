@@ -10,7 +10,7 @@ group = "io.github.roman-n1"
 version = libs.versions.actron.get()
 
 kotlin {
-    // JVM and Android share the java.io file storage; the default hierarchy adds iosMain for the POSIX one.
+    // JVM and Android share the java.io file storage; Apple and Linux share the POSIX implementation.
     applyDefaultHierarchyTemplate {
         common {
             group("jvmAndroid") {
@@ -43,6 +43,20 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    iosX64()
+    macosArm64()
+    linuxX64()
+    linuxArm64()
+    mingwX64()
+    tvosArm64()
+    tvosSimulatorArm64()
+    watchosArm64()
+    watchosDeviceArm64()
+    watchosSimulatorArm64()
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmWasi {
+        nodejs()
+    }
     jvm {
         attributes.attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 11)
         compilerOptions {
@@ -68,6 +82,16 @@ kotlin {
     }
 
     sourceSets {
+        val posixMain by creating { dependsOn(getByName("nativeMain")) }
+        getByName("appleMain").dependsOn(posixMain)
+        getByName("linuxMain").dependsOn(posixMain)
+        val noFileSystemMain by creating { dependsOn(commonMain.get()) }
+        for (target in listOf("js", "wasmJs", "wasmWasi")) {
+            getByName("${target}Main").dependsOn(noFileSystemMain)
+        }
+        val nativeFileTest by creating { dependsOn(getByName("nativeTest")) }
+        getByName("linuxTest").dependsOn(nativeFileTest)
+        getByName("mingwX64Test").dependsOn(nativeFileTest)
         commonMain.dependencies {
             api(project(":actron-core"))
         }

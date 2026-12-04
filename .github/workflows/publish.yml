@@ -62,7 +62,7 @@ jobs:
         run: |
           group=$(python3 verification/published-consumer/config.py . group)
           version=$(python3 verification/published-consumer/config.py . version)
-          for target in jvm android js wasm ios; do
+          for target in jvm android js wasm ios $(python3 verification/published-consumer/platforms.py targets); do
             python3 verification/published-consumer/verify_metadata.py "$RUNNER_TEMP/maven" "$group" "$version" "$target"
           done
       - uses: actions/upload-artifact@v4

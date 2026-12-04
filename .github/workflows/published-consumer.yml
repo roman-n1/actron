@@ -24,6 +24,14 @@ jobs:
           - {target: js, os: ubuntu-latest}
           - {target: wasm, os: ubuntu-latest}
           - {target: ios, os: macos-26}
+          - {target: macosArm64, os: macos-26}
+          - target: apple-cross
+            os: macos-26
+            targets: iosX64 tvosArm64 tvosSimulatorArm64 watchosArm64 watchosDeviceArm64 watchosSimulatorArm64
+          - {target: linuxX64, os: ubuntu-latest}
+          - {target: linuxArm64, os: ubuntu-latest}
+          - {target: mingwX64, os: windows-2025}
+          - {target: wasmWasi, os: ubuntu-latest}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -48,8 +56,21 @@ jobs:
         with:
           python-version: '3.x'
       - name: Publish to isolated Maven repository and consume artifacts
-        run: scripts/verify-published-consumer.sh ${{ matrix.target }}
+        shell: bash
+        run: |
+          status=0
+          for target in $TARGETS; do
+            echo "::group::Maven consumer ($target)"
+            if ! scripts/verify-published-consumer.sh "$target"; then
+              echo "::error title=Maven consumer ($target)::Verification failed"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$status"
         env:
+          TARGETS: ${{ matrix.targets || matrix.target }}
+          PYTHON: python
           ACTRON_CONSUMER_JAVA11_HOME: ${{ steps.java11.outputs.path }}
       - uses: actions/upload-artifact@v4
         if: always()
