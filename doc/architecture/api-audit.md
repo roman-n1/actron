@@ -25,7 +25,7 @@ where noted, and does not attribute all checkout changes to this audit.
 2. A new `actron { execute; reduce }` DSL would compete with the existing screen DSL. Rejected:
    `onEnter` already handles the simple case without Command/Executor classes.
 3. Restoration in the base Decompose module would impose serialization on retention-only users.
-   Chosen: `actron-decompose-session` depends on Decompose and persistence. It hides its controller
+   Chosen: `actron-decompose` depends on Decompose and persistence. It hides its controller
    and navigation abstraction; applications supply ordinary component factories and serializers.
 4. Automatically infer domain/UI conversion is unsafe: UI identifiers and business identity are
    application semantics. Chosen: two explicit pure mapper functions with a reusable presenter.

@@ -55,17 +55,28 @@ kotlin {
     }
     js(IR) {
         browser()
-        nodejs()
+        nodejs {
+            testTask {
+                useMocha { timeout = "300s" }
+            }
+        }
     }
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmJs {
         browser()
-        nodejs()
+        nodejs {
+            testTask {
+                useMocha { timeout = "300s" }
+            }
+        }
     }
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":actron-core"))
+            api(project(":actron-statechart"))
+            api(project(":actron-timetravel"))
+            api(libs.coroutines.test)
+            implementation(libs.serialization.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

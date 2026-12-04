@@ -16,11 +16,8 @@ plugins {
     alias(libs.plugins.kotlinx.bcv)
 }
 
-// Kotlin reads this during plugin application. These modules have no Compose resources,
-// but still need the Compose plugin for the browser test runtime.
-for (module in listOf(":actron-compose", ":actron-statechart-compose")) {
-    project(module).extra["kotlin.mpp.enableResourcesPublication"] = false
-}
+// This adapter has no Compose resources but needs the plugin for browser tests.
+project(":actron-compose").extra["kotlin.mpp.enableResourcesPublication"] = false
 
 // Public API and ABI on BCV-supported targets, JVM and klib alike, are dumped under each
 // module's api/ directory; `apiCheck` (run by CI) fails when the code and the dumps differ, so a
@@ -75,15 +72,19 @@ gradle.projectsEvaluated {
 // on them, so an app that keeps them in a debug source set keeps them out of its release graph.
 // The time-travel and weather examples intentionally demonstrate this tooling on every target.
 // `checkDebugGraph` fails on a dependency in the wrong direction; CI runs it next to `apiCheck`.
-val debugModules = setOf(":actron-timetravel", ":actron-timetravel-compose", ":actron-timetravel-test", ":weather", ":weather:debugTools", ":weather:androidApp", ":weather:desktopApp", ":weather:webApp")
+val debugModules = setOf(":actron-timetravel", ":actron-timetravel-compose", ":actron-test", ":behaviour-review", ":weather", ":weather:debugTools", ":weather:androidApp", ":weather:desktopApp", ":weather:webApp")
 // Collected once every project is evaluated, at configuration time, so the task's action holds
 // plain strings and the configuration cache can keep it.
 val debugGraphOffenders = mutableListOf<String>()
+val testDependencyBuckets = Regex("^(test|[A-Za-z0-9]+Test)(Api|Implementation|CompileOnly|RuntimeOnly)$")
 gradle.projectsEvaluated {
     for (project in subprojects.filter { it.path !in debugModules }) {
         for (configuration in project.configurations) {
             for (dependency in configuration.dependencies.withType<ProjectDependency>()) {
-                if (dependency.path in debugModules) debugGraphOffenders += "${project.path} -> ${dependency.path} (${configuration.name})"
+                val testKitForTests = dependency.path == ":actron-test" && testDependencyBuckets.matches(configuration.name)
+                if (dependency.path in debugModules && !testKitForTests) {
+                    debugGraphOffenders += "${project.path} -> ${dependency.path} (${configuration.name})"
+                }
             }
         }
     }

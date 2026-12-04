@@ -79,7 +79,6 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(project(":actron-test"))
-            implementation(project(":actron-statechart-test"))
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
         }

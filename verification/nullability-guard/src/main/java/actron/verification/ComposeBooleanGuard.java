@@ -69,7 +69,7 @@ public final class ComposeBooleanGuard {
     }
 
     private static List<Finding> scanRepository(Path root, KtPsiFactory parser) throws IOException {
-        if (!Files.isDirectory(root.resolve("actron-core/src/commonMain"))) {
+        if (!Files.isDirectory(root.resolve("actron-statechart/src/commonMain"))) {
             throw new IllegalStateException("Run the Compose guard at the Actron root");
         }
         List<Finding> findings = new ArrayList<>();

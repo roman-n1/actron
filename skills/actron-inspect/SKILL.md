@@ -48,7 +48,7 @@ If available, Weather's graph diagnostic demo modifies a diagram copy only; do n
 broken demo definition as the production machine.
 
 For machine-readable review artifacts, inspect `BehaviouralArtifacts.kt` in
-`actron-statechart-test` and `verification/behaviour-review`; use the version's existing export
+`actron-test` and `verification/behaviour-review`; use the version's existing export
 functions rather than inventing a JSON schema. They can provide definition, source links,
 coverage, graph and transition-matrix data. This tooling is not a runtime dependency.
 

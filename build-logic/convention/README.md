@@ -12,7 +12,7 @@ plugins {
 }
 
 publishConvention {
-    artifactId = "actron-core" // each library supplies its own module id
+    artifactId = "actron-statechart" // each library supplies its own module id
 }
 ```
 

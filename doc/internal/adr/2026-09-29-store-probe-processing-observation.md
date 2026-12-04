@@ -32,8 +32,8 @@ conflates, equal snapshots are not emitted, and a dropped action leaves no trace
 
 ## Decision
 
-`actron-core` gets an internal, additive observation API: [`StoreProbe`](../../../actron-core/src/commonMain/kotlin/actron/core/StoreProbe.kt)
-receives [`StoreTrace`](../../../actron-core/src/commonMain/kotlin/actron/core/StoreProbe.kt) values
+`actron-core` gets an internal, additive observation API: [`StoreProbe`](../../../actron-statechart/src/commonMain/kotlin/actron/core/StoreProbe.kt)
+receives [`StoreTrace`](../../../actron-statechart/src/commonMain/kotlin/actron/core/StoreProbe.kt) values
 at the processing boundaries of `StoreImpl`. Probes are registered with `StoreBuilder.probe()` or,
 before startup, through `StorePatch`. The API is `@InternalActronApi`: it is the foundation for the
 `actron-observability` journal and the inspector, not a public extension point, and it is not an
@@ -93,7 +93,7 @@ Not adopted:
 
 ## Notes
 
-- Test coverage: [`StoreProbeTest`](../../../actron-core/src/commonTest/kotlin/actron/core/StoreProbeTest.kt)
+- Test coverage: [`StoreProbeTest`](../../../actron-statechart/src/commonTest/kotlin/actron/core/StoreProbeTest.kt)
   pins the boundaries listed in the handoff §14: startup as an input, equal state versus
   `Ignored`, several commits for one input, recovered and unrecovered failures, saver failure
   under its input, launch failure as a recovery input, plugin start failure with the dropped

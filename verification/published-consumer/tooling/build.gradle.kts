@@ -46,8 +46,7 @@ kotlin {
         val version = providers.gradleProperty("consumer.version").get()
         implementation(project.dependencies.platform("$coordinate:actron-bom:$version"))
         implementation("$coordinate:actron-timetravel-compose")
-        implementation("$coordinate:actron-statechart-test")
-        implementation("$coordinate:actron-timetravel-test")
+        implementation("$coordinate:actron-test")
         // Test tooling stays in its own consumer; it cannot mask missing production dependencies.
         implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${providers.gradleProperty("consumer.coroutines").get()}")
     }

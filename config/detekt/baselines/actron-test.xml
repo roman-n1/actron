@@ -1,5 +1,9 @@
 <?xml version="1.0" ?>
 <SmellBaseline>
-  <ManuallySuppressedIssues/>
-  <CurrentIssues/>
+  <ManuallySuppressedIssues />
+  <CurrentIssues>
+    <ID>TooGenericExceptionCaught:GeneratedScenarios.kt:ScenarioRule$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:MutationTesting.kt:error: Exception</ID>
+    <ID>TooManyFunctions:MachineTestDriver.kt:MachineTestDriver&lt;C : Any, A : Action, CMD : Any, E : Event&gt;</ID>
+  </CurrentIssues>
 </SmellBaseline>

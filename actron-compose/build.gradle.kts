@@ -53,7 +53,7 @@ kotlin {
     // browser-only web runtime: the generated skiko.mjs has its Node loader
     // compiled out, so running on Node aborts with
     // "both async and sync fetching of the wasm failed". The pure-logic modules
-    // (actron-core etc.) have no Skiko dependency and therefore also add nodejs().
+    // (actron-statechart etc.) have no Skiko dependency and therefore also add nodejs().
     // Compose 1.12 validates executable binaries so browser UI tests bundle Skiko with webpack.
     js(IR) {
         binaries.executable()
@@ -70,7 +70,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":actron-core"))
+            api(project(":actron-statechart"))
             api(compose.runtime)
             implementation(libs.rin)
         }

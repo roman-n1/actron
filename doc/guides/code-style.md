@@ -46,7 +46,7 @@ ktlint owns formatting. Existing library API naming exceptions in `.editorconfig
 
 ```sh
 ./gradlew detekt                      # all main-build modules
-./gradlew :actron-core:detekt          # one module, every Kotlin source set
+./gradlew :actron-statechart:detekt          # one module, every Kotlin source set
 ```
 
 `check` depends on analysis, and CI runs `ktlintCheck detekt`. Reports are written to each

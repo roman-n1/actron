@@ -2,12 +2,12 @@
 import sys
 
 HEADLESS = {
-    "actron-core", "actron-diagnostics", "actron-logging", "actron-message",
-    "actron-observability", "actron-persistence", "actron-statechart",
+    "actron-statechart", "actron-diagnostics", "actron-logging", "actron-message",
+    "actron-persistence",
 }
-TOOLS = {"actron-test", "actron-statechart-test", "actron-timetravel", "actron-timetravel-test"}
-COMPOSE = {"actron-compose", "actron-statechart-compose", "actron-timetravel-compose"}
-DECOMPOSE = {"actron-decompose", "actron-decompose-session"}
+TOOLS = {"actron-test", "actron-timetravel"}
+COMPOSE = {"actron-compose", "actron-timetravel-compose"}
+DECOMPOSE = {"actron-decompose"}
 ADDITIONAL = {
     # Publication name, Maven suffix, can execute the consumer on the CI host, Decompose.
     "iosX64": ("IosX64", "iosx64", False, True),

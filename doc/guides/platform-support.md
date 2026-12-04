@@ -6,9 +6,9 @@ Central release.
 
 | Modules | Targets |
 | --- | --- |
-| Core, statechart, message, observability, logging, persistence, diagnostics, test, statechart-test, timetravel, timetravel-test | Android JVM, JVM, JS, Wasm JS, Wasm WASI; all Native targets listed below |
-| Decompose and Decompose session | Android JVM, JVM, JS, Wasm JS; all three iOS targets, macOS Arm64, both tvOS targets, watchOS Arm64 and Simulator Arm64 |
-| Compose, statechart-compose and timetravel-compose | Android JVM, JVM desktop, browser JS/Wasm JS, iOS Arm64 and Simulator Arm64, macOS Native Arm64 (experimental in Compose) |
+| Statechart (including the Store runtime and journals), message, logging, persistence, diagnostics, test, timetravel | Android JVM, JVM, JS, Wasm JS, Wasm WASI; all Native targets listed below |
+| Decompose (including sessions) | Android JVM, JVM, JS, Wasm JS; all three iOS targets, macOS Arm64, both tvOS targets, watchOS Arm64 and Simulator Arm64 |
+| Compose (including pending effects) and timetravel-compose | Android JVM, JVM desktop, browser JS/Wasm JS, iOS Arm64 and Simulator Arm64, macOS Native Arm64 (experimental in Compose) |
 | Diagnostics SDK adapter | Android JVM, JVM |
 | Diagnostics Crashlytics adapter | Android JVM |
 

@@ -113,7 +113,7 @@ causality mismatches. Seeking restores recorded checkpoints; verification remain
 implementation("io.github.roman-n1:actron-timetravel:1.0.0-beta.1")
 ```
 
-The module brings `actron-statechart` and `actron-observability` with it; see the
+The module brings `actron-statechart` and `actron-persistence` with it; see the
 [statechart README](../actron-statechart/README.md) for the composite build setup.
 
 ## Quick start

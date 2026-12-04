@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.actron.publish)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 group = "io.github.roman-n1"
@@ -47,19 +48,28 @@ kotlin {
     }
     js(IR) {
         browser()
-        nodejs()
+        nodejs {
+            testTask {
+                useMocha { timeout = "300s" }
+            }
+        }
     }
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmJs {
         browser()
-        nodejs()
+        nodejs {
+            testTask {
+                useMocha { timeout = "300s" }
+            }
+        }
     }
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":actron-core"))
             api(project(":actron-statechart"))
             api(libs.decompose.core)
+            api(project(":actron-persistence"))
+            api(libs.serialization.json)
         }
         commonTest.dependencies {
             implementation(project(":actron-test"))

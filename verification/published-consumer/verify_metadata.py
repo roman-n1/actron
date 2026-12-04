@@ -9,9 +9,9 @@ from pathlib import Path
 from platforms import ADDITIONAL, TOOLS, modules_for
 
 repo, group, version, target = Path(sys.argv[1]), *sys.argv[2:]
-production = {"actron-decompose", "actron-core", "actron-compose", "actron-logging", "actron-message", "actron-statechart", "actron-observability", "actron-statechart-compose", "actron-persistence"}
-tooling = {"actron-test", "actron-statechart-test", "actron-timetravel", "actron-timetravel-test", "actron-timetravel-compose"}
-production.update({"actron-diagnostics", "actron-decompose-session"})
+production = {"actron-decompose", "actron-statechart", "actron-compose", "actron-logging", "actron-message", "actron-persistence"}
+tooling = {"actron-test", "actron-timetravel", "actron-timetravel-compose"}
+production.add("actron-diagnostics")
 if target in {"jvm", "android"}:
     production.add("actron-diagnostics-sdk")
 if target == "android":
@@ -41,13 +41,24 @@ for item in bom.findall("m:dependencyManagement/m:dependencies/m:dependency", ns
 assert modules | {"actron-diagnostics", "actron-diagnostics-sdk", "actron-diagnostics-crashlytics"} <= managed.keys(), managed
 assert {module + "-" + suffix for module in modules for suffix in suffixes} <= managed.keys(), managed
 
+retired = {
+    "actron-core", "actron-observability", "actron-statechart-compose",
+    "actron-statechart-test", "actron-timetravel-test", "actron-decompose-session",
+}
+
+def retired_artifact(name):
+    return any(name == old or name.startswith(old + "-") for old in retired)
+
+assert not any(retired_artifact(name) for name in managed), "BOM exposes a consolidated artifact"
+
 def dependency(owner, dependency_group, name, dependency_version):
     assert not name.startswith("koma-"), (owner, "legacy Koma dependency", name)
+    assert not retired_artifact(name), (owner, "retired Actron artifact", name)
     if not name.startswith("actron-"):
         return
     assert dependency_group == group, (owner, "wrong dependency group", dependency_group, name)
     assert dependency_version == version, (owner, "wrong dependency version", name, dependency_version)
-    # Prefer the longest prefix: actron-statechart-test is not actron-statechart.
+    # Prefer the longest prefix: actron-timetravel-compose is not actron-timetravel.
     base = max((module for module in modules if name == module or name.startswith(module + "-")), key=len, default=None)
     assert base is not None, (owner, "unknown Actron artifact", name)
     edges[owner].add(base)
@@ -71,7 +82,7 @@ for module in sorted(modules):
             assert {module + "-" + suffix for suffix in suffixes} <= coordinates, (artifact, coordinates)
         if artifact != module:
             assert (folder / component["url"]).is_file(), (artifact, "missing root metadata")
-        if module in {"actron-compose", "actron-statechart-compose"}:
+        if module == "actron-compose":
             assert not any(folder.glob("*-kotlin_resources.kotlin_resources.zip")), (
                 artifact, "unexpected Compose resources archive"
             )

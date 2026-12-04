@@ -66,8 +66,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":actron-core"))
-            api(project(":actron-observability"))
+            api(project(":actron-statechart"))
         }
         val kermitMain by creating {
             dependsOn(commonMain.get())

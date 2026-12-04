@@ -22,3 +22,11 @@ public final class actron/compose/ViewStoreKt {
 	public static final fun rememberViewStore (Ljava/lang/Object;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lactron/compose/ViewStore;
 }
 
+public final class actron/statechart/compose/CollectPendingEffectsKt {
+	public static final fun CollectPendingEffects (Lactron/statechart/machine/PendingEffects;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class actron/statechart/compose/MailboxEffectKt {
+	public static final fun MailboxEffect (Lactron/statechart/machine/EffectMailbox;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+

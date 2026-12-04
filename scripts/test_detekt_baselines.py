@@ -105,5 +105,18 @@ class AuthorizedStoreContractRelocationTest(unittest.TestCase):
             self.assertEqual({("CurrentIssues", new)}, guard.additions(baseline(old), baseline(new), "other.xml"))
 
 
+class ConsolidationTest(unittest.TestCase):
+    def test_only_existing_debt_from_removed_module_can_move(self):
+        old = "config/detekt/baselines/actron-core.xml"
+        original = {old: baseline("existing")}
+        self.assertEqual(
+            {("CurrentIssues", "existing")},
+            guard.retired_entries("actron-statechart", original, set(), original.__getitem__),
+        )
+        self.assertFalse(guard.retired_entries("actron-statechart", original, {old}, original.__getitem__))
+        self.assertFalse(guard.retired_entries("actron-compose", original, set(), original.__getitem__))
+        self.assertFalse(guard.retired_entries("actron-statechart", {}, set(), original.__getitem__))
+
+
 if __name__ == "__main__":
     unittest.main()

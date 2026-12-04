@@ -152,7 +152,7 @@ action should emit an event without restarting the state. A screen with no event
 
 Use `store.event` for transient events. If the UI must still handle an effect after recreation
 while the Store stays alive, opt into retention and use
-[`CollectPendingEffects(store.pendingEffects)`](actron-statechart-compose/README.md#collect-and-acknowledge).
+[`CollectPendingEffects(store.pendingEffects)`](actron-compose/pending-effects.md#collect-and-acknowledge).
 Your handler acknowledges the effect after handling it. The linked guide covers older versions.
 
 For a first rollout in an existing app, see the [integration guide](doc/guides/integrating-actron.md).
@@ -284,7 +284,7 @@ The inspector is reusable through [actron-timetravel-compose](actron-timetravel-
 
 Viewing Weather history renders saved feature data without repeating network calls.
 **Live** returns to the existing components. **Export** shares a recording; **Import** opens it
-in view-only mode. Live history also supports **Continue from here**: `actron-decompose-session`
+in view-only mode. Live history also supports **Continue from here**: `actron-decompose`
 restores machine executors and Decompose navigation together. The application supplies definitions
 and ordinary component factories, with no handwritten restoration coordinator.
 
@@ -330,10 +330,17 @@ kotlin {
 For an Android-only build, the same dependency line belongs in `dependencies { … }`.
 Use a single version for the Actron modules in your build.
 
-The `1.0.0-beta.2` release contains `actron-core`, `actron-observability`,
-`actron-statechart`, `actron-decompose`, `actron-compose`, `actron-persistence` and
-`actron-bom`. The other modules are available in the complete `1.0.0-beta.1` release
-and from a source checkout.
+The module layout below is for a source checkout or the first release containing the
+consolidation. Published `1.0.0-beta.1` and `1.0.0-beta.2` artifacts retain the previous
+layout. When upgrading to the consolidated layout, replace these dependency coordinates;
+existing Kotlin imports and package names do not change.
+
+| Previous artifact(s) | Add instead |
+|---|---|
+| `actron-core`, `actron-observability` | `actron-statechart` |
+| `actron-statechart-test`, `actron-timetravel-test` | `actron-test` (test source sets only) |
+| `actron-statechart-compose` | `actron-compose` |
+| `actron-decompose-session` | `actron-decompose` |
 
 To develop against a local Actron checkout, add `includeBuild("../actron")` to your
 application's `settings.gradle.kts`. Gradle substitutes the local projects for the
@@ -345,21 +352,15 @@ Every library module has its own README with setup, examples and its contract.
 
 | Module | Purpose |
 |---|---|
-| [actron-core](actron-core/README.md) | Internal execution engine and shared action/event/lifetime contracts |
-| [actron-decompose](actron-decompose/README.md) | One-call retained machine setup and lifecycle-bound observation for Decompose |
-| [actron-decompose-session](actron-decompose-session/README.md) | Optional restoration of Decompose trees and machine checkpoints |
-| [actron-compose](actron-compose/README.md) | `ViewStore`, state rendering, derived UI values and transient event collection |
+| [actron-decompose](actron-decompose/README.md) | Retained machine setup, lifecycle observation and [session restoration](actron-decompose/session.md) |
+| [actron-compose](actron-compose/README.md) | `ViewStore`, state rendering, transient events and [pending effects](actron-compose/pending-effects.md) |
 | [actron-message](actron-message/README.md) | Transient messages from command handlers and runtime subscriptions |
 | [actron-logging](actron-logging/README.md) | Store logging and structured journal output |
-| [actron-test](actron-test/README.md) | Await processing, record states/events and diagnose handlers |
-| [actron-statechart](actron-statechart/README.md) | Declarative model, validation, diagrams, chart runtime and pure Machines |
-| [actron-statechart-compose](actron-statechart-compose/README.md) | Collect pending effects in Compose |
-| [actron-statechart-test](actron-statechart-test/README.md) | Scripted/generated scenarios, data and rules DSL, virtual time and coverage |
-| [actron-timetravel-test](actron-timetravel-test/README.md) | Optional export of generated test traces as view-only recordings |
+| [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |
+| [actron-statechart](actron-statechart/README.md) | Machine DSL, [Store runtime](actron-statechart/core.md), validation, diagrams and [ordered journals](actron-statechart/observability.md) |
 | [actron-diagnostics](actron-diagnostics/README.md) | KMP causal traces for decisions, commands, timers and bridge effects |
 | [actron-diagnostics-sdk](actron-diagnostics-sdk/README.md) | Optional OpenTelemetry and Sentry adapters for JVM/Android |
 | [actron-diagnostics-crashlytics](actron-diagnostics-crashlytics/README.md) | Optional Android Crashlytics adapter |
-| [actron-observability](actron-observability/README.md) | Ordered, bounded diagnostic journal and file storage |
 | [actron-persistence](actron-persistence/README.md) | Current checkpoint codecs and restoration without debug tooling |
 | [actron-timetravel](actron-timetravel/README.md) | Recording, codecs, checkpoints, replay and isolated branches |
 | [actron-timetravel-compose](actron-timetravel-compose/README.md) | Inspector UI and group replay/experiment controls |

@@ -18,7 +18,7 @@ tasks.register("verifyPublishedGraphs") {
     group = "verification"
     doLast {
         val suffix = mapOf("jvm" to "jvm", "android" to "android", "js" to "js", "wasm" to "wasm-js", "ios" to "iossimulatorarm64").getValue(target)
-        val productionNames = mutableSetOf("actron-decompose", "actron-core", "actron-compose", "actron-message", "actron-logging", "actron-observability", "actron-statechart", "actron-statechart-compose", "actron-persistence")
+        val productionNames = mutableSetOf("actron-decompose", "actron-statechart", "actron-compose", "actron-message", "actron-logging", "actron-persistence")
         productionNames += "actron-diagnostics"
         if (target == "jvm" || target == "android") {
             productionNames += "actron-diagnostics-sdk"
@@ -26,7 +26,7 @@ tasks.register("verifyPublishedGraphs") {
         if (target == "android") {
             productionNames += "actron-diagnostics-crashlytics"
         }
-        val allNames = productionNames + setOf("actron-test", "actron-statechart-test", "actron-timetravel", "actron-timetravel-test", "actron-timetravel-compose")
+        val allNames = productionNames + setOf("actron-test", "actron-timetravel", "actron-timetravel-compose")
 
         fun modules(projectName: String): Set<String> {
             val configurationName = mapOf("jvm" to "jvmCompileClasspath", "android" to "androidCompileClasspath", "js" to "jsCompileClasspath", "wasm" to "wasmJsCompileClasspath", "ios" to "iosSimulatorArm64CompileKlibraries").getValue(target)

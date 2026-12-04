@@ -65,7 +65,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":actron-core"))
+            api(project(":actron-statechart"))
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

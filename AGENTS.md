@@ -62,14 +62,14 @@
 Команды (из корня):
 
 ```sh
-./gradlew :actron-core:jvmTest :actron-core:apiCheck
+./gradlew :actron-statechart:jvmTest :actron-statechart:apiCheck
 ./gradlew ktlintCheck detekt
 ./gradlew :nullability-guard:checkPolicy
 # При изменении общей логики также доступны:
-./gradlew :actron-core:jsNodeTest :actron-core:wasmJsNodeTest :actron-core:iosSimulatorArm64Test
+./gradlew :actron-statechart:jsNodeTest :actron-statechart:wasmJsNodeTest :actron-statechart:iosSimulatorArm64Test
 ```
 
-Для других модулей замени `actron-core`; проверяй затронутых потребителей.
+Для других модулей замени `actron-statechart`; проверяй затронутых потребителей.
 `checkNullability` включает компиляции всего проекта и существенно тяжелее source guard.
 Полный API/ABI-контур — `./gradlew apiCheck`; граница debug — `./gradlew checkDebugGraph`.
 Мутационного раннера здесь пока нет: не обещай TDD+M и не называй M пройденным.

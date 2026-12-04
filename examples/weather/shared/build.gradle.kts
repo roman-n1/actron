@@ -42,7 +42,6 @@ kotlin {
         commonMain.dependencies {
             implementation(compose.components.resources)
             api(project(":actron-decompose"))
-            api(project(":actron-decompose-session"))
             implementation(project(":actron-compose"))
             implementation("com.arkivanov.decompose:decompose:3.5.0")
             implementation("com.arkivanov.decompose:extensions-compose:3.5.0")
@@ -54,7 +53,6 @@ kotlin {
             implementation("io.ktor:ktor-client-core:3.5.0")
         }
         commonTest.dependencies {
-            implementation(project(":actron-statechart-test"))
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
             implementation("io.ktor:ktor-client-mock:3.5.0")

@@ -6,7 +6,7 @@ The standalone `Store(...)` factories have been removed. Internal modules use
 [StateChart MachineStore](machine-mvi.md).
 
 Detailed scheduling, plugin and testing contracts follow.
-Start with the [project overview](../../README.md) or the [core quick start](../../actron-core/README.md).
+Start with the [project overview](../../README.md) or the [core quick start](../../actron-statechart/core.md).
 Dependency setup and release availability are explained in the [installation guide](../../README.md#installation).
 
 ## Cancellable observation and shutdown
@@ -176,7 +176,7 @@ It keeps surrounding helper layers intentionally small, so dependencies and feat
 ## Installation
 
 ```kt
-implementation("io.github.roman-n1:actron-core:1.0.0-beta.1")
+implementation("io.github.roman-n1:actron-statechart:1.0.0-beta.1")
 ```
 
 ## Usage
@@ -689,7 +689,7 @@ enter {
 
 ### State Persistence
 
-You can prepare a [StateSaver](../../actron-core/src/commonMain/kotlin/actron/core/StateSaver.kt) to automatically handle *State* persistence:
+You can prepare a [StateSaver](../../actron-statechart/src/commonMain/kotlin/actron/core/StateSaver.kt) to automatically handle *State* persistence:
 
 ```kt
 val store: Store<CounterState, CounterAction, CounterEvent> = createRuntimeStore {

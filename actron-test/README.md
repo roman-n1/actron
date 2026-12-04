@@ -1,11 +1,13 @@
 # actron-test
 
-Runtime test helpers shared by Actron machines and the internal Store engine.
+The Actron test kit includes Store helpers, scripted and generated Machine scenarios,
+and export of test traces as view-only recordings.
 Await startup/processing, observe states and events, patch configuration before startup,
 and inspect which handlers match an action.
 
 For pure Machine commands, clocks and executor checkpoints, use
-[actron-statechart-test](../actron-statechart-test/README.md) instead.
+[Machine testing](statechart-testing.md). For offline test trace inspection, see
+[Time Travel export](timetravel-export.md). These APIs share the same test-only dependency.
 
 ## Dependency
 
@@ -13,7 +15,7 @@ Follow [installation](../README.md#installation). Add this to the test source se
 
 ```kotlin
 commonTest.dependencies {
-    implementation("io.github.roman-n1:actron-test:1.0.0-beta.1")
+    implementation("io.github.roman-n1:actron-test:$actronVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 ```

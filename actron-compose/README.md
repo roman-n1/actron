@@ -2,7 +2,7 @@
 
 Render an ordinary Actron Store with Compose Multiplatform. `ViewStore` collects state,
 dispatches actions and collects transient events; it does not create a second state machine.
-This module depends on core, not on the statechart or debug inspector.
+This module depends on the StateChart runtime, not on the debug inspector.
 
 ## Dependency
 
@@ -53,7 +53,7 @@ Use `viewStore.state` when you need the complete current state.
 Do not create a new Store on every recomposition. A navigation/retained owner usually owns
 the Store, so leaving and re-entering the composition need not discard it. Transient events
 are not replayed to collectors that appear later. For retained Machine effects, use
-[actron-statechart-compose](../actron-statechart-compose/README.md).
+[pending effects](pending-effects.md).
 
 See the [Compose reference](../doc/guides/store-api.md#compose) and
 [ViewStore source](src/commonMain/kotlin/actron/compose/ViewStore.kt) for complete helper contracts.

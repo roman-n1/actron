@@ -43,7 +43,7 @@ fun recordingSession(scope: CoroutineScope) = RecordingSession(
 
 Attach Stores with `recordTo(session, storeId)` and Machine decisions with
 `session.decisionsOf(storeId)` as explained in
-[actron-observability](../actron-observability/README.md). Close the Stores, then
+[actron-statechart](../actron-statechart/observability.md). Close the Stores, then
 `session.close()` to drain its writer. The sink formats already-filtered journal records on
 that writer in group order. Its default payload policy retains metadata instead of full
 state/action/event contents.
@@ -52,7 +52,7 @@ state/action/event contents.
 |---|---|
 | Read a single Store's values while developing | `simpleLogging` |
 | Correlate ordered inputs, decisions and bridge deliveries | `RecordingSession` + `LoggerJournalSink` |
-| Reopen a diagnostic journal from disk | `JournalFileSink` in [observability](../actron-observability/README.md) |
+| Reopen a diagnostic journal from disk | `JournalFileSink` in [observability](../actron-statechart/observability.md) |
 | Re-decide a run and compare its outcomes | [Time Travel recording](../actron-timetravel/README.md), not text logs |
 
 Choose payloads deliberately: simple logs contain their full string representation, while
