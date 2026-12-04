@@ -63,7 +63,7 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
 - For Decompose retention alone, use `retainedMachine` from `actron-decompose`: the keeper
   owns the Store and command scope, while observation capturing a component belongs to its
   lifecycle. Do not capture components in retained handlers. For coordinated restoration, use
-  `RestorableComponent` and `sessionMachine` from `actron-decompose-session`. Where supported,
+  `RestorableComponent` and `sessionMachine` from `actron-decompose`. Where supported,
   a unique `savedStateKey` saves a bounded checkpoint in the parent's StateKeeper; this is
   independent of recording and falls back to navigation alone if the checkpoint cannot be saved.
 - In Weather, components send typed messages through bridges, not component-to-component

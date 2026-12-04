@@ -1,7 +1,7 @@
 # Decompose sessions
 
-Optional adapter for restoring machine executors and ordinary Decompose navigation together.
-The base `actron-decompose` module stays independent of persistence.
+The `actron-decompose` artifact includes opt-in restoration of machine executors and
+ordinary Decompose navigation. Plain retained machines do not create a session.
 
 A component installs its serializable machine with a stable session-wide instance key:
 

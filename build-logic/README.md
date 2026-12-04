@@ -56,7 +56,7 @@ See the plugin's [Central configuration](https://vanniktech.github.io/gradle-mav
 ## Version alignment (BOM)
 
 `io.github.roman-n1:actron-bom:<VERSION>` is a Maven BOM / Gradle platform. It derives constraints
-from the shared convention's publications, including target artifacts such as `actron-core-jvm`.
+from the shared convention's publications, including target artifacts such as `actron-statechart-jvm`.
 It does not pull in any modules or add debug tooling to production dependencies.
 
 ```kotlin

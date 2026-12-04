@@ -1,7 +1,7 @@
 # Testing the Weather machines
 
 [Example README](../../../README.md) · [Architecture](../../../docs/architecture.md) ·
-[Actron test API](../../../../../actron-statechart-test/README.md)
+[Actron test API](../../../../../actron-test/statechart-testing.md)
 
 All five machines use `screenMachine` with declared transitions and activation-owned entry work.
 Tests run the queued Store with injected repositories and virtual time. HTTP decoding

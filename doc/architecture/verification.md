@@ -3,8 +3,8 @@
 All commands below completed successfully from the repository root with the local Gradle cache.
 
 ```sh
-./gradlew :actron-statechart:apiDump :actron-decompose:apiDump :actron-decompose-session:apiDump :actron-timetravel-compose:apiDump :actron-decompose-session:analyze :weather:debugTools:analyze :nullability-guard:checkPolicy checkDebugGraph checkComposeNoBooleanLogic --offline
-./gradlew :actron-statechart:apiCheck :actron-decompose:apiCheck :actron-decompose-session:apiCheck :actron-timetravel-compose:apiCheck :actron-statechart:jvmTest :actron-decompose:jvmTest :actron-decompose-session:jvmTest :actron-timetravel-compose:jvmTest :weather:shared:jvmTest :weather:debugTools:jvmTest :actron-decompose-session:jsNodeTest :actron-decompose-session:wasmJsNodeTest :weather:desktopApp:compileKotlin ktlintCheck detekt --offline
+./gradlew :actron-statechart:apiDump :actron-decompose:apiDump :actron-timetravel-compose:apiDump :actron-decompose:analyze :weather:debugTools:analyze :nullability-guard:checkPolicy checkDebugGraph checkComposeNoBooleanLogic --offline
+./gradlew :actron-statechart:apiCheck :actron-decompose:apiCheck :actron-timetravel-compose:apiCheck :actron-statechart:jvmTest :actron-decompose:jvmTest :actron-timetravel-compose:jvmTest :weather:shared:jvmTest :weather:debugTools:jvmTest :actron-decompose:jsNodeTest :actron-decompose:wasmJsNodeTest :weather:desktopApp:compileKotlin ktlintCheck detekt --offline
 ```
 
 The first attempt at the second command used `:weather:desktopApp:compileKotlinJvm`, which does

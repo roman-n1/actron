@@ -53,8 +53,7 @@ kotlin {
             implementation(libs.serialization.json)
         }
         commonTest.dependencies {
-            implementation(project(":actron-timetravel-test"))
-            implementation(project(":actron-statechart-test"))
+            implementation(project(":actron-test"))
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
             implementation("io.ktor:ktor-client-mock:3.5.0")

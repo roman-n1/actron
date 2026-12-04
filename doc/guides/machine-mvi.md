@@ -29,11 +29,11 @@ its entry request. A state-local transition takes precedence over a root output 
 Consume transient events with `store.event`. For a UI effect that should wait for a new
 collector while the Store stays alive, opt into a retained policy and consume
 `store.pendingEffects`, or use
-[`CollectPendingEffects`](../../actron-statechart-compose/README.md#collect-and-acknowledge)
+[`CollectPendingEffects`](../../actron-compose/pending-effects.md#collect-and-acknowledge)
 in Compose. Acknowledge only after handling; redelivery is possible. This is not a
 process-death or exactly-once guarantee.
 
-For cross-screen time travel, add the optional [Decompose session adapter](../../actron-decompose-session/README.md).
+For cross-screen time travel, use [Decompose session restoration](../../actron-decompose/session.md).
 Machine serialization cannot infer navigation or reverse server mutations: routing must participate
 through Decompose's serializers and resumed commands must be safe to restart.
 

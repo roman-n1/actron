@@ -1,4 +1,4 @@
-# actron-statechart-compose
+# Pending effects in Compose
 
 Use `CollectPendingEffects` for an effect that the UI should still handle after it leaves and
 re-enters composition, such as a navigation request or confirmation dialog. The Store must
@@ -8,11 +8,11 @@ transient events still use `store.event`.
 ## Dependency
 
 ```kotlin
-implementation("io.github.roman-n1:actron-statechart-compose:$actronVersion")
+implementation("io.github.roman-n1:actron-compose:$actronVersion")
 ```
 
-The module brings `actron-compose` and `actron-statechart` with it (`api` dependencies).
-Targets: Android, iOS (arm64, simulator arm64), JVM, JS and Wasm (browser).
+The Compose artifact includes this adapter and brings `actron-statechart` with it.
+See the [platform matrix](../doc/guides/platform-support.md) for supported targets.
 See [installation](../README.md#installation) for version selection and local checkout setup.
 The names below are for a checkout or release containing the rename. On published
 `1.0.0-beta.2` use the old names in [Migration](#migration).

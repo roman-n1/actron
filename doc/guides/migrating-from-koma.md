@@ -9,7 +9,7 @@ relocations are provided. The upstream Koma project retains its name and coordin
 | `io.github.roman-n1:koma-<module>` | `io.github.roman-n1:actron-<module>` |
 | `koma.*` imports and Android namespaces | `actron.*` |
 | `ExperimentalKomaApi`, `InternalKomaApi`, `KomaStoreDsl` | No experimental marker; `InternalActronApi`, `ActronStoreDsl` |
-| `:koma-core` and other Gradle module paths | `:actron-core` and equivalent `:actron-*` paths |
+| `:koma-core` and other Gradle module paths | `:actron-statechart` and equivalent `:actron-*` paths |
 | `koma.publish` convention plugin | `actron.publish` |
 | `koma.*` Gradle properties / `KOMA_*` environment variables | `actron.*` / `ACTRON_*` |
 | `.koma/`, `*.koma.json` model artifacts | `.actron/`, `*.actron.json` |
@@ -17,7 +17,7 @@ relocations are provided. The upstream Koma project retains its name and coordin
 
 The configured version is `1.0.0-beta.1`; the renamed artifacts have not been
 published by this change. For a local composite build, point `includeBuild` at the Actron
-checkout and request `io.github.roman-n1:actron-core:1.0.0-beta.1` (plus optional modules).
+checkout and request `io.github.roman-n1:actron-statechart:1.0.0-beta.1` (plus optional modules).
 
 Update dependencies, imports, opt-ins, Gradle commands, scripts and model artifact paths
 together. Reinstall the IDE plugin under its new ID. The core Kotlin/Native, JS and Wasm

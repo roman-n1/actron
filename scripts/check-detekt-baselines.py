@@ -24,6 +24,27 @@ AUTHORIZED_RELOCATIONS = {
 }
 
 
+# Module consolidation moves only existing finding identities, from baselines that
+# genuinely disappear. It does not authorize additions or reuse in a later PR.
+CONSOLIDATED_BASELINES = {
+    "actron-statechart": ("actron-core", "actron-observability"),
+    "actron-test": ("actron-statechart-test", "actron-timetravel-test"),
+    "actron-compose": ("actron-statechart-compose",),
+    "actron-decompose": ("actron-decompose-session",),
+}
+
+
+def retired_entries(target, previous_paths, current_paths, read_previous):
+    folder = "config/detekt/baselines"
+    sources = (f"{folder}/{name}.xml" for name in CONSOLIDATED_BASELINES.get(target, ()))
+    return {
+        finding
+        for source in sources
+        if source in previous_paths and source not in current_paths
+        for finding in entries(read_previous(source))
+    }
+
+
 def entries(xml):
     root = ElementTree.fromstring(xml)
     return {(section.tag, issue.text) for section in root for issue in section}
@@ -62,18 +83,21 @@ def main():
         print("Initial Detekt onboarding: no previous debt inventory exists at the review base.")
         return
 
+    def read_previous(relative):
+        result = git("show", f"{base}:{relative}")
+        if result.returncode:
+            sys.exit(result.stderr)
+        return result.stdout
+
     empty = "<SmellBaseline><CurrentIssues/></SmellBaseline>"
     violations = []
-    for path in sorted((repo / "config/detekt/baselines").glob("*.xml")):
+    paths = sorted((repo / "config/detekt/baselines").glob("*.xml"))
+    current_paths = {path.relative_to(repo).as_posix() for path in paths}
+    for path in paths:
         relative = path.relative_to(repo).as_posix()
-        if relative in previous_paths:
-            result = git("show", f"{base}:{relative}")
-            if result.returncode:
-                sys.exit(result.stderr)
-            previous = result.stdout
-        else:
-            previous = empty
-        for section, finding in sorted(additions(previous, path.read_text(), relative)):
+        previous = read_previous(relative) if relative in previous_paths else empty
+        transferred = retired_entries(path.stem, previous_paths, current_paths, read_previous)
+        for section, finding in sorted(additions(previous, path.read_text(), relative) - transferred):
             violations.append(f"{relative}: {section}: {finding}")
     if violations:
         sys.exit("Detekt baselines may only shrink. New exceptions:\n" + "\n".join(violations))

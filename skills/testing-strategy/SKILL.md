@@ -19,8 +19,8 @@ StateFlow, события, StoreProbe и exceptionHandler. Не открывай
 ответ после выхода из состояния, повтор startup после ошибки и неизменность порядка trace.
 Различай cancellation coroutine и CancellationException активного обработчика.
 
-Основная команда — `./gradlew :actron-core:jvmTest`; общую логику проверяй также на JS/Wasm
-и iOS по доступности. API/ABI — `:actron-core:apiCheck`. Выбирай потребителей по зависимостям.
+Основная команда — `./gradlew :actron-statechart:jvmTest`; общую логику проверяй также на JS/Wasm
+и iOS по доступности. API/ABI — `:actron-statechart:apiCheck`. Выбирай потребителей по зависимостям.
 Runner мутационного тестирования пока не подключён. Различающие assertions полезны уже сейчас;
 не называй мысленную проверку мутационным прогоном и не обещай M без инструмента.
 

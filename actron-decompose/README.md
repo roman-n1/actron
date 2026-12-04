@@ -3,8 +3,8 @@
 `actron-decompose` installs an Actron machine in a Decompose component with one call and
 binds Store observation to Essenty lifecycle destruction. Statechart is the standard machine
 implementation and is exposed transitively; no second Decompose adapter module is required.
-The module does not depend on persistence codecs, time travel or Compose.
-The core module has no dependency on Decompose.
+The module includes [session restoration and its persistence codecs](session.md), but
+does not depend on Time Travel or Compose. The runtime does not depend on Decompose.
 
 Use `implementation(project(":actron-decompose"))` from a checkout. The artifact is configured as
 `io.github.roman-n1:actron-decompose` with the repository's version; these local changes have not
@@ -142,7 +142,7 @@ observers alive. Tests run on JVM, JS, Wasm, iOS and Android host.
 
 ## Restore a whole navigation tree
 
-For cross-screen continuation, use the optional [actron-decompose-session](../actron-decompose-session/README.md)
+For cross-screen continuation, use the optional [session restoration](session.md)
 adapter. It builds on this module and persistence, keeping the base lifecycle adapter independent
 of serialization. `sessionMachine` falls back to ordinary retention outside a restorable root.
 Use `start = false` only when wiring a group before explicitly starting its stores.

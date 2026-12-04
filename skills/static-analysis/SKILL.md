@@ -11,7 +11,7 @@ description: "Настройка и диагностика ktlint/Detekt Actron:
 Версии совпадают с исходным проектом: ktlint 1.8.0, Detekt 2.0.0-alpha.6.
 
 - Формат проверяет ktlint, smells/bugs/complexity — Detekt без formatting ruleset.
-- `./gradlew ktlintCheck detekt`; модульно — `./gradlew :actron-core:detekt`.
+- `./gradlew ktlintCheck detekt`; модульно — `./gradlew :actron-statechart:detekt`.
 - Анализируются все source sets модулей, common и платформенные, main и test.
   Included builds и standalone tooling пока покрыты ktlint, но не module Detekt.
 - Plain CLI не выполняет правила, требующие type resolution; зелёный light-анализ не

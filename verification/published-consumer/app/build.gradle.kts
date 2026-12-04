@@ -50,8 +50,8 @@ kotlin {
             val coordinate = providers.gradleProperty("consumer.group").get()
             val version = providers.gradleProperty("consumer.version").get()
             implementation(project.dependencies.platform("$coordinate:actron-bom:$version"))
-            // core/statechart/observability are intentionally only transitive dependencies.
-            listOf("actron-decompose", "actron-compose", "actron-message", "actron-logging", "actron-statechart-compose", "actron-persistence").forEach { implementation("$coordinate:$it") }
+            // The runtime is intentionally reached through its production adapters.
+            listOf("actron-decompose", "actron-compose", "actron-message", "actron-logging", "actron-persistence").forEach { implementation("$coordinate:$it") }
             implementation("$coordinate:actron-diagnostics")
             if (target == "jvm" || target == "android") {
                 implementation("$coordinate:actron-diagnostics-sdk")

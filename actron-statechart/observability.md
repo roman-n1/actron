@@ -1,4 +1,4 @@
-# actron-observability
+# Structured journals and observability
 
 Use this module to answer **which Store processed which input, in what order, and what
 happened afterward**. It records diagnostic boundaries for ordinary Stores and richer
@@ -16,7 +16,7 @@ bounded in-memory buffer and handed to sinks by one writer. It is the diagnostic
 [Time Travel and structured logging handoff](../doc/internal/design/2026-09-29-time-travel-logging-handoff.md)
 builds the inspector and the replay on; this module is the journal only.
 
-- **Source.** The `StoreProbe` of `actron-core`: every input (startup, dispatch, transaction,
+- **Source.** The `StoreProbe` of `actron-statechart`: every input (startup, dispatch, transaction,
   recovery of a launch failure), each processing with its outcome, each commit with its revision,
   events and reported failures, correlated to their input. A `Plugin` cannot see most of this.
 - **Identity and order.** `RuntimeSessionId` (a run), `MachineGroupId` (Stores ordered together),
@@ -57,7 +57,7 @@ the segment layout `JOURNAL_FILE_FORMAT_VERSION` 1; every recording is `Capabili
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.roman-n1:actron-observability:1.0.0-beta.1")
+            implementation("io.github.roman-n1:actron-statechart:1.0.0-beta.1")
             implementation("io.github.roman-n1:actron-logging:1.0.0-beta.1") // LoggerJournalSink
         }
     }
@@ -66,8 +66,8 @@ kotlin {
 }
 ```
 
-The module brings the fork's `actron-core` with it; see the [statechart README](../actron-statechart/README.md)
-for the composite build setup until a release is published.
+Journal APIs are part of `actron-statechart`. The logging dependency above is only needed
+for `LoggerJournalSink`. See the [runtime README](README.md) for checkout setup.
 
 ## Quick start
 

@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins { alias(libs.plugins.kotlinMultiplatform) }
 kotlin {
     jvm { compilerOptions { jvmTarget = JvmTarget.JVM_11 } }
-    sourceSets.jvmMain.dependencies { implementation(project(":actron-statechart-test")) }
+    sourceSets.jvmMain.dependencies { implementation(project(":actron-test")) }
 }
 val runtime = configurations.named("jvmRuntimeClasspath")
 val jar = tasks.named("jvmJar")

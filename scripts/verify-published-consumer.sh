@@ -38,7 +38,7 @@ consumer_value() {
 }
 GROUP=$(value group)
 VERSION=$(value version)
-MODULES=(actron-decompose actron-decompose-session actron-core actron-compose actron-logging actron-message actron-test actron-statechart actron-observability actron-persistence actron-timetravel actron-statechart-test actron-timetravel-test actron-timetravel-compose actron-statechart-compose)
+MODULES=(actron-decompose actron-statechart actron-compose actron-logging actron-message actron-test actron-persistence actron-timetravel actron-timetravel-compose)
 MODULES+=(actron-diagnostics)
 if [[ "$HEADLESS" == true ]]; then MODULES=("${HEADLESS_MODULES[@]}"); fi
 case "$TARGET" in

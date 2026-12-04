@@ -10,6 +10,16 @@ group = "io.github.roman-n1"
 version = libs.versions.actron.get()
 
 kotlin {
+    // JVM and Android share the java.io file storage; Apple and Linux share the POSIX implementation.
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmAndroid") {
+                withJvm()
+                withCompilations { it.target.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.androidJvm }
+            }
+        }
+    }
+
     android {
         namespace = "actron.statechart"
         compileSdk =
@@ -72,9 +82,18 @@ kotlin {
     }
 
     sourceSets {
+        val posixMain by creating { dependsOn(getByName("nativeMain")) }
+        getByName("appleMain").dependsOn(posixMain)
+        getByName("linuxMain").dependsOn(posixMain)
+        val noFileSystemMain by creating { dependsOn(commonMain.get()) }
+        for (target in listOf("js", "wasmJs", "wasmWasi")) {
+            getByName("${target}Main").dependsOn(noFileSystemMain)
+        }
+        val nativeFileTest by creating { dependsOn(getByName("nativeTest")) }
+        getByName("linuxTest").dependsOn(nativeFileTest)
+        getByName("mingwX64Test").dependsOn(nativeFileTest)
         commonMain.dependencies {
-            api(project(":actron-core"))
-            api(project(":actron-observability"))
+            api(libs.coroutines.core)
         }
         commonTest.dependencies {
             implementation(project(":actron-test"))

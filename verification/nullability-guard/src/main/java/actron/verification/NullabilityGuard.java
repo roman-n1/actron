@@ -122,7 +122,7 @@ public final class NullabilityGuard {
     }
 
     private static List<Finding> scanRepository(Path root, KtPsiFactory parser) throws IOException {
-        if (!Files.isDirectory(root.resolve("actron-core/src/commonMain"))) {
+        if (!Files.isDirectory(root.resolve("actron-statechart/src/commonMain"))) {
             throw new IllegalStateException("Run the policy checker at the repository root");
         }
         return scanAllKotlin(root, parser);
@@ -274,7 +274,7 @@ public final class NullabilityGuard {
     private static void integrationTest(KtPsiFactory parser) throws Exception {
         Path root = Files.createTempDirectory("actron-null-policy-");
         try {
-            Path source = root.resolve("actron-core/src/commonMain/kotlin/Fixture.kt");
+            Path source = root.resolve("actron-statechart/src/commonMain/kotlin/Fixture.kt");
             Files.createDirectories(source.getParent());
             Files.createDirectories(root.resolve(BASELINE).getParent());
             Files.writeString(source, "val old: String? = null\n");

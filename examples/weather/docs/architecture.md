@@ -169,7 +169,7 @@ machines, components or navigation.
 
 Selecting an event renders that feature's saved data without running commands. Returning to
 **Live** shows the existing components. **Continue from here** uses `RestorableComponent` from
-`actron-decompose-session` to replace the complete tree and resume all saved machine instances.
+`actron-decompose` to replace the complete tree and resume all saved machine instances.
 Ordinary `childStack` serializers provide navigation state; the app does not implement a restoration
 coordinator. Each component installs its machine with `sessionMachine`; outside a restorable root
 that helper behaves like `retainedMachine`.
@@ -197,8 +197,7 @@ feature component or HTTP command.
 | `actron-timetravel` | Recording, bounded history and display codecs |
 | `actron-decompose` | Retained machine setup and component-bound observation |
 | `actron-timetravel-compose` | Reusable history/graph inspector and resizing |
-| `actron-statechart-test` | Scripted executor tests, pure graph exploration and coverage |
-| `actron-timetravel-test` | Optional test-trace export to view-only recordings |
+| `actron-test` | Scripted executor tests, graph exploration, coverage and test-trace export |
 
 Weather intentionally demonstrates debug tooling on every target. In a production app, isolate
 debug modules in debug/test dependencies. The reusable library owns machine behavior; the host

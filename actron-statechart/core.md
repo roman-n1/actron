@@ -1,4 +1,4 @@
-# actron-core
+# Store runtime contracts
 
 The execution engine beneath Actron's StateChart machines. Applications create a
 [`MachineStore`](../actron-statechart/README.md) or use

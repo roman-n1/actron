@@ -71,7 +71,7 @@ draw it, generate test paths from it, and run it as an ordinary Actron `Store`.
 
 The semantics follow SCXML (Harel statecharts): external transitions, exit innermost first, enter
 outermost first, inner transitions take priority over outer ones. The module uses the fork's
-`actron-core` (`dispatchIf`, `validateRecovery`, `StoreProbe` for `MachineStore`'s idle gate,
+`actron-statechart` (`dispatchIf`, `validateRecovery`, `StoreProbe` for `MachineStore`'s idle gate,
 `InputId`, the open `StoreScope`; see the
 [divergence inventory](../doc/internal/design/2026-09-28-statechart-roadmap.md#divergence-inventory-vs-upstream-400)),
 so it is built and published together with it and is not meant to run against another version.
@@ -126,10 +126,9 @@ kotlin {
 }
 ```
 
-Gradle substitutes the included project for these coordinates. The module brings the fork's
-`actron-core` with it (as an `api` dependency, `io.github.roman-n1:actron-core`).
-Actron and upstream Koma have separate packages; their types are not interchangeable. Targets: Android, iOS (arm64,
-simulator arm64), JVM, JS and Wasm.
+Gradle substitutes the included project for these coordinates. This artifact includes the
+[Store runtime](core.md) and [structured journals](observability.md). Actron and upstream
+Koma have separate packages. See the [platform matrix](../doc/guides/platform-support.md).
 
 ## Quick start
 
@@ -450,7 +449,7 @@ What holds:
   source's; attached with `group.source(it)`, it is paused before every cut and its
   `SourceSnapshot` (its own fields: generation, window, load state) taken after the members
   settle, so a branch can script its next data. `actron-timetravel` records and replays a group.
-- With `actron-observability`, `recordTo(session, id)` in the configuration journals the store's
+- With `actron-statechart`, `recordTo(session, id)` in the configuration journals the store's
   inputs and commits, and `observers = listOf(session.decisionsOf(id))` adds the decisions
   themselves: transitions, activations, commands, timers, ignored inputs with their reason,
   refused actions. Commands and refused actions carry only what the describers you pass keep.
@@ -491,7 +490,7 @@ their retry budget is exhausted.
 Import `actron.statechart.machine.pendingEffects` to access the Store's `PendingEffects<E>`.
 Call `store.pendingEffects.subscribe()` to collect deliveries without Compose; acknowledge each
 one after handling it. The Compose equivalent is
-[`CollectPendingEffects(store.pendingEffects)`](../actron-statechart-compose/README.md#collect-and-acknowledge).
+[`CollectPendingEffects(store.pendingEffects)`](../actron-compose/pending-effects.md#collect-and-acknowledge).
 If a collector leaves an effect unacknowledged while the Store is alive, it can reach another
 collector with a higher attempt count. This is not exactly-once delivery.
 `session.effectsOf(id)` journals delivery attempts, acknowledgements and discards.
@@ -500,7 +499,7 @@ Pending effects are represented in the executor checkpoint, but `StateSaver` onl
 the machine snapshot. Do not rely on this API for delivery across process death. For that
 boundary, persist a business intent and use a stable business ID for idempotent handling.
 The [historical ADR](../doc/internal/adr/2026-09-30-effect-mailbox.md) describes the original
-policy design. See the [migration table](../actron-statechart-compose/README.md#migration)
+policy design. See the [migration table](../actron-compose/pending-effects.md#migration)
 for the previous public names; configuration and checkpoint type names are unchanged.
 
 ### MachineStore runtime ownership
@@ -540,7 +539,7 @@ handler, the saver or the policies and appends plugins, and `createRecorder()` r
 snapshot, every commit and every effect the decisions emitted, transient and retained alike. A plugin appended
 this way sees the callers' actions (dispatched, fed, delivered), not the executor's inputs; its
 `dispatch` goes through admission. Replacing or clearing the plugins and probing through a patch are
-refused; `dispatchIf` is not supported. [actron-statechart-test](../actron-statechart-test/README.md)
+refused; `dispatchIf` is not supported. [actron-test](../actron-test/statechart-testing.md)
 adds the machine's own test kit on top: `MachineTestDriver` (a virtual clock, a scripted command
 handler the test answers, a settle after every step, the recorder's cursor over the effects),
 `settle()`, `pendingWork()` and `assertNoPendingWork()` that name the commands, timers and effects
@@ -579,7 +578,7 @@ Markdown file. Asserting it in a test keeps the diagram in the docs honest.
 `toMermaid(active)` highlights the given states (a snapshot's `configuration.active`), which is
 how the inspector draws a replay's or a branch's position.
 
-For executable paths, use [MachineTestDriver and graph scenarios](../actron-statechart-test/README.md).
+For executable paths, use [MachineTestDriver and graph scenarios](../actron-test/statechart-testing.md).
 They run the same machine decisions with explicit commands and virtual time. The
 [Weather tests](../examples/weather/debugTools/src/commonTest/README.md) demonstrate generated
 coverage, stale responses and command cancellation through the production machine API.

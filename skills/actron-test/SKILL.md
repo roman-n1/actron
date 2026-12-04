@@ -5,8 +5,8 @@ description: Test Actron machines with virtual time, scripted command results, t
 
 # Test Actron behavior
 
-Locate the checkout/version and read `actron-statechart-test/README.md`. Verify available
-symbols under `actron-statechart-test/src/commonMain/`: `MachineTestDriver` is the underlying
+Locate the checkout/version and read `actron-test/statechart-testing.md`. Verify available
+symbols under `actron-test/src/commonMain/`: `MachineTestDriver` is the underlying
 executor; use `machine.test { ... }` only if `MachineTestDsl.kt` exists in this version.
 Paths below are repository-relative. For an ordinary Store instead of a Machine, read
 `actron-test/README.md` and use that module's awaiting/recording helpers.
@@ -59,7 +59,7 @@ Typical focused checks from the repository root:
 
 ```sh
 ./gradlew :weather:debugTools:jvmTest
-./gradlew :actron-statechart-test:jvmTest
+./gradlew :actron-test:jvmTest
 ./gradlew :actron-statechart:jvmTest
 ```
 

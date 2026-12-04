@@ -9,7 +9,7 @@ These tools answer four different questions:
 | Would my tests detect a broken transition, guard or reducer binding? | `testMutations` | Only what your test callback runs |
 | Where does the running application spend time? | `MachineProfiler` | Observes the application's existing handler |
 
-Test APIs live in `actron-statechart-test`. Profiling lives in `actron-statechart`;
+Test APIs live in `actron-test`. Profiling lives in `actron-statechart`;
 its optional graph UI lives in `actron-timetravel-compose`. None depends on Android
 or Decompose.
 

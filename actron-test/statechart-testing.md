@@ -1,17 +1,16 @@
-# actron-statechart-test
+# Machine testing with Actron
 
 Use this to test **what a Machine decides** when commands complete or virtual time advances.
 The test supplies command answers instead of calling a real repository. Start with the
 [pure Machine example](../README.md#3-a-machine-makes-decisions-io-runs-afterward); for an
-ordinary Store, [actron-test](../actron-test/README.md) is sufficient. Dependency availability
+ordinary Store, use the [Store test helpers](README.md). Dependency availability
 and composite-build setup follow [installation](../README.md#installation).
 
 The driver owns a Store on your `TestScope` scheduler. `send` supplies an action, `answer`
 supplies a command result, and `advanceBy` moves virtual time. Assertions check context,
 active nodes and leftover work rather than waiting for real wall-clock delays.
 
-Test support for [actron-statechart](../actron-statechart/README.md)'s `MachineStore`, on top of
-[actron-test](../actron-test): the TestStore-like API of the upstream roadmap (koma-kt/koma#189, item 2)
+Test support for [actron-statechart](../actron-statechart/README.md)'s `MachineStore`: the TestStore-like API of the upstream roadmap (koma-kt/koma#189, item 2)
 with the machine's meaning.
 
 - **`MachineTestDriver(machine, context, scope)`**: the store on the test's scheduler with a
@@ -34,7 +33,7 @@ Status: **supported API**, in the fork [roman-n1/actron](https://github.com/roma
 
 ```kotlin
 // test source set only
-implementation("io.github.roman-n1:actron-statechart-test:1.0.0-beta.1")
+implementation("io.github.roman-n1:actron-test:$actronVersion")
 ```
 
 ## Quick start
@@ -293,7 +292,7 @@ initial context and deterministic callbacks. Keep machine definitions/version ch
 
 ## View generated scenarios in Time Travel
 
-Add the optional [`actron-timetravel-test`](../actron-timetravel-test/README.md) dependency in
+Use [test trace export](timetravel-export.md) in
 your test source set and import `actron.timetravel.test.recording`. The generator module
 itself has no dependency on Time Travel.
 

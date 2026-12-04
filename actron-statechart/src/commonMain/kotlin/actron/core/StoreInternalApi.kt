@@ -3,7 +3,7 @@ package actron.core
 import kotlin.time.Duration
 
 /**
- * Internal bridge API exposed from `:actron-core` so companion modules such as `:actron-test`
+ * Internal bridge API exposed from `:actron-statechart` so companion modules such as `:actron-test`
  * can provide extensions without depending on internal implementation types.
  *
  * Most users should call extensions from `:actron-test` instead of using this interface directly.

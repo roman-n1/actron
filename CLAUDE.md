@@ -8,7 +8,7 @@ The shared project canon is in AGENTS.md. The commands and Actron-specific guida
 
 - Build all modules: `./gradlew build`
 - Run all tests: `./gradlew allTests`
-- Run single module tests: `./gradlew :actron-core:jvmTest` (or `:actron-core:allTests`)
+- Run single module tests: `./gradlew :actron-statechart:jvmTest` (or `:actron-statechart:allTests`)
 - Compose UI tests of `actron-timetravel-compose` run on the JVM desktop runtime: `./gradlew :actron-timetravel-compose:jvmTest`
 - Run specific test target: `./gradlew iosSimulatorArm64Test` (targets: jvm, iosArm64, iosSimulatorArm64, js, wasmJs, Android host)
 - Debug tests with: `./gradlew jvmTest --info`
