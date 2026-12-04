@@ -27,11 +27,10 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if ! git show "$BASE_SHA:.actron/baselines/messenger-send.actron.json" > "$RUNNER_TEMP/actron-before.json"; then
-            # The base revision of the rename still stores the same model under Koma.
-            if ! git show "$BASE_SHA:.koma/baselines/messenger-send.koma.json" > "$RUNNER_TEMP/actron-before.json"; then
-              rm -f "$RUNNER_TEMP/actron-before.json"
-            fi
+          baseline=.actron/baselines/submission.actron.json
+          if ! git show "$BASE_SHA:$baseline" > "$RUNNER_TEMP/actron-before.json"; then
+            # A newly named fixture still has a checked-in review baseline.
+            cp "$baseline" "$RUNNER_TEMP/actron-before.json"
           fi
       - name: Execute plans and export review artifacts
         run: ./gradlew :behaviour-review:exportBehaviour -Pactron.behaviour.baseline="$RUNNER_TEMP/actron-before.json"

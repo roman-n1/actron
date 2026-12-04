@@ -3,7 +3,7 @@
 - Updated: 2026-09-28
 - Subject: [TBSten/actron-strict](https://github.com/TBSten/actron-strict) — a KSP plugin on top of
   Actron (MIT, experimental), and our `actron-statechart` module (fork `roman-n1/actron`).
-- Roman's question: do they overlap, can they be used in the same messenger, and is a bridge
+- Do they overlap, can they be used in the same application, and is a bridge
   between them needed.
 
 ## Source and what was checked
@@ -96,13 +96,13 @@ LCA) and model-based testing tools. They overlap only in "the transition model a
 
 - `StateChartStore` keeps its state in a single class `ChartState<C>`, while actron-strict requires a
   sealed root with `@StoreSpec`. One Store can be only one of the two.
-- A sensible split for a messenger: simple screens (LCE, forms) — actron-strict; complex machines
+- A sensible split for an application: simple screens (LCE, forms) — actron-strict; complex machines
   with regions, history and timers (connection + chat) — actron-statechart.
 - **Dependencies.** Both pull in `actron-core`: actron-strict — the official `io.github.koma-kt:koma-core`
   (`4.0.0-rc03` in the clone), the fork — its own `actron-core`. The fork now publishes (and, in a
   composite build, substitutes) every module as `io.github.roman-n1:*:5.0.0-alpha.1`, so actron-strict's
   transitive `io.github.koma-kt:koma-core` is **not** substituted: two `actron-core`s with identical
-  classes end up on the classpath unless the messenger adds a `dependencySubstitution` rule (or a
+  classes end up on the classpath unless the application adds a `dependencySubstitution` rule (or a
   capability) mapping `io.github.koma-kt:koma-core` to the fork's. I did not check API compatibility
   `4.0.0-rc03` → `4.0.0`.
 - Names: both modules declare `StateId` (`me.tbsten.actron.strict.diagram.model.StateId` and
@@ -175,7 +175,7 @@ on a missing key. **[inference]** If actron-strict ever starts generating
 - Running `StateChartStore` on such a model is pointless: the Store's behavior is described by actron-strict
   handlers, not by the chart's guards and effects.
 - Guards are synthetic, so paths are only "structural": which action leads to the needed
-  branch is decided by the test (as in `MessengerChartTest`).
+  branch is decided by the test (as in `WorkspaceChartTest`).
 
 ### Decision: design only
 

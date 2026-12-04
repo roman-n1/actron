@@ -2,7 +2,7 @@
 
 Review scope: automatic transitions, DurableMachine and InvokedMachine in PR #83, plus the
 failing Time Travel example CI test. This is a source/contract review with executable regression
-tests; it is not independent human approval or messenger integration certification.
+tests; it is not independent human approval.
 
 ## Findings and fixes
 

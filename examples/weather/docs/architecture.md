@@ -204,16 +204,14 @@ debug modules in debug/test dependencies. The reusable library owns machine beha
 owns navigation, lifecycle adapters, display projections and platform file access.
 
 
-## Shared foundation with KMP Messenger
+## Component boundaries
 
-Both use Decompose for component lifetime and navigation, feature factories for wiring,
-and Compose for rendering immutable UI models and sending intents. Weather uses Actron
-Stores as the owners of feature state; its diagnostics sit outside feature contracts.
+Weather uses Decompose for component lifetime and navigation, factories for wiring, and Compose
+for rendering immutable UI models and sending intents. Actron Stores own feature state.
 
-Components communicate through bridges, not through callbacks. Weather only needs the
-child-to-parent side of the pattern: the parent observes news, and each feature gets
-only its publishing endpoint. `MachineGroup` is separate: it routes events between
-Actron Stores without giving the root control of their state.
+Components communicate through bridges, not callbacks. Each child gets only its publishing
+endpoint, and the parent observes its news. `MachineGroup` is separate: it routes events between
+Stores without giving the root control of their state.
 
 ## One-call machine installation
 

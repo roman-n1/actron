@@ -1,4 +1,3 @@
-# Adapted from kmp_messenger_2/config/detekt/detekt.yml.
 # Default Detekt rules + bug checks; formatting belongs to ktlint.
 comments:
   OutdatedDocumentation:

@@ -45,7 +45,7 @@ source set must not carry.
   on JS the test bundle of `actron-statechart` and `actron-statechart-test` import each other's
   module and Mocha fails at load with `Cannot read properties of undefined`: a circular ES
   module import. So the statechart's tests keep their private `TestClock`; the module serves
-  everyone downstream of `actron-statechart`, which is where a messenger's tests are.
+  everyone downstream of `actron-statechart`, which is where consumer tests are.
 
 Not adopted:
 

@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /*
  * Legacy coroutine-adapter regression fixture. Application examples use MachineStore.
- * MessengerChartTest drives the retained historical semantics scenario by scenario.
+ * WorkspaceChartTest drives the retained historical semantics scenario by scenario.
  *
  * Layout of this file, in the order an app would write it:
  * 1. actions, events and the context (the data that goes with the chart);
@@ -33,69 +33,69 @@ import kotlin.time.Duration.Companion.seconds
  * chart survives R8 and ProGuard: StateId("...") and ActionMatcher.of<A>("...").
  */
 
-/** What the UI and the services send to the messenger. */
-sealed interface MessengerAction : Action {
+/** What the UI and the services send to the workspace. */
+sealed interface WorkspaceAction : Action {
     data class SubmitCredentials(
         val login: String,
         val password: String,
-    ) : MessengerAction
+    ) : WorkspaceAction
 
     data class SignInSucceeded(
         val user: String,
-    ) : MessengerAction
+    ) : WorkspaceAction
 
     data class SignInFailed(
         val reason: String,
-    ) : MessengerAction
+    ) : WorkspaceAction
 
-    data object SignOut : MessengerAction
+    data object SignOut : WorkspaceAction
 
-    data object ConnectionOpened : MessengerAction
+    data object ConnectionOpened : WorkspaceAction
 
-    data object ConnectFailed : MessengerAction
+    data object ConnectFailed : WorkspaceAction
 
-    data object ConnectionLost : MessengerAction
+    data object ConnectionLost : WorkspaceAction
 
     data class OpenChat(
         val chatId: String,
-    ) : MessengerAction
+    ) : WorkspaceAction
 
-    data object CloseChat : MessengerAction
+    data object CloseChat : WorkspaceAction
 
     data class SendMessage(
         val text: String,
-    ) : MessengerAction
+    ) : WorkspaceAction
 
-    data object MessageDelivered : MessengerAction
+    data object MessageDelivered : WorkspaceAction
 
-    data object SendFailed : MessengerAction
+    data object SendFailed : WorkspaceAction
 
-    data object RetryMessage : MessengerAction
+    data object RetryMessage : WorkspaceAction
 
-    data object DiscardMessage : MessengerAction
+    data object DiscardMessage : WorkspaceAction
 
-    data object OpenSettings : MessengerAction
+    data object OpenSettings : WorkspaceAction
 
-    data object CloseSettings : MessengerAction
+    data object CloseSettings : WorkspaceAction
 }
 
 /** One-off signals for the UI (snackbars, toasts). */
-sealed interface MessengerEvent : Event {
+sealed interface WorkspaceEvent : Event {
     data class SignInError(
         val reason: String,
-    ) : MessengerEvent
+    ) : WorkspaceEvent
 
     data class MessageNotSent(
         val text: String,
-    ) : MessengerEvent
+    ) : WorkspaceEvent
 }
 
 /**
  * How often to retry before slowing down or giving up. Part of the context so that a test (or a
  * remote config) can change it; the guards read it.
  *
- * @property quickReconnects Reconnect attempts made after [MessengerChart.QUICK_BACKOFF]; later
- * attempts wait [MessengerChart.SLOW_BACKOFF]
+ * @property quickReconnects Reconnect attempts made after [WorkspaceChart.QUICK_BACKOFF]; later
+ * attempts wait [WorkspaceChart.SLOW_BACKOFF]
  * @property resends Automatic resends of a failed message before it is marked as failed
  */
 data class RetryPolicy(
@@ -107,12 +107,12 @@ data class RetryPolicy(
  * The data that goes with the chart. Where the chart is lives in [ChartState.configuration]; this
  * is only what the states do not say.
  */
-sealed interface MessengerAccount {
-    data object Anonymous : MessengerAccount
+sealed interface WorkspaceAccount {
+    data object Anonymous : WorkspaceAccount
 
     data class Authenticated(
         val user: String,
-    ) : MessengerAccount
+    ) : WorkspaceAccount
 }
 
 sealed interface Conversation {
@@ -131,8 +131,8 @@ sealed interface OutgoingMessage {
     ) : OutgoingMessage
 }
 
-data class MessengerContext(
-    val account: MessengerAccount = MessengerAccount.Anonymous,
+data class WorkspaceContext(
+    val account: WorkspaceAccount = WorkspaceAccount.Anonymous,
     val conversation: Conversation = Conversation.BrowsingChats,
     val connectAttempts: Int = 0,
     val outgoing: OutgoingMessage = OutgoingMessage.Composing,
@@ -145,7 +145,7 @@ data class MessengerContext(
  * The outside world. Every call suspends, and the chart cancels a call when the state that made it
  * is exited (sign-out cancels a pending connect, opening settings cancels a pending send).
  */
-interface MessengerServices {
+interface WorkspaceServices {
     /** Returns the user name, or throws when the credentials are rejected. */
     suspend fun signIn(
         login: String,
@@ -166,7 +166,7 @@ interface MessengerServices {
 }
 
 /**
- * The messenger statechart.
+ * The workspace statechart.
  *
  * - **Auth → session.** `SignedOut` → `SigningIn` → `Session`; signing out, from anywhere in the
  *   session, exits every region of it at once.
@@ -239,7 +239,7 @@ interface MessengerServices {
  * ```
  */
 
-object MessengerChart {
+object WorkspaceChart {
     val QUICK_BACKOFF = 2.seconds
     val SLOW_BACKOFF = 30.seconds
     val RESEND_DELAY = 3.seconds
@@ -271,29 +271,29 @@ object MessengerChart {
 
     // region transitions
 
-    val submitCredentials = Transition(signedOut, signingIn, ActionMatcher.of<MessengerAction.SubmitCredentials>("SubmitCredentials"))
-    val signInSucceeded = Transition(signingIn, session, ActionMatcher.of<MessengerAction.SignInSucceeded>("SignInSucceeded"), effect = actron.statechart.EffectKey("rememberUser"))
-    val signInFailed = Transition(signingIn, signedOut, ActionMatcher.of<MessengerAction.SignInFailed>("SignInFailed"))
-    val signOut = Transition(session, signedOut, ActionMatcher.of<MessengerAction.SignOut>("SignOut"), effect = actron.statechart.EffectKey("forgetUser"))
+    val submitCredentials = Transition(signedOut, signingIn, ActionMatcher.of<WorkspaceAction.SubmitCredentials>("SubmitCredentials"))
+    val signInSucceeded = Transition(signingIn, session, ActionMatcher.of<WorkspaceAction.SignInSucceeded>("SignInSucceeded"), effect = actron.statechart.EffectKey("rememberUser"))
+    val signInFailed = Transition(signingIn, signedOut, ActionMatcher.of<WorkspaceAction.SignInFailed>("SignInFailed"))
+    val signOut = Transition(session, signedOut, ActionMatcher.of<WorkspaceAction.SignOut>("SignOut"), effect = actron.statechart.EffectKey("forgetUser"))
 
-    val connectionOpened = Transition(connecting, online, ActionMatcher.of<MessengerAction.ConnectionOpened>("ConnectionOpened"), effect = actron.statechart.EffectKey("resetAttempts"))
-    val connectFailed = Transition(connecting, backoff, ActionMatcher.of<MessengerAction.ConnectFailed>("ConnectFailed"), effect = actron.statechart.EffectKey("countAttempt"))
-    val connectionLost = Transition(online, backoff, ActionMatcher.of<MessengerAction.ConnectionLost>("ConnectionLost"), effect = actron.statechart.EffectKey("countAttempt"))
+    val connectionOpened = Transition(connecting, online, ActionMatcher.of<WorkspaceAction.ConnectionOpened>("ConnectionOpened"), effect = actron.statechart.EffectKey("resetAttempts"))
+    val connectFailed = Transition(connecting, backoff, ActionMatcher.of<WorkspaceAction.ConnectFailed>("ConnectFailed"), effect = actron.statechart.EffectKey("countAttempt"))
+    val connectionLost = Transition(online, backoff, ActionMatcher.of<WorkspaceAction.ConnectionLost>("ConnectionLost"), effect = actron.statechart.EffectKey("countAttempt"))
     val quickReconnect = Transition(backoff, connecting, Trigger.After(QUICK_BACKOFF), guard = actron.statechart.GuardKey("quickReconnect"))
     val slowReconnect = Transition(backoff, connecting, Trigger.After(SLOW_BACKOFF), guard = actron.statechart.GuardKey("slowReconnect"))
 
-    val openChat = Transition(chatList, chat, ActionMatcher.of<MessengerAction.OpenChat>("OpenChat"), effect = actron.statechart.EffectKey("rememberChat"))
-    val closeChat = Transition(chat, chatList, ActionMatcher.of<MessengerAction.CloseChat>("CloseChat"))
-    val sendMessage = Transition(composing, sending, ActionMatcher.of<MessengerAction.SendMessage>("SendMessage"), effect = actron.statechart.EffectKey("queueMessage"))
-    val messageDelivered = Transition(sending, composing, ActionMatcher.of<MessengerAction.MessageDelivered>("MessageDelivered"), effect = actron.statechart.EffectKey("markDelivered"))
-    val sendFailed = Transition(sending, retryWait, ActionMatcher.of<MessengerAction.SendFailed>("SendFailed"), effect = actron.statechart.EffectKey("countSendFailure"))
+    val openChat = Transition(chatList, chat, ActionMatcher.of<WorkspaceAction.OpenChat>("OpenChat"), effect = actron.statechart.EffectKey("rememberChat"))
+    val closeChat = Transition(chat, chatList, ActionMatcher.of<WorkspaceAction.CloseChat>("CloseChat"))
+    val sendMessage = Transition(composing, sending, ActionMatcher.of<WorkspaceAction.SendMessage>("SendMessage"), effect = actron.statechart.EffectKey("queueMessage"))
+    val messageDelivered = Transition(sending, composing, ActionMatcher.of<WorkspaceAction.MessageDelivered>("MessageDelivered"), effect = actron.statechart.EffectKey("markDelivered"))
+    val sendFailed = Transition(sending, retryWait, ActionMatcher.of<WorkspaceAction.SendFailed>("SendFailed"), effect = actron.statechart.EffectKey("countSendFailure"))
     val resend = Transition(retryWait, sending, Trigger.After(RESEND_DELAY), guard = actron.statechart.GuardKey("canResend"))
     val giveUpSending = Transition(retryWait, failed, Trigger.After(RESEND_DELAY), guard = actron.statechart.GuardKey("resendsExhausted"))
-    val retryMessage = Transition(failed, sending, ActionMatcher.of<MessengerAction.RetryMessage>("RetryMessage"), effect = actron.statechart.EffectKey("resetSendFailures"))
-    val discardMessage = Transition(failed, composing, ActionMatcher.of<MessengerAction.DiscardMessage>("DiscardMessage"), effect = actron.statechart.EffectKey("dropMessage"))
+    val retryMessage = Transition(failed, sending, ActionMatcher.of<WorkspaceAction.RetryMessage>("RetryMessage"), effect = actron.statechart.EffectKey("resetSendFailures"))
+    val discardMessage = Transition(failed, composing, ActionMatcher.of<WorkspaceAction.DiscardMessage>("DiscardMessage"), effect = actron.statechart.EffectKey("dropMessage"))
 
-    val openSettings = Transition(chats, settings, ActionMatcher.of<MessengerAction.OpenSettings>("OpenSettings"))
-    val closeSettings = Transition(settings, chatsHistory, ActionMatcher.of<MessengerAction.CloseSettings>("CloseSettings"))
+    val openSettings = Transition(chats, settings, ActionMatcher.of<WorkspaceAction.OpenSettings>("OpenSettings"))
+    val closeSettings = Transition(settings, chatsHistory, ActionMatcher.of<WorkspaceAction.CloseSettings>("CloseSettings"))
 
     // endregion
 
@@ -349,10 +349,10 @@ object MessengerChart {
 
 /** The Store type the UI collects: a plain Actron Store. */
 
-internal typealias MessengerStore = Store<ChartState<MessengerContext>, MessengerAction, MessengerEvent>
+internal typealias WorkspaceStore = Store<ChartState<WorkspaceContext>, WorkspaceAction, WorkspaceEvent>
 
 /**
- * Creates the messenger Store: the chart's guards and effects, and the work each state does.
+ * Creates the workspace Store: the chart's guards and effects, and the work each state does.
  *
  * Guards and effects are pure functions of the context and the action. Work that talks to
  * [services] lives in `onEnter { launch {} }` (when it needs the action that entered the state) or
@@ -360,21 +360,21 @@ internal typealias MessengerStore = Store<ChartState<MessengerContext>, Messenge
  * exited, and both report back by dispatching an action.
  */
 
-internal fun MessengerStore(
-    services: MessengerServices,
-    initial: MessengerContext = MessengerContext(),
+internal fun WorkspaceStore(
+    services: WorkspaceServices,
+    initial: WorkspaceContext = WorkspaceContext(),
     coroutineContext: CoroutineContext = kotlinx.coroutines.Dispatchers.Default,
-): MessengerStore =
-    StateChartStore(MessengerChart.definition, initial, coroutineContext) {
+): WorkspaceStore =
+    StateChartStore(WorkspaceChart.definition, initial, coroutineContext) {
         decisions()
         authentication(services)
         delivery(services)
         connection(services)
     }
 
-private typealias MessengerBuilder = StateChartStoreBuilder<MessengerContext, MessengerAction, MessengerEvent>
+private typealias WorkspaceBuilder = StateChartStoreBuilder<WorkspaceContext, WorkspaceAction, WorkspaceEvent>
 
-private fun MessengerBuilder.decisions() {
+private fun WorkspaceBuilder.decisions() {
     // The parameter is not called `context`: inside the hooks below, `context` must be the hook
     // scope's context (the value as updated by this step), and a parameter of that name would
     // shadow it.
@@ -385,12 +385,12 @@ private fun MessengerBuilder.decisions() {
     guard("resendsExhausted") { state, _ -> state.context.sendFailures > state.context.policy.resends }
 
     // Effects: pure context updates, run between the exit and the enter hooks of a step.
-    effect("rememberUser") { c, action -> c.copy(account = MessengerAccount.Authenticated((action as MessengerAction.SignInSucceeded).user)) }
-    effect("forgetUser") { c, _ -> MessengerContext(policy = c.policy) }
+    effect("rememberUser") { c, action -> c.copy(account = WorkspaceAccount.Authenticated((action as WorkspaceAction.SignInSucceeded).user)) }
+    effect("forgetUser") { c, _ -> WorkspaceContext(policy = c.policy) }
     effect("resetAttempts") { c, _ -> c.copy(connectAttempts = 0) }
     effect("countAttempt") { c, _ -> c.copy(connectAttempts = c.connectAttempts + 1) }
-    effect("rememberChat") { c, action -> c.copy(conversation = Conversation.Opened((action as MessengerAction.OpenChat).chatId)) }
-    effect("queueMessage") { c, action -> c.copy(outgoing = OutgoingMessage.Queued((action as MessengerAction.SendMessage).text), sendFailures = 0) }
+    effect("rememberChat") { c, action -> c.copy(conversation = Conversation.Opened((action as WorkspaceAction.OpenChat).chatId)) }
+    effect("queueMessage") { c, action -> c.copy(outgoing = OutgoingMessage.Queued((action as WorkspaceAction.SendMessage).text), sendFailures = 0) }
     effect("markDelivered") { c, _ ->
         c.copy(
             delivered =
@@ -406,48 +406,48 @@ private fun MessengerBuilder.decisions() {
     effect("dropMessage") { c, _ -> c.copy(outgoing = OutgoingMessage.Composing, sendFailures = 0) }
 }
 
-private fun MessengerBuilder.authentication(services: MessengerServices) {
+private fun WorkspaceBuilder.authentication(services: WorkspaceServices) {
     // Work that needs the action that entered the state: onEnter + launch.
-    onEnter(MessengerChart.signingIn) {
+    onEnter(WorkspaceChart.signingIn) {
         val submit = action
-        if (submit !is MessengerAction.SubmitCredentials) return@onEnter
+        if (submit !is WorkspaceAction.SubmitCredentials) return@onEnter
         launch {
             val result = attempt { services.signIn(submit.login, submit.password) }
-            dispatch(result.fold({ MessengerAction.SignInSucceeded(it) }, { MessengerAction.SignInFailed(it.message ?: "unknown") }))
+            dispatch(result.fold({ WorkspaceAction.SignInSucceeded(it) }, { WorkspaceAction.SignInFailed(it.message ?: "unknown") }))
         }
     }
-    onEnter(MessengerChart.signedOut) {
+    onEnter(WorkspaceChart.signedOut) {
         val failed = action
-        if (failed is MessengerAction.SignInFailed) event(MessengerEvent.SignInError(failed.reason))
+        if (failed is WorkspaceAction.SignInFailed) event(WorkspaceEvent.SignInError(failed.reason))
     }
 }
 
-private fun MessengerBuilder.delivery(services: MessengerServices) {
-    onEnter(MessengerChart.sending) {
+private fun WorkspaceBuilder.delivery(services: WorkspaceServices) {
+    onEnter(WorkspaceChart.sending) {
         val conversation = context.conversation
         if (conversation !is Conversation.Opened) return@onEnter
         val message = context.outgoing
         if (message !is OutgoingMessage.Queued) return@onEnter
         launch {
             val sent = attempt { services.send(conversation.id, message.text) }.isSuccess
-            dispatch(if (sent) MessengerAction.MessageDelivered else MessengerAction.SendFailed)
+            dispatch(if (sent) WorkspaceAction.MessageDelivered else WorkspaceAction.SendFailed)
         }
     }
-    onEnter(MessengerChart.failed) {
+    onEnter(WorkspaceChart.failed) {
         val message = context.outgoing
-        if (message is OutgoingMessage.Queued) event(MessengerEvent.MessageNotSent(message.text))
+        if (message is OutgoingMessage.Queued) event(WorkspaceEvent.MessageNotSent(message.text))
     }
 }
 
-private fun MessengerBuilder.connection(services: MessengerServices) {
+private fun WorkspaceBuilder.connection(services: WorkspaceServices) {
     // Work that only needs to know it is in the state, and must restart after a restore: activity.
-    activity(MessengerChart.connecting) {
+    activity(WorkspaceChart.connecting) {
         val opened = attempt { services.connect() }.isSuccess
-        dispatch(if (opened) MessengerAction.ConnectionOpened else MessengerAction.ConnectFailed)
+        dispatch(if (opened) WorkspaceAction.ConnectionOpened else WorkspaceAction.ConnectFailed)
     }
-    activity(MessengerChart.online) {
+    activity(WorkspaceChart.online) {
         services.awaitDisconnect()
-        dispatch(MessengerAction.ConnectionLost)
+        dispatch(WorkspaceAction.ConnectionLost)
     }
 }
 

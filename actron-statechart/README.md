@@ -181,8 +181,8 @@ val listChart = StateChartDefinition(
 
 ## Hierarchy, history, parallel regions, timers
 
-The full example is the messenger in
-[`src/commonTest/kotlin/actron/statechart/example/MessengerChart.kt`](src/commonTest/kotlin/actron/statechart/example/MessengerChart.kt):
+The workspace session fixture is in
+[`src/commonTest/kotlin/actron/statechart/example/WorkspaceChart.kt`](src/commonTest/kotlin/actron/statechart/example/WorkspaceChart.kt):
 sign-in, a session with a connection region and a UI region, reconnect backoff, message resend,
 and settings that return to the same chat. It is a legacy runtime regression fixture. For application
 code, use the [typed hierarchy DSL](#typed-hierarchy-history-and-completion). The structural pieces:
@@ -211,9 +211,9 @@ val states = listOf(
 
 val transitions = listOf(
     // A transition from a compound state leaves it from any of its descendants.
-    Transition(session, signedOut, ActionMatcher.of<MessengerAction.SignOut>("SignOut")),
-    Transition(chats, settings, ActionMatcher.of<MessengerAction.OpenSettings>("OpenSettings")),
-    Transition(settings, chatsHistory, ActionMatcher.of<MessengerAction.CloseSettings>("CloseSettings")),
+    Transition(session, signedOut, ActionMatcher.of<WorkspaceAction.SignOut>("SignOut")),
+    Transition(chats, settings, ActionMatcher.of<WorkspaceAction.OpenSettings>("OpenSettings")),
+    Transition(settings, chatsHistory, ActionMatcher.of<WorkspaceAction.CloseSettings>("CloseSettings")),
     // Timers: fire after the source has been active for the delay; cancelled when it is exited.
     Transition(backoff, connecting, Trigger.After(2.seconds), guard = GuardKey("quickReconnect")),
     Transition(backoff, connecting, Trigger.After(30.seconds), guard = GuardKey("slowReconnect")),

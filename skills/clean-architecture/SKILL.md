@@ -5,7 +5,6 @@ description: "Границы модулей Actron и размещение пр�
 
 # Границы библиотеки
 
-Адаптация принципов KMP Messenger, без прикладных слоёв мессенджера.
 Core — механизм Store, его DSL и порты. Statechart добавляет свои правила поверх core.
 Compose, logging, diagnostics и persistence потребителя — адаптеры; core не знает их типы.
 Time-travel — debug tooling; направление зависимости защищает `checkDebugGraph`.

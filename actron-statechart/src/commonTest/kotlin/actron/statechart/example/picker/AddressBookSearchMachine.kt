@@ -20,7 +20,7 @@ import actron.statechart.machine.MachineSnapshot
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The stage 3 pilot: the search screen of the messenger's address-book picker as a replay-ready
+ * A standalone contact-picker search fixture as a replay-ready
  * [Machine]. It mirrors the real `AddressBookPickerSearchComponent`: a query with a minimum
  * length and a 350 ms debounce, a search that the latest query supersedes, results or an error,
  * a group filter that re-searches at once, contact selection with roles, guests suggested from

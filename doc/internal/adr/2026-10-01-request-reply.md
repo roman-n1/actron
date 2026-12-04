@@ -8,7 +8,7 @@ koma-kt/koma#189 (item 6) names request/reply among the inter-store patterns. Th
 ([group routes ADR](./2026-10-01-group-routes-and-membership.md)) routes effects to actions and
 records every delivery with the sender's message id; a request and its answer were two routes
 like any other, and nothing related them: the journal could not say what a send replied to,
-and a replay could not tell a reply to nothing from a reply. The messenger's root asks a picker
+and a replay could not tell a reply to nothing from a reply. The workspace's root asks a picker
 and waits for its answer; that wait must be readable in the journal and checkable in a replay
 of a recording since a cut.
 

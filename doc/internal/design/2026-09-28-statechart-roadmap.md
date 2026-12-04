@@ -89,7 +89,7 @@ All phases 0–7 are done in the fork; phase 8 partially. Numbers are PRs in `ro
 | 6 | Parallel regions — wave 3 | #12 | merged |
 | — | Timers `Trigger.After` — wave 4 (there was no phase for it in the original plan) | #13 | merged |
 | 4 | `StateChartStore` adapter — wave 5 | #14 | merged |
-| — | "Messenger" example as a test, `actron-statechart/README.md`, comparison with actron-strict — wave 6 | #15 | merged |
+| — | workspace example as a test, `actron-statechart/README.md`, comparison with actron-strict — wave 6 | #15 | merged |
 
 Core steps 1–3 from the upstream strategy are #2, #3, #4 (merged into the fork). The semantics and decisions of each
 wave are in [`2026-09-28-statechart-semantics.md`](./2026-09-28-statechart-semantics.md), sections
@@ -224,18 +224,14 @@ Actron. Dropped on 2026-10-01: the layer requires the fork's `actron-core`. It u
 `actron-observability`. So the fork is published as one set of modules under `io.github.roman-n1`,
 and the way back to upstream is per row of the divergence inventory below, not per module.
 
-Order of work (2026-10-01): messenger-facing changes first; upstream changes are prepared in
+Order of work (2026-10-01): library-facing changes first; upstream changes are prepared in
 parallel as small steps and sent without waiting for the author's answer to earlier ones.
 
 Draft of the first feature request (step 1):
 [`notes/2026-09-28-upstream-fr-handler-matcher-metadata.md`](../notes/2026-09-28-upstream-fr-handler-matcher-metadata.md);
 the series that follows it: [`notes/2026-10-01-upstream-series.md`](../notes/2026-10-01-upstream-series.md).
 
-## Using the fork in the messenger and the way back to upstream
-
-Roman's goal: connect the fork `roman-n1/actron` to his KMP messenger now,
-and return to official Koma as the author accepts the requests. The rules
-follow from this.
+## Fork and upstream
 
 ### Rules for the fork
 
@@ -383,32 +379,8 @@ its compiler fixtures also run against Gradle's embedded Kotlin 2.4.10.
 - After the merge: `apiDump`, `actron.upstream.base` updated, the fork's CI green on all platforms,
   then a new fork version.
 
-### How the messenger connects the fork
-
-1. **During active development — composite build.** The fork is added as a
-   git submodule, and `includeBuild("actron")` is written into the messenger's `settings.gradle.kts`.
-   Gradle substitutes the fork's modules for the
-   `io.github.koma-kt:*` dependencies by itself; nothing needs publishing, and edits to
-   Actron are visible immediately. Downside: the messenger's CI has to fetch the submodule.
-2. **Once the version has stabilized — GitHub Packages.** Publishing from the fork's GitHub
-   Actions on a macOS runner (otherwise the iOS artifacts cannot be built), to the fork's own
-   Maven repository. Reading requires a token with `read:packages`.
-   - Coordinates: a separate group `io.github.roman-n1`, so that the fork's artifacts
-     are never confused with the official `io.github.koma-kt`.
-   - Version: the fork's own line, `5.0.0-alpha.N` from 2026-10-01 (decision below); the upstream
-     base it was merged with is `actron.upstream.base` in `gradle.properties`, not part of the version.
-   - The official `actron-core` and the fork's must not be mixed in one project:
-     the classes are the same, the groups differ. Actron's group and version are set in the
-     messenger's version catalog in one place.
-   - The current `.github/workflows/publish.yml` publishes to Maven Central on
-     prerelease and will fail in the fork without the secrets. The fork needs a separate
-     publishing workflow; to be done when we get to item 2.
-3. **Moving to official Koma.** When upstream has released all the core steps
-   that the messenger needs: in the messenger's version catalog the group of
-   `actron-core`/`actron-compose`/`actron-test` changes to `io.github.koma-kt`, and the
-   version to the official one. `actron-statechart` remains our artifact (or
-   moves to upstream through the RFC, step 9). Until every inventory row the layer needs is
-   `merged` or removed, the messenger stays on the fork's `actron-core` (plan B is dropped).
+For current dependency, version and composite build instructions, see the
+[installation guide](../../../README.md#installation).
 
 ### Version 5.0 (decision 2026-10-01)
 
@@ -429,7 +401,7 @@ and machine models, their snapshots/decisions/checkpoints, and the recording for
 configuration remain experimental; so do replay, branches and the inspector. The c2/b6
 adapter changes below must resolve their public contract before those markers come off.
 What remains for `5.0.0` is the tag (5.0-4).
-The messenger pilot, device measurements and publishing remain work, not conditions of the number.
+Device measurements and publishing remain work, not conditions of the number.
 
 ## Remaining work
 
@@ -437,7 +409,7 @@ The messenger pilot, device measurements and publishing remain work, not conditi
    as `io.github.roman-n1:<module>:5.0.0-alpha.1` from a GitHub pre-release, and the publish convention
    sets each project's group and version to the same coordinates, so a composite build
    (`includeBuild`) substitutes them (the build files keep `io.github.koma-kt` to stay close to
-   upstream). No release has been published yet, so the messenger still connects the fork with a
+   upstream). No release has been published yet, so the examples can use a
    composite build; `actron-statechart/README.md` describes both.
 2. **Known limitations of wave 5** (decisions in the semantics document, "Wave 5 decisions"):
    - after restore from `StateSaver`, enter hooks are not run again, and timers start with the full
@@ -451,7 +423,7 @@ The messenger pilot, device measurements and publishing remain work, not conditi
      ignored, `PendingActionPolicy.ClearOnStateExit` does not affect chart steps;
    - conformance does not see guards or clocks: self-loop timers are not counted (wave 4), and of two
      transitions with the same leaves before and after (for example, two timers `Backoff → Connecting`
-     with different guards in the messenger example) the first is counted.
+     with different guards in the workspace fixture) the first is counted.
 3. **Model.** No eventless (completion) transitions, final states, internal
    transitions or `invoke`. The first candidate is completion transitions: with them "the work
    is finished" is described without an artificial action.
@@ -459,7 +431,7 @@ The messenger pilot, device measurements and publishing remain work, not conditi
    guard/state/transition/timer coverage and shrinking. See the six-wave gap follow-up above.
    The debug timeline and group replay/experiment inspector are implemented; the
    [desktop example](https://github.com/roman-n1/actron/blob/bb173b88/examples/time-travel/README.md) demonstrates the complete file
-   workflow. Real messenger wiring and device measurements remain separate work.
+   workflow. External integration and device measurements remain separate work.
 5. **Bridge to actron-strict** — optional, as a separate module; design in
    [`2026-09-28-actron-strict-comparison.md`](./2026-09-28-actron-strict-comparison.md).
 6. **Upstream.** The series in [`notes/2026-10-01-upstream-series.md`](../notes/2026-10-01-upstream-series.md): companion fixes, the stability fixes one by one, the `awaitIdle` and `StoreProbe` proposals; steps 2–3 and the RFC (step 9) after the author's answer on #280.

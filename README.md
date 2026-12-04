@@ -193,7 +193,7 @@ feature's behaviour.
 | Simultaneous phases in one snapshot | Connection and upload progress | [Typed parallel regions](actron-statechart/README.md#typed-parallel-regions) |
 | Work needs its own identity, queue policy or recovery | Durable message sends | [Explicit commands](actron-statechart/README.md#replay-ready-machine) |
 
-The [messenger statechart walkthrough](actron-statechart/README.md#hierarchy-history-parallel-regions-timers)
+The [workspace statechart walkthrough](actron-statechart/README.md#hierarchy-history-parallel-regions-timers)
 shows why a session needs hierarchy: sign-out leaves both connection and chat, no matter
 which chat is open. It uses the lower-level chart model to illustrate the graph.
 

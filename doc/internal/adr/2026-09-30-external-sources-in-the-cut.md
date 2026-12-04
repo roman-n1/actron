@@ -69,7 +69,7 @@ Not adopted:
   at every cut the source's snapshot equals the member's decided pages, and the recording since
   the cut replays without a mismatch, sources included), plus the format golden with an
   `external` input and `UnknownSource` in `GroupReplaySessionTest`.
-- Left for later: the messenger's adapters themselves (Paging3, the socket reader) and their
+- Left for later: host adapters (Paging3, the socket reader) and their
   field vocabularies; a source's own journal of what it fed and dropped; sources in a
   single-store checkpoint (today a source belongs to a group).
 

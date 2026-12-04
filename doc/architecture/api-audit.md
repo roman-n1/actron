@@ -70,6 +70,6 @@ Session integration is optional, explicit and not zero configuration. Stable ins
 serializable domain payloads, navigation serializers and a repeatable root factory are required.
 Full durable process restoration and remote-write recovery are application policies. Session factory
 failure is observable but not a transactional rollback of the previous running tree. Coverage,
-recording size and serialized payload cost remain relevant for large messenger trees.
+recording size and serialized payload cost remain relevant for large component trees.
 
 [Executed checks and behavioral evidence](verification.md) record the exact commands and limits.

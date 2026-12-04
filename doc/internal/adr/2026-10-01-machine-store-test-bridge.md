@@ -10,7 +10,7 @@ wraps such a Store but did not implement the bridge, so every one of these threw
 for Store instances created by Actron DSL" on it, and the machine's tests reached the inner store
 through an `internal` cast (`(store as MachineStoreImpl).inner.startAndAwait()`), which only
 tests inside `actron-statechart` can do. The author's roadmap (koma-kt/koma#189, item 2) asks for a
-TestStore-like API; the first step is that the store a messenger feature runs is reachable by
+TestStore-like API; the first step is that the store a client feature runs is reachable by
 the testing API at all.
 
 ## Decision

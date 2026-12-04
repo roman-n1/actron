@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "definition": "messenger-send-review",
+  "definition": "submission-review",
   "version": "2",
   "model": {
     "initial": "idle",
