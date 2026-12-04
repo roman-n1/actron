@@ -5,6 +5,7 @@ import actron.statechart.compose.MailboxFixture.Ev
 import actron.statechart.machine.Delivery
 import actron.statechart.machine.EffectId
 import actron.statechart.machine.MachineStore
+import actron.statechart.machine.pendingEffects
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
@@ -23,7 +24,7 @@ internal suspend fun TestScope.verifyMailboxRecreations(
     val acknowledgements = Channel<Boolean>(Channel.UNLIMITED)
     val taken = mutableListOf<Delivery<Ev>>()
     val content: @Composable () -> Unit = {
-        MailboxEffect(store.mailbox) { delivery ->
+        CollectPendingEffects(store.pendingEffects) { delivery ->
             taken += delivery
             deliveries.send(delivery)
             gates.getOrPut(delivery.id) { CompletableDeferred() }.await()
@@ -53,7 +54,7 @@ internal suspend fun TestScope.verifyMailboxRecreations(
         assertEquals(effects + recreations, taken.size)
         assertEquals(effects, taken.map { it.id }.toSet().size)
         assertEquals(recreations, taken.count { it.attempt == 2 })
-        assertTrue(store.mailbox.pending.isEmpty())
+        assertTrue(store.pendingEffects.pending.isEmpty())
     } finally {
         deliveries.cancel()
         acknowledgements.cancel()

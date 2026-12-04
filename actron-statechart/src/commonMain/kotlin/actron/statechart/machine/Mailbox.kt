@@ -170,32 +170,14 @@ interface EffectListener<in E : Event> {
     ) {}
 }
 
-/**
- * The retained mailbox of a [MachineStore]'s effects (handoff §10): the effects whose policy is
- * not [EffectPolicy.Transient] wait here, with their [EffectId], until a subscriber acknowledges
- * them. The mailbox lives with the Store, so it survives the UI: a subscriber that collects
- * [subscribe] after a recreation gets what the previous one never acknowledged. The effects
- * still pending are part of the Store's checkpoint.
- *
- * A `StateSaver` persists the machine snapshot, not this mailbox. After process death a new
- * Store starts with an empty mailbox; its [EffectId] values are local to that run and can repeat.
- * Durable delivery needs application-owned pending business intents in saved context and an
- * idempotent external handler keyed by a stable business id. Startup can re-emit those intents.
- */
-interface EffectMailbox<E : Event> {
-    /** The effects waiting or being handled, oldest first. */
-    val pending: List<PendingEffect<E>>
+/** Legacy published view. Use [PendingEffects] in new code. */
+@Deprecated("Use PendingEffects for new consumers.")
+interface EffectMailbox<E : Event> : PendingEffects<E> {
+    override val pending: List<PendingEffect<E>>
 
-    /**
-     * The deliveries of the mailbox to this subscriber: each pending effect once, oldest first,
-     * then every new one as it is queued. Several subscribers share the pending effects, each
-     * effect going to one of them. When the collector is cancelled, the effects it was handling
-     * and had not acknowledged wait for the next subscriber.
-     */
-    fun subscribe(): Flow<Delivery<E>>
+    override fun subscribe(): Flow<Delivery<E>>
 
-    /** Removes the effect [id] from the mailbox; `false` when it was not pending. */
-    fun acknowledge(id: EffectId): Boolean
+    override fun acknowledge(id: EffectId): Boolean
 }
 
 /**
@@ -220,6 +202,7 @@ class MailboxConfig<E : Event>(
  * The mailbox: a queue under a short lock, a doorbell for subscribers, and the transient effects
  * pumped to the Store's event flow by one coroutine.
  */
+@Suppress("DEPRECATION") // Implements the published legacy interface as well as PendingEffects.
 internal class MailboxImpl<E : Event>(
     private val config: MailboxConfig<E>,
     scope: CoroutineScope,

@@ -10,7 +10,7 @@ import actron.message.Message
 import actron.message.message
 import actron.message.receiveMessages
 import actron.observability.StoreInstanceId
-import actron.statechart.compose.MailboxEffect
+import actron.statechart.compose.CollectPendingEffects
 import actron.statechart.machine.*
 import actron.timetravel.MachinePersistence
 import androidx.compose.runtime.Composable
@@ -74,7 +74,7 @@ fun CounterUi(store: MachineStore<Counter, Increment, SendPing, Ev>): Int = reme
 
 @Composable
 fun MachineUi(store: MachineStore<Counter, Increment, SendPing, Ev>) {
-    MailboxEffect(store.mailbox) { it.acknowledge() }
+    CollectPendingEffects(store.pendingEffects) { it.acknowledge() }
 }
 
 fun <C : Any, A : Action, CMD : Any, E : Event> ComponentContext.installPublishedMachine(

@@ -50,6 +50,7 @@ import actron.statechart.machine.MachineStore
 import actron.statechart.machine.MachineTime
 import actron.statechart.machine.decisionsOf
 import actron.statechart.machine.effectsOf
+import actron.statechart.machine.pendingEffects
 import actron.statechart.recordTo
 import actron.statechart.test.VirtualMachineClock
 import actron.timetravel.MachineRecorder
@@ -482,7 +483,7 @@ class InspectorTest {
             runCurrent()
             store.dispatch(Act.Loaded(listOf("tom")))
             runCurrent()
-            val job = scope.launch { store.mailbox.subscribe().collect { it.acknowledge() } }
+            val job = scope.launch { store.pendingEffects.subscribe().collect { it.acknowledge() } }
             runCurrent()
             job.cancel()
             store.close()

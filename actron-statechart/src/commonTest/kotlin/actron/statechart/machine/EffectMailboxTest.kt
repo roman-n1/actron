@@ -120,7 +120,7 @@ class EffectMailboxTest {
 
         fun subscribe(ack: Boolean = false): Job =
             executionScope.launch {
-                store.mailbox.subscribe().collect { delivery ->
+                store.pendingEffects.subscribe().collect { delivery ->
                     deliveries += delivery
                     if (ack) delivery.acknowledge()
                 }
@@ -143,7 +143,7 @@ class EffectMailboxTest {
 
             assertEquals(listOf<Ev>(Ev.Toast("hi")), f.events)
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .isEmpty(),
             )
             assertTrue(f.effectEntries().isEmpty(), "a transient effect is not a mailbox matter")
@@ -159,7 +159,7 @@ class EffectMailboxTest {
             runCurrent()
 
             val waiting =
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .single()
             assertEquals(Ev.Navigate("chat"), waiting.event)
             assertEquals(EffectPolicy.Retained(), waiting.policy)
@@ -173,7 +173,7 @@ class EffectMailboxTest {
             assertEquals(waiting.id, delivery.id)
             assertEquals(1, delivery.attempt)
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .single()
                     .handling,
             )
@@ -181,7 +181,7 @@ class EffectMailboxTest {
             assertTrue(delivery.acknowledge())
             assertFalse(delivery.acknowledge(), "acknowledged once")
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .isEmpty(),
             )
             assertEquals(
@@ -218,7 +218,7 @@ class EffectMailboxTest {
             first.cancel()
             runCurrent()
             assertFalse(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .single()
                     .handling,
                 "back to waiting",
@@ -228,7 +228,7 @@ class EffectMailboxTest {
 
             assertEquals(listOf(1, 2), f.deliveries.map { it.attempt })
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .isEmpty(),
             )
             assertEquals(listOf(1, 2), f.effectEntries().filterIsInstance<JournalEntry.EffectHandlingStarted>().map { it.attempt })
@@ -255,7 +255,7 @@ class EffectMailboxTest {
             runCurrent()
             assertEquals(
                 listOf(false),
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .map { it.handling },
                 "one attempt left: it waits for the next subscriber",
             )
@@ -265,7 +265,7 @@ class EffectMailboxTest {
             runCurrent()
 
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .isEmpty(),
                 "the budget of two is spent",
             )
@@ -293,7 +293,7 @@ class EffectMailboxTest {
             fourth.cancel()
             runCurrent()
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .isEmpty(),
             )
             assertEquals(listOf("Exhausted", "Exhausted"), f.effectEntries().filterIsInstance<JournalEntry.EffectDiscarded>().map { it.reason })
@@ -321,20 +321,20 @@ class EffectMailboxTest {
 
             assertEquals(
                 listOf<Ev>(Ev.Navigate("chat"), Ev.Badge(3)),
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .map { it.event },
             )
             val discarded = f.effectEntries().filterIsInstance<JournalEntry.EffectDiscarded>()
             assertEquals(listOf("Superseded", "Superseded"), discarded.map { it.reason })
             assertEquals(
                 EffectPolicy.Latest("badge"),
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .last()
                     .policy,
             )
             assertEquals(
                 "Latest(badge)",
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .last()
                     .policy.name,
             )
@@ -353,7 +353,7 @@ class EffectMailboxTest {
 
             assertEquals(
                 listOf<Ev>(Ev.Navigate("b"), Ev.Navigate("c")),
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .map { it.event },
             )
             assertEquals(listOf("Overflow"), f.effectEntries().filterIsInstance<JournalEntry.EffectDiscarded>().map { it.reason })
@@ -366,7 +366,7 @@ class EffectMailboxTest {
             runCurrent()
             assertEquals(
                 listOf<Ev>(Ev.Navigate("b"), Ev.Navigate("c")),
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .map { it.event },
             )
             assertEquals(2, f.effectEntries().filterIsInstance<JournalEntry.EffectDiscarded>().count { it.reason == "Overflow" })
@@ -390,7 +390,7 @@ class EffectMailboxTest {
             runCurrent()
 
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .isEmpty(),
             )
             assertEquals(listOf("StoreClosed"), f.effectEntries().filterIsInstance<JournalEntry.EffectDiscarded>().map { it.reason })
@@ -412,7 +412,7 @@ class EffectMailboxTest {
 
             val checkpoint = f.store.checkpoint()
 
-            assertEquals(f.store.mailbox.pending, checkpoint.effects)
+            assertEquals(f.store.pendingEffects.pending, checkpoint.effects)
             assertEquals(listOf(Ev.Badge(5)), checkpoint.effects.map { it.event })
             assertTrue(checkpoint.effects.single().handling && checkpoint.effects.single().attempts == 1)
             f.deliveries.last().acknowledge()
@@ -437,7 +437,7 @@ class EffectMailboxTest {
 
             assertEquals(listOf<Ev>(Ev.Navigate("a")), f.events)
             assertTrue(
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .isEmpty(),
             )
             assertEquals(1, f.reported.size)

@@ -151,7 +151,7 @@ class MachineStoreDecisionPublicationTest {
                 runCurrent()
                 assertEquals(
                     listOf(Notice.First, Notice.Second),
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .map { it.event },
                 )
                 assertTrue(f.errors.isEmpty())
@@ -206,7 +206,7 @@ class MachineStoreDecisionPublicationTest {
                 assertEquals(listOf(Notice.First, Notice.Second), delivered)
                 assertEquals(
                     listOf(Notice.First, Notice.Second, Notice.First, Notice.Second),
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .map { it.event },
                 )
             } finally {
@@ -254,7 +254,7 @@ class MachineStoreDecisionPublicationTest {
                 assertEquals(1, f.store.currentState.context)
                 assertEquals(
                     listOf(Notice.First, Notice.Second),
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .map { it.event },
                 )
             } finally {

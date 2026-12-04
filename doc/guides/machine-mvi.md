@@ -26,6 +26,13 @@ the Error state decides whether to retry and which query to use.
 root or in a state. It emits an output after commit without re-entering the state or restarting
 its entry request. A state-local transition takes precedence over a root output handler.
 
+Consume transient events with `store.event`. For a UI effect that should wait for a new
+collector while the Store stays alive, opt into a retained policy and consume
+`store.pendingEffects`, or use
+[`CollectPendingEffects`](../../actron-statechart-compose/README.md#collect-and-acknowledge)
+in Compose. Acknowledge only after handling; redelivery is possible. This is not a
+process-death or exactly-once guarantee.
+
 For cross-screen time travel, add the optional [Decompose session adapter](../../actron-decompose-session/README.md).
 Machine serialization cannot infer navigation or reverse server mutations: routing must participate
 through Decompose's serializers and resumed commands must be safe to restart.

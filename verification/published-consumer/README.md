@@ -29,9 +29,9 @@ For JVM, variant metadata and actual class files must target Java 11, independen
 running Gradle. This catches a default-JVM-target problem that source-project tests can hide.
 
 `app` consumes production modules only. Core, statechart and observability are intentionally
-transitive dependencies; common code calls their APIs and compiles Compose ViewStore/Mailbox
-usage and the checkpoint persistence boundary without debugger dependencies. The JVM smoke executes StateChart MachineStores, command-handler messages, the message bus
-and a logging plugin. CI builds with JDK 17 and executes the JVM smoke with a real JDK 11, so
+transitive dependencies. Common code compiles Compose `ViewStore`, pending-effect collection,
+and checkpoint persistence without debugger dependencies. The JVM smoke executes StateChart
+MachineStores, command-handler messages, the message bus, and a logging plugin. CI builds with JDK 17 and executes the JVM smoke with a real JDK 11, so
 target-11 bytecode calling newer Java APIs is detected. Locally set
 `ACTRON_CONSUMER_JAVA11_HOME=/path/to/jdk-11` to do the same; otherwise the local smoke uses the
 Gradle runtime and reports that limitation. `tooling` separately compiles MachineTestDriver, actron-test helpers and

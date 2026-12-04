@@ -40,6 +40,7 @@ import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineSnapshot
 import actron.statechart.machine.MachineStore
 import actron.statechart.machine.MailboxConfig
+import actron.statechart.machine.pendingEffects
 import actron.statechart.recordTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -538,7 +539,7 @@ internal suspend fun runBatch(
             subscriberJobs += scope.launch { store.state.collect { check(it.context.messages.size <= CONTEXT_MESSAGES) } }
             subscriberJobs +=
                 scope.launch {
-                    store.mailbox.subscribe().collect {
+                    store.pendingEffects.subscribe().collect {
                         delay(2)
                         it.acknowledge()
                     }
@@ -559,7 +560,7 @@ internal suspend fun runBatch(
                         inFlight[index].update { it - 1 }
                     }
                 }
-                mailboxHigh = maxOf(mailboxHigh, store.mailbox.pending.size)
+                mailboxHigh = maxOf(mailboxHigh, store.pendingEffects.pending.size)
                 corePendingHigh = maxOf(corePendingHigh, (store as StoreInternalApi<MachineSnapshot<History>, Message, Render>).awaitIdle(Duration.ZERO).inputs)
             }
             retainedHigh = maxOf(retainedHigh, journal.retained)
@@ -569,7 +570,7 @@ internal suspend fun runBatch(
                 subscriberJobs[index * 2 + 1].cancelAndJoin()
                 subscriberJobs[index * 2 + 1] =
                     scope.launch {
-                        stores[index].mailbox.subscribe().collect {
+                        stores[index].pendingEffects.subscribe().collect {
                             delay(2)
                             it.acknowledge()
                         }
@@ -599,8 +600,8 @@ internal suspend fun runBatch(
             ?.let { observe("payload-$index", it) }
         val pending = (store as StoreInternalApi<MachineSnapshot<History>, Message, Render>).awaitIdle(1.seconds)
         pendingAfterClose += pending.inputs
-        mailboxAfterClose += store.mailbox.pending.size
-        check(pending.isIdle && store.mailbox.pending.isEmpty())
+        mailboxAfterClose += store.pendingEffects.pending.size
+        check(pending.isIdle && store.pendingEffects.pending.isEmpty())
     }
     check(commands.value == 0 && storage.outputs.value == 0)
     check(owner.children.none() && writerOwner.children.none())

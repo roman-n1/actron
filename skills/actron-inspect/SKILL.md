@@ -30,6 +30,11 @@ inspect them locally and avoid putting raw payloads into public issues or logs.
 - **Unfinished work:** inspect executor checkpoints (commands, timers, scopes, queues and
   pending effects), not only context. Consult recovery policies before claiming a command
   will restart, reuse a result or be skipped. Never silently replay a real external write.
+- **Effect delivery:** read `store.pendingEffects.pending` for the live Store's waiting or
+  in-flight effects; use the journal to distinguish enqueueing, a handling attempt, acknowledgement and
+  discard. A new delivery attempt does not establish that an earlier handler
+  failed to perform its external action. Pending effects are not proof of durable delivery
+  across process death.
 - **Cross-machine causality:** use group recordings or `actron-diagnostics` causal traces.
   Ordinary log timestamps alone do not establish causal order. Optional exporter adapters
   belong in their backend modules, not the core model.

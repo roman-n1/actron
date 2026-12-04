@@ -17,6 +17,7 @@ import actron.statechart.machine.MachineSnapshot
 import actron.statechart.machine.MachineStore
 import actron.statechart.machine.MailboxConfig
 import actron.statechart.machine.PendingEffect
+import actron.statechart.machine.pendingEffects
 import actron.statechart.machine.resumeMachineStore
 import actron.test.StoreRecorder
 import actron.test.createRecorder
@@ -165,10 +166,10 @@ class MachineTestDriver<C : Any, A : Action, CMD : Any, E : Event>(
     fun receiveEvent(predicate: (E) -> Boolean): E = recorder.receiveEvent(predicate)
 
     /** The effects waiting in the mailbox or being handled unacknowledged. */
-    val pendingEffects: List<PendingEffect<E>> get() = store.mailbox.pending
+    val pendingEffects: List<PendingEffect<E>> get() = store.pendingEffects.pending
 
     /** Acknowledges the retained effect [id]; `false` when it was not pending. */
-    fun acknowledge(id: EffectId): Boolean = store.mailbox.acknowledge(id)
+    fun acknowledge(id: EffectId): Boolean = store.pendingEffects.acknowledge(id)
 
     /**
      * Fails unless [ids] are exactly the active nodes of the snapshot.
