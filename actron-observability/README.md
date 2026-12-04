@@ -39,7 +39,7 @@ builds the inspector and the replay on; this module is the journal only.
   group (`BridgeSent` with the request a reply was decided from as its `cause`,
   `BridgeReceived`, `BridgeDropped` for a message the store it was delivered to closed without
   deciding, with the message's sender and effect), for the
-  effect mailbox (`EffectQueued`, `EffectHandlingStarted`, `EffectAcknowledged`, `EffectDiscarded`),
+  pending-effect delivery (`EffectQueued`, `EffectHandlingStarted`, `EffectAcknowledged`, `EffectDiscarded`),
   for inputs of external sources (`ExternalReceived`), for a group's cut (`CheckpointCreated`,
   a record of the session itself through `session.publish(entry)`) and for a store closed with
   commands unfinished (`CommandsAbandoned`).

@@ -6,6 +6,7 @@ import actron.statechart.compose.MailboxFixture.Act
 import actron.statechart.compose.MailboxFixture.Ev
 import actron.statechart.machine.Delivery
 import actron.statechart.machine.EffectId
+import actron.statechart.machine.pendingEffects
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.CompletableDeferred
@@ -22,10 +23,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * `MailboxEffect` ties a mailbox subscription to a composition: a delivery reaches the block and
+ * `CollectPendingEffects` ties a mailbox subscription to a composition: a delivery reaches the block and
  * leaves the mailbox on acknowledgement, what was queued before the composition entered is
  * delivered when it enters, a composition that leaves mid-handling hands the effect to the next
  * one as attempt 2, the latest block is used, a throwing block fails the composition and the
@@ -48,13 +50,40 @@ class MailboxEffectTest {
     }
 
     @Test
+    @Suppress("DEPRECATION") // Verify the old public entry points still use the same pending effects.
+    fun legacyCollectorHandlesTheSamePendingEffects() =
+        runTest(testDispatcher) {
+            val fixture = Fixture(this)
+            try {
+                val store = fixture.store
+                assertSame(store.mailbox, store.pendingEffects)
+                store.dispatch(Act.Navigate("legacy"))
+                runCurrent()
+                assertEquals(
+                    Ev.Navigate("legacy"),
+                    store.pendingEffects.pending
+                        .single()
+                        .event,
+                )
+
+                withComposeHarness {
+                    compose { MailboxEffect(store.mailbox) { it.acknowledge() } }
+                    pumpFrame()
+                    assertTrue(store.pendingEffects.pending.isEmpty())
+                }
+            } finally {
+                fixture.store.closeAndJoin()
+            }
+        }
+
+    @Test
     fun replacingMailboxCancelsOldHandlingAndRetainsItsDeliveryForRetry() =
         runTest(testDispatcher) {
             val old = Fixture(this)
             val next = Fixture(this)
             val cancelled = CompletableDeferred<Unit>()
             val received = mutableListOf<Delivery<Ev>>()
-            val selectedMailbox = mutableStateOf(old.store.mailbox)
+            val selectedMailbox = mutableStateOf(old.store.pendingEffects)
             val callback =
                 mutableStateOf<suspend (Delivery<Ev>) -> Unit>({
                     try {
@@ -65,17 +94,17 @@ class MailboxEffectTest {
                 })
             try {
                 withComposeHarness {
-                    compose { MailboxEffect(selectedMailbox.value, callback.value) }
+                    compose { CollectPendingEffects(selectedMailbox.value, callback.value) }
                     pumpFrame()
                     old.store.dispatch(Act.Navigate("old"))
                     next.store.dispatch(Act.Navigate("next"))
                     pumpFrame()
                     assertTrue(
-                        old.store.mailbox.pending
+                        old.store.pendingEffects.pending
                             .single()
                             .handling,
                     )
-                    selectedMailbox.value = next.store.mailbox
+                    selectedMailbox.value = next.store.pendingEffects
                     callback.value = {
                         received += it
                         it.acknowledge()
@@ -83,21 +112,21 @@ class MailboxEffectTest {
                     pumpFrame()
                     assertTrue(cancelled.isCompleted)
                     assertFalse(
-                        old.store.mailbox.pending
+                        old.store.pendingEffects.pending
                             .single()
                             .handling,
                     )
                     assertEquals(listOf<Ev>(Ev.Navigate("next")), received.map { it.event })
                     assertTrue(
-                        next.store.mailbox.pending
+                        next.store.pendingEffects.pending
                             .isEmpty(),
                     )
-                    selectedMailbox.value = old.store.mailbox
+                    selectedMailbox.value = old.store.pendingEffects
                     pumpFrame()
                     assertEquals(listOf<Ev>(Ev.Navigate("next"), Ev.Navigate("old")), received.map { it.event })
                     assertEquals(listOf(1, 2), received.map { it.attempt })
                     assertTrue(
-                        old.store.mailbox.pending
+                        old.store.pendingEffects.pending
                             .isEmpty(),
                     )
                 }
@@ -122,7 +151,7 @@ class MailboxEffectTest {
                 })
             try {
                 withComposeHarness {
-                    compose { MailboxEffect(f.store.mailbox, callback.value) }
+                    compose { CollectPendingEffects(f.store.pendingEffects, callback.value) }
                     pumpFrame()
                     f.store.dispatch(Act.Navigate("first"))
                     pumpFrame()
@@ -133,7 +162,7 @@ class MailboxEffectTest {
                     pumpFrame()
                     assertEquals(listOf("first-start"), handled)
                     assertTrue(
-                        f.store.mailbox.pending
+                        f.store.pendingEffects.pending
                             .single()
                             .handling,
                     )
@@ -141,14 +170,14 @@ class MailboxEffectTest {
                     pumpFrame()
                     assertEquals(listOf("first-start", "first-end"), handled)
                     assertTrue(
-                        f.store.mailbox.pending
+                        f.store.pendingEffects.pending
                             .isEmpty(),
                     )
                     f.store.dispatch(Act.Navigate("second"))
                     pumpFrame()
                     assertEquals(listOf("first-start", "first-end", "second"), handled)
                     assertTrue(
-                        f.store.mailbox.pending
+                        f.store.pendingEffects.pending
                             .isEmpty(),
                     )
                 }
@@ -165,7 +194,7 @@ class MailboxEffectTest {
 
             withComposeHarness {
                 compose {
-                    MailboxEffect(f.store.mailbox) {
+                    CollectPendingEffects(f.store.pendingEffects) {
                         received += it
                         it.acknowledge()
                     }
@@ -179,9 +208,9 @@ class MailboxEffectTest {
                 assertEquals(listOf<Ev>(Ev.Navigate("chat/7")), received.map { it.event })
                 assertEquals(1, received.single().attempt)
                 assertTrue(
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .isEmpty(),
-                    "acknowledged: ${f.store.mailbox.pending}",
+                    "acknowledged: ${f.store.pendingEffects.pending}",
                 )
             }
             f.store.close()
@@ -194,12 +223,12 @@ class MailboxEffectTest {
             f.store.dispatch(Act.Navigate("chat/7"))
             f.store.dispatch(Act.Navigate("chat/8"))
             runCurrent()
-            assertEquals(2, f.store.mailbox.pending.size, "the mailbox keeps what no one collects yet")
+            assertEquals(2, f.store.pendingEffects.pending.size, "the mailbox keeps what no one collects yet")
 
             val received = mutableListOf<Delivery<Ev>>()
             withComposeHarness {
                 compose {
-                    MailboxEffect(f.store.mailbox) {
+                    CollectPendingEffects(f.store.pendingEffects) {
                         received += it
                         it.acknowledge()
                     }
@@ -208,7 +237,7 @@ class MailboxEffectTest {
 
                 assertEquals(listOf<Ev>(Ev.Navigate("chat/7"), Ev.Navigate("chat/8")), received.map { it.event }, "oldest first")
                 assertTrue(
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .isEmpty(),
                 )
             }
@@ -224,7 +253,7 @@ class MailboxEffectTest {
 
             withComposeHarness {
                 compose {
-                    MailboxEffect(f.store.mailbox) {
+                    CollectPendingEffects(f.store.pendingEffects) {
                         first += it
                         awaitCancellation()
                     }
@@ -235,7 +264,7 @@ class MailboxEffectTest {
                 assertEquals(1, first.size)
                 assertEquals(1, first.single().attempt)
                 assertTrue(
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .single()
                         .handling,
                     "the first composition holds it",
@@ -244,7 +273,7 @@ class MailboxEffectTest {
                 // The screen is recreated while the effect is being handled: a new composition, a
                 // new subscription; the old one acknowledged nothing.
                 compose {
-                    MailboxEffect(f.store.mailbox) {
+                    CollectPendingEffects(f.store.pendingEffects) {
                         second += it
                         it.acknowledge()
                     }
@@ -255,7 +284,7 @@ class MailboxEffectTest {
                 assertEquals(listOf(first.single().id), second.map { it.id }, "the same effect")
                 assertEquals(2, second.single().attempt)
                 assertTrue(
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .isEmpty(),
                 )
             }
@@ -278,7 +307,7 @@ class MailboxEffectTest {
                 f.store.dispatch(Act.Navigate("chat/7"))
                 repeat(3) {
                     compose {
-                        MailboxEffect(f.store.mailbox) {
+                        CollectPendingEffects(f.store.pendingEffects) {
                             taken += it
                             awaitCancellation()
                         }
@@ -287,7 +316,7 @@ class MailboxEffectTest {
                 }
                 assertEquals(listOf(1, 2), taken.map { it.attempt }, "two subscribers took it and left; the third got nothing")
                 assertTrue(
-                    f.store.mailbox.pending
+                    f.store.pendingEffects.pending
                         .isEmpty(),
                     "discarded as Exhausted",
                 )
@@ -303,14 +332,14 @@ class MailboxEffectTest {
 
             withComposeHarness {
                 compose {
-                    MailboxEffect(f.store.mailbox) {
+                    CollectPendingEffects(f.store.pendingEffects) {
                         handledBy += "first"
                         it.acknowledge()
                     }
                 }
                 pumpFrame()
                 recompose {
-                    MailboxEffect(f.store.mailbox) {
+                    CollectPendingEffects(f.store.pendingEffects) {
                         handledBy += "second"
                         it.acknowledge()
                     }
@@ -335,14 +364,14 @@ class MailboxEffectTest {
             val failure =
                 assertFailsWith<IllegalStateException> {
                     withComposeHarness {
-                        compose { MailboxEffect(f.store.mailbox) { error("the screen could not navigate") } }
+                        compose { CollectPendingEffects(f.store.pendingEffects) { error("the screen could not navigate") } }
                         pumpFrame()
                     }
                 }
             assertEquals("the screen could not navigate", failure.message)
 
             val pending =
-                f.store.mailbox.pending
+                f.store.pendingEffects.pending
                     .single()
             assertEquals(1, pending.attempts, "the attempt counted against the budget")
             assertFalse(pending.handling, "released for the next subscriber")

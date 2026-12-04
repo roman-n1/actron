@@ -309,7 +309,7 @@ returned string is stored.
 
 ```kotlin
 val persistence = machinePersistence(machine)
-val saved = persistence.save(store) // suspend: captures through the executor mailbox
+val saved = persistence.save(store) // suspend: captures through the executor input queue
 // Persist saved using the application's storage. Close the old store when replacing it.
 val restored = persistence.resume(saved, handler, scope)
 restored.start()
@@ -367,8 +367,8 @@ changes to the member schema require application migration or an explicit fresh-
 
 ### Invoked parent and child
 
-`InvokedMachineStore` runs an `InvokedMachine` through one mailbox and commits its parent and
-child snapshot atomically. Persistence captures both executors through that same mailbox:
+`InvokedMachineStore` runs an `InvokedMachine` through one input queue and commits its parent and
+child snapshot atomically. Persistence captures both executors through that same queue:
 
 ```kotlin
 val store = InvokedMachineStore(composition, initialContext, parentHandler, childHandler, scope)
@@ -386,8 +386,9 @@ shallow/deep history, ownership, queued work and remaining timer delays. It rest
 commands according to each side's recovery strategy, without executing entry hooks again.
 Child results are qualified by their owner, so late replies from an old child cannot reach a
 replacement. Parent/child feedback settles before any command from the decision starts.
-Parent events are available through `event` and `mailbox`; child events route inside the
-composition. Persistence still rejects unacknowledged effects and undelivered terminal outcomes.
+Parent transient events are available through `event` and retained effects through
+`pendingEffects` (import `actron.statechart.machine.pendingEffects`). Child events route
+inside the composition. Persistence still rejects unacknowledged effects and undelivered terminal outcomes.
 
 The pure data API remains available: `save(checkpoint)`, `restore(saved)` and
 `composition.decide(checkpoint.snapshot, input)`. `InvocationCheckpoint` and `ChildCheckpoint`

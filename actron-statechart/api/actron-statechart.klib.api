@@ -212,12 +212,20 @@ abstract fun interface actron.statechart.machine/CutListener { // actron.statech
     abstract fun onCut(actron.statechart.machine/GroupCheckpoint) // actron.statechart.machine/CutListener.onCut|onCut(actron.statechart.machine.GroupCheckpoint){}[0]
 }
 
-abstract interface <#A: actron.core/Event> actron.statechart.machine/EffectMailbox { // actron.statechart.machine/EffectMailbox|null[0]
+abstract interface <#A: actron.core/Event> actron.statechart.machine/EffectMailbox : actron.statechart.machine/PendingEffects<#A> { // actron.statechart.machine/EffectMailbox|null[0]
     abstract val pending // actron.statechart.machine/EffectMailbox.pending|{}pending[0]
         abstract fun <get-pending>(): kotlin.collections/List<actron.statechart.machine/PendingEffect<#A>> // actron.statechart.machine/EffectMailbox.pending.<get-pending>|<get-pending>(){}[0]
 
     abstract fun acknowledge(actron.statechart.machine/EffectId): kotlin/Boolean // actron.statechart.machine/EffectMailbox.acknowledge|acknowledge(actron.statechart.machine.EffectId){}[0]
     abstract fun subscribe(): kotlinx.coroutines.flow/Flow<actron.statechart.machine/Delivery<#A>> // actron.statechart.machine/EffectMailbox.subscribe|subscribe(){}[0]
+}
+
+abstract interface <#A: actron.core/Event> actron.statechart.machine/PendingEffects { // actron.statechart.machine/PendingEffects|null[0]
+    abstract val pending // actron.statechart.machine/PendingEffects.pending|{}pending[0]
+        abstract fun <get-pending>(): kotlin.collections/List<actron.statechart.machine/PendingEffect<#A>> // actron.statechart.machine/PendingEffects.pending.<get-pending>|<get-pending>(){}[0]
+
+    abstract fun acknowledge(actron.statechart.machine/EffectId): kotlin/Boolean // actron.statechart.machine/PendingEffects.acknowledge|acknowledge(actron.statechart.machine.EffectId){}[0]
+    abstract fun subscribe(): kotlinx.coroutines.flow/Flow<actron.statechart.machine/Delivery<#A>> // actron.statechart.machine/PendingEffects.subscribe|subscribe(){}[0]
 }
 
 abstract interface <#A: in actron.core/Event> actron.statechart.machine/EffectListener { // actron.statechart.machine/EffectListener|null[0]
@@ -4235,6 +4243,11 @@ final object actron.statechart/ChartInitialization : actron.core/Action { // act
     final fun hashCode(): kotlin/Int // actron.statechart/ChartInitialization.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // actron.statechart/ChartInitialization.toString|toString(){}[0]
 }
+
+final val actron.statechart.machine/pendingEffects // actron.statechart.machine/pendingEffects|@actron.statechart.machine.InvokedMachineStore<*,*,*,0:0,*,*,*,*>{0§<actron.core.Event>}pendingEffects[0]
+    final fun <#A1: actron.core/Event> (actron.statechart.machine/InvokedMachineStore<*, *, *, #A1, *, *, *, *>).<get-pendingEffects>(): actron.statechart.machine/PendingEffects<#A1> // actron.statechart.machine/pendingEffects.<get-pendingEffects>|<get-pendingEffects>@actron.statechart.machine.InvokedMachineStore<*,*,*,0:0,*,*,*,*>(){0§<actron.core.Event>}[0]
+final val actron.statechart.machine/pendingEffects // actron.statechart.machine/pendingEffects|@actron.statechart.machine.MachineStore<*,*,*,0:0>{0§<actron.core.Event>}pendingEffects[0]
+    final fun <#A1: actron.core/Event> (actron.statechart.machine/MachineStore<*, *, *, #A1>).<get-pendingEffects>(): actron.statechart.machine/PendingEffects<#A1> // actron.statechart.machine/pendingEffects.<get-pendingEffects>|<get-pendingEffects>@actron.statechart.machine.MachineStore<*,*,*,0:0>(){0§<actron.core.Event>}[0]
 
 final fun (actron.statechart/StateChartDefinition).actron.statechart/activeLeaves(actron.statechart/StateConfiguration): kotlin.collections/List<actron.statechart/StateId> // actron.statechart/activeLeaves|activeLeaves@actron.statechart.StateChartDefinition(actron.statechart.StateConfiguration){}[0]
 final fun (actron.statechart/StateChartDefinition).actron.statechart/analyzeReachability(kotlin/Int = ..., kotlin/Int = ...): actron.statechart/ReachabilityAnalysis // actron.statechart/analyzeReachability|analyzeReachability@actron.statechart.StateChartDefinition(kotlin.Int;kotlin.Int){}[0]

@@ -22,10 +22,12 @@ R8 configuration or device lifecycle.
 - Map expected repository failures to typed actions and propagate cancellation.
   Configure an exception handler at Store creation for unexpected failures. Avoid
   blocking I/O in decision rules or Store hooks.
-- Register transient event observers before startup if startup can emit. Use
-  retained effects for UI delivery across component recreation. Keep business
-  intent in storage for delivery across process death. Close the owner on teardown
-  and use `closeAndJoin` from a surviving scope when a replacement must wait.
+- Register transient event observers before startup if startup can emit. For UI
+  delivery across component recreation with a live Store, configure retained effects
+  and consume `store.pendingEffects` with acknowledgement, using
+  [`CollectPendingEffects`](../../actron-statechart-compose/README.md#collect-and-acknowledge)
+  in Compose. Keep business intent in storage for delivery across process death.
+  Close the owner on teardown and use `closeAndJoin` from a surviving scope when a replacement must wait.
 - If restoring a checkpoint, version the application payload and machine definition.
   Explicitly handle incompatible or corrupt snapshots. A read-only screen can
   reload from its repository. Durable pending operations require reconciliation.

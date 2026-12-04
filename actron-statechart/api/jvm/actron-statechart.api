@@ -2156,7 +2156,7 @@ public final class actron/statechart/machine/EffectListener$DefaultImpls {
 	public static fun onQueued (Lactron/statechart/machine/EffectListener;Lactron/core/InputAttribution;Lactron/statechart/machine/PendingEffect;)V
 }
 
-public abstract interface class actron/statechart/machine/EffectMailbox {
+public abstract interface class actron/statechart/machine/EffectMailbox : actron/statechart/machine/PendingEffects {
 	public abstract fun acknowledge-Y2jtWgQ (J)Z
 	public abstract fun getPending ()Ljava/util/List;
 	public abstract fun subscribe ()Lkotlinx/coroutines/flow/Flow;
@@ -3214,6 +3214,17 @@ public final class actron/statechart/machine/PendingEffect {
 	public final fun getPolicy ()Lactron/statechart/machine/EffectPolicy;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class actron/statechart/machine/PendingEffects {
+	public abstract fun acknowledge-Y2jtWgQ (J)Z
+	public abstract fun getPending ()Ljava/util/List;
+	public abstract fun subscribe ()Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class actron/statechart/machine/PendingEffectsKt {
+	public static final fun getPendingEffects (Lactron/statechart/machine/InvokedMachineStore;)Lactron/statechart/machine/PendingEffects;
+	public static final fun getPendingEffects (Lactron/statechart/machine/MachineStore;)Lactron/statechart/machine/PendingEffects;
 }
 
 public final class actron/statechart/machine/RecoveryContract {

@@ -340,7 +340,7 @@ class InvocationStorePersistenceTest {
             val store = InvokedMachineStore(machine, Parent.Idle(), CommandHandler { _, _ -> awaitCancellation() }, CommandHandler { _, _ -> awaitCancellation() }, backgroundScope, mailbox = MailboxConfig(policy = { EffectPolicy.Retained() }))
             store.dispatch(Act.Open)
             testScheduler.runCurrent()
-            assertEquals(1, store.mailbox.pending.size)
+            assertEquals(1, store.pendingEffects.pending.size)
             assertFailsWith<IllegalArgumentException> { invocationPersistence(machine).save(store) }
             store.close()
             assertFailsWith<IllegalStateException> { store.checkpoint() }
