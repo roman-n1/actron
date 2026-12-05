@@ -77,6 +77,13 @@ kotlin {
             api(project(":actron-statechart"))
             api(libs.serialization.json)
         }
+        androidMain.dependencies {
+            api("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.10.0")
+        }
+        getByName("androidHostTest").dependencies {
+            implementation("androidx.activity:activity:1.13.0")
+            implementation("org.robolectric:robolectric:4.18.1")
+        }
         commonTest.dependencies {
             implementation(project(":actron-test"))
             implementation(libs.kotlin.test)
