@@ -110,7 +110,7 @@ causality mismatches. Seeking restores recorded checkpoints; verification remain
 ## Dependency
 
 ```kotlin
-implementation("io.github.roman-n1:actron-timetravel:1.0.0-beta.1")
+implementation("io.github.roman-n1:actron-timetravel:1.0.0-beta.3")
 ```
 
 The module brings `actron-statechart` and `actron-persistence` with it; see the

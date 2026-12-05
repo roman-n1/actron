@@ -57,7 +57,7 @@ the segment layout `JOURNAL_FILE_FORMAT_VERSION` 1; every recording is `Capabili
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.roman-n1:actron-statechart:1.0.0-beta.1")
+            implementation("io.github.roman-n1:actron-statechart:1.0.0-beta.3")
         }
     }
     compilerOptions {
