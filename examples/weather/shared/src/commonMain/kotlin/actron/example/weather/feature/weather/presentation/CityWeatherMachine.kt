@@ -3,6 +3,13 @@ package actron.example.weather.feature.weather.presentation
 import actron.core.Action
 import actron.core.Event
 import actron.example.weather.core.domain.City
+import actron.example.weather.core.mvi.NoEvent
+import actron.example.weather.feature.currentweather.presentation.CurrentWeatherAction
+import actron.example.weather.feature.currentweather.presentation.CurrentWeatherState
+import actron.example.weather.feature.hourlyforecast.presentation.HourlyForecastAction
+import actron.example.weather.feature.hourlyforecast.presentation.HourlyForecastState
+import actron.example.weather.feature.weatheradvice.presentation.WeatherAdviceAction
+import actron.example.weather.feature.weatheradvice.presentation.WeatherAdviceState
 import actron.statechart.machine.*
 import kotlinx.serialization.Serializable
 
@@ -54,4 +61,35 @@ object CityWeatherMachine {
                 on<WeatherScreenAction.Refresh> { reenter() }
             }
         }
+
+    /** Connects the screen's outputs to its children; each child decides how to handle its action. */
+    internal fun routeEvents(
+        group: MachineGroup,
+        screenMember: MachineGroup.Member<WeatherScreenState, WeatherScreenAction, Unit, WeatherScreenEvent>,
+        currentMember: MachineGroup.Member<CurrentWeatherState, CurrentWeatherAction, Unit, NoEvent>,
+        hourlyMember: MachineGroup.Member<HourlyForecastState, HourlyForecastAction, Unit, NoEvent>,
+        adviceMember: MachineGroup.Member<WeatherAdviceState, WeatherAdviceAction, Unit, NoEvent>,
+    ) {
+        group.route(from = screenMember, to = currentMember, map = { event: WeatherScreenEvent, carry ->
+            when (event) {
+                WeatherScreenEvent.RefreshChildren -> carry(CurrentWeatherAction.Refresh)
+                else -> Unit
+            }
+        })
+        group.route(from = screenMember, to = hourlyMember, map = { event: WeatherScreenEvent, carry ->
+            when (event) {
+                WeatherScreenEvent.RefreshChildren -> carry(HourlyForecastAction.Refresh)
+                WeatherScreenEvent.RetryForecastRequested -> carry(HourlyForecastAction.Retry)
+                else -> Unit
+            }
+        })
+        group.route(from = screenMember, to = adviceMember, map = { event: WeatherScreenEvent, carry ->
+            when (event) {
+                WeatherScreenEvent.RefreshChildren -> carry(WeatherAdviceAction.Refresh)
+                WeatherScreenEvent.RetryAdviceRequested -> carry(WeatherAdviceAction.Retry)
+                WeatherScreenEvent.DismissAdviceRequested -> carry(WeatherAdviceAction.Dismiss)
+                else -> Unit
+            }
+        })
+    }
 }
