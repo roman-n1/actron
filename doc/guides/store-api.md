@@ -176,7 +176,7 @@ It keeps surrounding helper layers intentionally small, so dependencies and feat
 ## Installation
 
 ```kt
-implementation("io.github.roman-n1:actron-statechart:1.0.0-beta.1")
+implementation("io.github.roman-n1:actron-statechart:1.0.0-beta.3")
 ```
 
 ## Usage
@@ -754,7 +754,7 @@ If you want state collection not to start the Store automatically, set `autoStar
 You can use Store's `.state` (StateFlow), `.event` (Flow), and `.dispatch()` directly, but we provide a mechanism for Compose.
 
 ```kt
-implementation("io.github.roman-n1:actron-compose:1.0.0-beta.1")
+implementation("io.github.roman-n1:actron-compose:1.0.0-beta.3")
 ```
 
 Create an instance of the `ViewStore` from a *Store* using the `rememberViewStore()` function.
@@ -1092,7 +1092,7 @@ fun CounterStore(
 Add `:actron-test` to your test source set to use Actron's test helpers.
 
 ```kt
-commonTestImplementation("io.github.roman-n1:actron-test:1.0.0-beta.1")
+commonTestImplementation("io.github.roman-n1:actron-test:1.0.0-beta.3")
 ```
 
 Use `dispatchAndAwait(action)` to dispatch an *Action* and suspend until the *Store* finishes processing it. It waits for startup (when needed), the matching `action {}` handler, and the resulting synchronous state transition work, but not for additional work launched with `launch {}`.
