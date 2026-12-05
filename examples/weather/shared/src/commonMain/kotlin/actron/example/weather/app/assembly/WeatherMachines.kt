@@ -16,6 +16,7 @@ import actron.example.weather.feature.currentweather.presentation.toRequestState
 import actron.example.weather.feature.hourlyforecast.presentation.HourlyForecastAction
 import actron.example.weather.feature.hourlyforecast.presentation.HourlyForecastState
 import actron.example.weather.feature.hourlyforecast.presentation.toRequestState
+import actron.example.weather.feature.weather.presentation.CityWeatherMachine
 import actron.example.weather.feature.weather.presentation.WeatherContext
 import actron.example.weather.feature.weather.presentation.WeatherScreenAction
 import actron.example.weather.feature.weather.presentation.WeatherScreenEvent
@@ -64,27 +65,7 @@ class WeatherMachines(
         }).stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = WeatherContext(city))
 
     init {
-        group.route(from = screenMember, to = currentMember, map = { event: WeatherScreenEvent, carry ->
-            when (event) {
-                WeatherScreenEvent.RefreshChildren -> carry(CurrentWeatherAction.Refresh)
-                else -> Unit
-            }
-        })
-        group.route(from = screenMember, to = hourlyMember, map = { event: WeatherScreenEvent, carry ->
-            when (event) {
-                WeatherScreenEvent.RefreshChildren -> carry(HourlyForecastAction.Refresh)
-                WeatherScreenEvent.RetryForecastRequested -> carry(HourlyForecastAction.Retry)
-                else -> Unit
-            }
-        })
-        group.route(from = screenMember, to = adviceMember, map = { event: WeatherScreenEvent, carry ->
-            when (event) {
-                WeatherScreenEvent.RefreshChildren -> carry(WeatherAdviceAction.Refresh)
-                WeatherScreenEvent.RetryAdviceRequested -> carry(WeatherAdviceAction.Retry)
-                WeatherScreenEvent.DismissAdviceRequested -> carry(WeatherAdviceAction.Dismiss)
-                else -> Unit
-            }
-        })
+        CityWeatherMachine.routeEvents(group, screenMember, currentMember, hourlyMember, adviceMember)
     }
 
     fun start() =

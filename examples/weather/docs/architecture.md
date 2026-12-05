@@ -111,6 +111,8 @@ without commands or timers before their own routed Refresh starts loading:
 | `hourly-forecast` | HourlyForecastAction.Refresh / Retry / Loaded / Failed | Calls HourlyForecastRepository.load |
 | `weather-advice` | WeatherAdviceAction.Refresh / Retry / Dismiss / Loaded / Failed | Loads weather and computes advice |
 
+[CityWeatherMachine](../shared/src/commonMain/kotlin/actron/example/weather/feature/weather/presentation/CityWeatherMachine.kt)
+keeps the typed routes next to the screen's actions, events and state transitions.
 The three routes map the same parent event to three different action types. The children know
 neither the screen nor one another. Current and Hourly each have Ready/Loading/Success/Error;
 Refresh works from all four states. Hourly also accepts its own Retry from each state.

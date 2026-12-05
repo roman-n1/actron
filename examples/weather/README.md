@@ -33,11 +33,11 @@ Start with search. It shows the whole loop without the forecast, platform hosts 
    Actron doesn't own navigation.
 
 [How Weather uses Actron](docs/architecture.md) explains the execution and lifecycle contracts.
-Read [WeatherMachines](shared/src/commonMain/kotlin/actron/example/weather/app/assembly/WeatherMachines.kt)
-next for typed `MachineGroup` routes between the weather screen and its child machines.
-In [CityWeatherMachine](shared/src/commonMain/kotlin/actron/example/weather/feature/weather/presentation/CityWeatherMachine.kt),
-`on<WeatherScreenAction.Refresh> { reenter() }` keeps the city but runs `onEnter` again,
-which emits `RefreshChildren` to those routes.
+Read [CityWeatherMachine](shared/src/commonMain/kotlin/actron/example/weather/feature/weather/presentation/CityWeatherMachine.kt)
+for the weather screen's states, actions, events, and typed routes. Its `Refresh` action re-enters
+the current state, and `onEnter` emits `RefreshChildren` to current weather, hourly forecast,
+and weather advice. [WeatherMachines](shared/src/commonMain/kotlin/actron/example/weather/app/assembly/WeatherMachines.kt)
+installs the stores and connects those routes before startup.
 
 ## Concise machine setup
 
