@@ -85,3 +85,8 @@ a persistent `StateSaver`; the in-memory retained saver does not survive it.
 to the composition lifetime. Use it when a machine may process actions on a worker dispatcher
 but Compose state must be updated on Main. The host must provide Main and create the composition
 on its platform UI thread. See the [MVI threading contract](../doc/guides/machine-mvi.md).
+
+
+For an Android ViewModel whose Store must restore after process death, use
+[`savedScreenStore` from actron-persistence](../actron-persistence/README.md#android-saved-state-without-decompose).
+The in-memory `rememberStateSaver()` is for configuration changes only.
