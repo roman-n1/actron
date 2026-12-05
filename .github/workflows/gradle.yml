@@ -8,8 +8,6 @@
 name: Java CI with Gradle
 
 on:
-  push:
-    branches: [ "main" ]
   # Every pull request, whatever its base: a PR stacked on another PR's branch is checked too.
   pull_request:
   workflow_call:

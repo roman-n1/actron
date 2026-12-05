@@ -1,8 +1,6 @@
 name: Published consumer
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 permissions:
   contents: read
