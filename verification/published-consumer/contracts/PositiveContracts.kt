@@ -48,7 +48,9 @@ sealed interface ContractState {
         val items: List<String>,
     ) : ContractState
 
-    data class Active(override val query: String) : ContractState
+    data class Active(
+        override val query: String,
+    ) : ContractState
 }
 
 sealed interface ContractAction : actron.core.Action {
