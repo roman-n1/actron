@@ -15,7 +15,7 @@ concurrency:
 jobs:
   android-compose-lifecycle:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: gradle/actions/wrapper-validation@v5
@@ -43,6 +43,7 @@ jobs:
             ./gradlew :actron-compose:connectedAndroidDeviceTest :weather:androidApp:connectedDebugAndroidTest --max-workers=2 --no-parallel
             adb install -r examples/weather/androidApp/build/outputs/apk/debug/androidApp-debug.apk
             bash scripts/verify-weather-process-restore.sh
+            bash scripts/verify-weather-r8.sh
       - name: Upload device test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -52,4 +53,5 @@ jobs:
             actron-compose/build/reports/androidTests/
             actron-compose/build/outputs/androidTest-results/
             examples/weather/androidApp/build/reports/androidTests/
+            examples/weather/androidApp/build/reports/r8-parity/
             examples/weather/androidApp/build/outputs/androidTest-results/

@@ -7,6 +7,7 @@ import actron.example.weather.core.mvi.RequestFailure
 import actron.example.weather.core.mvi.requestAction
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.domain.CitySearchRepository
+import actron.statechart.StateId
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ScreenMachine
@@ -97,29 +98,31 @@ object CitySearchMachine {
     fun create(repository: CitySearchRepository): ScreenMachine<CitySearchState, CitySearchAction, CitySearchEvent> =
         screenMachine(
             id = DefinitionId(value = "city-search"),
-            version = DefinitionVersion(value = "18"),
+            // Named guards change the graph recorded by the previous definition.
+            version = DefinitionVersion(value = "19"),
             initial = CitySearchState.Idle(),
         ) {
             onEvent<CitySearchAction.SelectCity> { _, action -> CitySearchEvent.CitySelected(action.city) }
-            state<CitySearchState.Idle> {
+            // Keep the previous inferred IDs so shrinker renames do not affect saved nodes.
+            state<CitySearchState.Idle>(id = StateId("Idle")) {
                 on<CitySearchAction.ChangeQuery> {
                     target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
                 }
             }
-            state<CitySearchState.QueryChanged> {
+            state<CitySearchState.QueryChanged>(id = StateId("QueryChanged")) {
                 always {
                     guard { state.query.isBlank() }
                     target { CitySearchState.Idle(query = state.query, revision = state.revision) }
                 }
                 always { target { CitySearchState.Debouncing(query = state.query, revision = state.revision) } }
             }
-            state<CitySearchState.Debouncing> {
+            state<CitySearchState.Debouncing>(id = StateId("Debouncing")) {
                 on<CitySearchAction.ChangeQuery> {
                     target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
                 }
                 after(350.milliseconds) { target { CitySearchState.Loading(query = state.query, revision = state.revision) } }
             }
-            state<CitySearchState.Loading> {
+            state<CitySearchState.Loading>(id = StateId("Loading")) {
                 on<CitySearchAction.ChangeQuery> {
                     target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
                 }
@@ -131,20 +134,20 @@ object CitySearchMachine {
                     dispatch(result)
                 }
                 on<CitySearchAction.Found> {
-                    guard { action -> action.revision == state.revision }
+                    guard("search-found-revision", "Results belong to an older search") { action -> action.revision == state.revision }
                     target { action -> CitySearchState.Success(state.query, state.revision, results = action.results) }
                 }
                 on<CitySearchAction.Failed> {
-                    guard { action -> action.revision == state.revision }
+                    guard("search-failed-revision", "Failure belongs to an older search") { action -> action.revision == state.revision }
                     target { action -> CitySearchState.Error(state.query, state.revision, cause = RequestFailure.Unavailable(message = action.message)) }
                 }
             }
-            state<CitySearchState.Success> {
+            state<CitySearchState.Success>(id = StateId("Success")) {
                 on<CitySearchAction.ChangeQuery> {
                     target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
                 }
             }
-            state<CitySearchState.Error> {
+            state<CitySearchState.Error>(id = StateId("Error")) {
                 on<CitySearchAction.ChangeQuery> {
                     target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
                 }

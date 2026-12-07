@@ -4,6 +4,10 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
 }
 
+// Only the isolated emulator check opts into debug signing or the plain release control.
+val releaseVerification = providers.gradleProperty("actron.weather.verifyRelease").orElse("off").get()
+require(releaseVerification in setOf("off", "plain", "minified")) { "Invalid Weather release verification mode: $releaseVerification" }
+
 android {
     namespace = "actron.example.weather.android"
     compileSdk =
@@ -23,6 +27,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "1.0"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = releaseVerification != "plain"
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            if (releaseVerification != "off") {
+                signingConfig = signingConfigs.getByName("debug")
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {

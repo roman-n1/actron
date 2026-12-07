@@ -10,6 +10,7 @@ import actron.statechart.machine.MachineSnapshot
 import actron.statechart.machine.MachineStore
 import actron.statechart.machine.typedStateMachine
 import kotlinx.coroutines.CoroutineScope
+import kotlin.time.Duration.Companion.seconds
 
 // Each forbidden operation has its own expected compiler diagnostic. One unrelated error must
 // never make this test pass; the verifier requires a diagnostic for every labelled line.
@@ -69,7 +70,49 @@ fun forbiddenSiblingScreenField() =
         SearchState.Loading("Oslo"),
     ) {
         state<SearchState.Loading> {
-            onEnter { dispatch(Found(state.query, state.items)) } // reject: items
+            onEnter { dispatch(Found(state.query, state.items)) } // reject: Unresolved reference 'items'
         }
         state<SearchState.Ready>()
+    }
+
+data object ForeignAction : actron.core.Action
+
+data object ForeignEvent : actron.core.Event
+
+data object ForeignState
+
+fun forbiddenScreenScopes() =
+    actron.statechart.machine.screenMachine<ContractState, ContractAction, ContractEvent>(
+        DefinitionId("screen-scopes-negative"),
+        DefinitionVersion("1"),
+        ContractState.Loading("Oslo", 1),
+    ) {
+        onEvent<ContractAction.ReportGlobally> { state, _ ->
+            ContractEvent(state.attempt.toString()) // reject: Unresolved reference 'attempt'
+        }
+        state<ContractState.Loading> {
+            onEnter {
+                dispatch(ForeignAction) // reject: actual type is 'ForeignAction', but 'ContractAction' was expected
+                event(ForeignEvent) // reject: actual type is 'ForeignEvent', but 'ContractEvent' was expected
+            }
+            on<ForeignAction> { reenter() } // reject: must be subtype of 'ContractAction', but actual: 'ForeignAction'
+            on<ContractAction.Result> {
+                guard { state.items.isEmpty() } // reject: Unresolved reference 'items'
+                target { ContractState.Ready(state.query, state.items) } // reject: Unresolved reference 'items'
+            }
+            on<ContractAction.ReportLocally> {
+                target { ForeignState } // reject: return type mismatch: expected 'ContractState', actual 'ForeignState'
+            }
+            always {
+                target { ContractState.Ready(state.query, state.items) } // reject: Unresolved reference 'items'
+            }
+            after(1.seconds) {
+                target { ContractState.Ready(state.query, state.items) } // reject: Unresolved reference 'items'
+            }
+            onEvent<ContractAction.ReportLocally> { state, _ ->
+                ContractEvent(state.items.toString()) // reject: Unresolved reference 'items'
+            }
+            state<ContractState.Ready>() // reject: implicit receiver
+        }
+        state<ContractState.Ready>()
     }

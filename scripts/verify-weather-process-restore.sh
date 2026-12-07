@@ -5,7 +5,9 @@ set -euo pipefail
 [[ "$(adb get-serialno)" == emulator-* && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
 package=actron.example.weather
 activity="$package/actron.example.weather.android.MainActivity"
-query="ActronSavedState${RANDOM}${RANDOM}"
+query=${1:-"ActronSavedState${RANDOM}${RANDOM}"}
+expected=${2:-}
+[[ "$query" =~ ^[a-zA-Z0-9]+$ ]]
 xml=$(mktemp)
 trap 'rm -f "$xml"' EXIT
 
@@ -26,12 +28,12 @@ read_ui() {
 wait_for_ui() {
   local mode=$1
   for ((attempt=1; attempt<=15; attempt++)); do
-    if read_ui && python3 - "$xml" "$package" "$mode" "$query" 2>/dev/null <<'PY'
+    if read_ui && python3 - "$xml" "$package" "$mode" "$query" "$expected" 2>/dev/null <<'PY'
 import re
 import sys
 import xml.etree.ElementTree as ET
 
-xml, package, mode, query = sys.argv[1:]
+xml, package, mode, query, expected = sys.argv[1:]
 nodes = [node.attrib for node in ET.parse(xml).iter("node") if node.get("package") == package]
 field = next(node for node in nodes if node["class"] == "android.widget.EditText")
 if mode == "locate":
@@ -41,7 +43,10 @@ else:
     # Text alone could come from Compose's saved field. Require a terminal result
     # from the restored machine too; a fresh Idle machine shows the search hint.
     assert field["text"] == query
-    assert any(node["text"] in {"No cities found", "Could not load cities. Try again."} for node in nodes)
+    terminal = {"No cities found", "Could not load cities. Try again."}
+    if expected:
+        terminal = {expected}
+    print(next(node["text"] for node in nodes if node["text"] in terminal))
 PY
     then return 0; fi
     sleep 1
@@ -56,7 +61,7 @@ open_weather
 read -r x y < <(wait_for_ui locate)
 adb shell input tap "$x" "$y"
 adb shell input text "$query"
-wait_for_ui settled
+before=$(wait_for_ui settled)
 
 previous=$(weather_pid)
 [[ "$previous" =~ ^[0-9]+$ ]]
@@ -72,5 +77,10 @@ done
 open_weather
 current=$(weather_pid)
 [[ "$current" =~ ^[0-9]+$ && "$current" != "$previous" ]]
-wait_for_ui settled
+after=$(wait_for_ui settled)
+if [[ -n "$expected" && "$before" != "$after" ]]; then
+  printf 'Weather search changed on restart: %s -> %s\n' "$before" "$after" >&2
+  exit 1
+fi
+printf 'query=%s\nbefore=%s\nafter=%s\n' "$query" "$before" "$after"
 echo "Weather restored its search from saved state in a new Android process: $previous -> $current"
