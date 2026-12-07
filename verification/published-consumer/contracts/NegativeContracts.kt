@@ -2,7 +2,6 @@ package consumer
 
 import Found
 import SearchState
-
 import actron.core.ExceptionHandler
 import actron.statechart.machine.CommandHandler
 import actron.statechart.machine.DefinitionId
