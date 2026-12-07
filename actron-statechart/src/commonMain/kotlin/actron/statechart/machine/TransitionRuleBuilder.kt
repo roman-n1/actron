@@ -18,24 +18,25 @@ class TransitionRuleScope<C : Any> internal constructor(
  * The target reads the context after exit hooks and supplies the complete destination value.
  */
 @ActronStoreDsl
-class TransitionRuleBuilder<C : Any, S : Any, T : Any>
+class TransitionRuleBuilder<C : Any, S : Any, T : Any, From : Any>
     @PublishedApi
     internal constructor(
         private val reference: (KClass<out S>) -> StateId,
         private val applyTarget: (C, S) -> C,
+        private val readSource: (C) -> From,
     ) {
         private val declarations = mutableSetOf<String>()
-        private var condition: TransitionRuleScope<C>.(T) -> Boolean = { true }
+        private var condition: TransitionRuleScope<From>.(T) -> Boolean = { true }
 
         // A missing required declaration is a definition error, never a runtime fallback target.
         private var complete: (StateId) -> RuleDestination<C, T> = { throw IllegalArgumentException("Specify exactly one target or reenter") }
 
-        fun guard(predicate: TransitionRuleScope<C>.(T) -> Boolean) {
+        fun guard(predicate: TransitionRuleScope<From>.(T) -> Boolean) {
             require(declarations.add("guard")) { "guard is declared twice" }
             condition = predicate
         }
 
-        inline fun <reified Target : S> target(noinline factory: TransitionRuleScope<C>.(T) -> Target) {
+        inline fun <reified Target : S> target(noinline factory: TransitionRuleScope<From>.(T) -> Target) {
             destination(type = Target::class, factory = factory)
         }
 
@@ -47,11 +48,11 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any>
         @PublishedApi
         internal fun destination(
             type: KClass<out S>,
-            factory: TransitionRuleScope<C>.(T) -> S,
+            factory: TransitionRuleScope<From>.(T) -> S,
         ) {
             declareDestination {
                 RuleDestination(reference(type)) { context, input ->
-                    val target = factory(TransitionRuleScope(state = context), input)
+                    val target = factory(TransitionRuleScope(state = readSource(context)), input)
                     require(target::class == type) { "target must return its declared concrete type" }
                     applyTarget(context, target)
                 }
@@ -77,7 +78,7 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any>
                 rule =
                     DeclaredRule(
                         guarded = "guard" in declarations,
-                        guard = { context, input -> guard(TransitionRuleScope(state = context), action(input)) },
+                        guard = { context, input -> guard(TransitionRuleScope(state = readSource(context)), action(input)) },
                         reduce = { context, input -> destination.reduce(context, action(input)) },
                     ),
             )

@@ -59,3 +59,15 @@ fun forbiddenScreenCommand() =
             onEnter { command(SampleCommand) } // reject: command
         }
     }
+
+fun forbiddenSiblingScreenField() =
+    actron.statechart.machine.screenMachine<SearchState, Found, Nothing>(
+        DefinitionId("typed-screen-negative"),
+        DefinitionVersion("1"),
+        SearchState.Loading("Oslo"),
+    ) {
+        state<SearchState.Loading> {
+            onEnter { dispatch(Found(state.query, state.items)) } // reject: items
+        }
+        state<SearchState.Ready>()
+    }

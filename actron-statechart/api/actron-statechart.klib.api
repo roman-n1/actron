@@ -4265,6 +4265,21 @@ final class <#A: in actron.core/Event, #B: out actron.core/Action> actron.statec
     final fun mapEvent(#A, kotlin/Function1<#B, kotlin/Unit>): kotlin/Boolean // actron.statechart.machine/EventRoute.mapEvent|mapEvent(1:0;kotlin.Function1<1:1,kotlin.Unit>){}[0]
 }
 
+final class <#A: kotlin/Any, #B: #A, #C: actron.core/Action, #D: actron.core/Event> actron.statechart.machine/ScreenStateBuilder { // actron.statechart.machine/ScreenStateBuilder|null[0]
+    constructor <init>(actron.statechart.machine/TypedMachineStateBuilder<#A, #A, #C, kotlin/Unit, #D>, kotlin/Function1<#A, #B>) // actron.statechart.machine/ScreenStateBuilder.<init>|<init>(actron.statechart.machine.TypedMachineStateBuilder<1:0,1:0,1:2,kotlin.Unit,1:3>;kotlin.Function1<1:0,1:1>){}[0]
+
+    final val readSource // actron.statechart.machine/ScreenStateBuilder.readSource|{}readSource[0]
+        final fun <get-readSource>(): kotlin/Function1<#A, #B> // actron.statechart.machine/ScreenStateBuilder.readSource.<get-readSource>|<get-readSource>(){}[0]
+    final val rules // actron.statechart.machine/ScreenStateBuilder.rules|{}rules[0]
+        final fun <get-rules>(): actron.statechart.machine/TypedMachineStateBuilder<#A, #A, #C, kotlin/Unit, #D> // actron.statechart.machine/ScreenStateBuilder.rules.<get-rules>|<get-rules>(){}[0]
+
+    final fun after(kotlin.time/Duration, kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, kotlin/Unit, #B>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.after|after(kotlin.time.Duration;kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,kotlin.Unit,1:1>,kotlin.Unit>){}[0]
+    final fun always(kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, kotlin/Unit, #B>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.always|always(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,kotlin.Unit,1:1>,kotlin.Unit>){}[0]
+    final fun onEnter(kotlin.coroutines/SuspendFunction1<actron.statechart.machine/ScreenEntryScope<#B, #C, #D>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.onEnter|onEnter(kotlin.coroutines.SuspendFunction1<actron.statechart.machine.ScreenEntryScope<1:1,1:2,1:3>,kotlin.Unit>){}[0]
+    final inline fun <#A1: reified #C> on(noinline kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, #A1, #B>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.on|on(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,0:0,1:1>,kotlin.Unit>){0§<1:2>}[0]
+    final inline fun <#A1: reified #C> onEvent(noinline kotlin/Function2<#B, #A1, #D>) // actron.statechart.machine/ScreenStateBuilder.onEvent|onEvent(kotlin.Function2<1:1,0:0,1:3>){0§<1:2>}[0]
+}
+
 final class <#A: kotlin/Any, #B: actron.core/Action, #C: actron.core/Event> actron.statechart.machine/MachineConfiguration { // actron.statechart.machine/MachineConfiguration|null[0]
     final fun autoStartPolicy(actron.core/AutoStartPolicy) // actron.statechart.machine/MachineConfiguration.autoStartPolicy|autoStartPolicy(actron.core.AutoStartPolicy){}[0]
     final fun coroutineContext(kotlin.coroutines/CoroutineContext) // actron.statechart.machine/MachineConfiguration.coroutineContext|coroutineContext(kotlin.coroutines.CoroutineContext){}[0]
@@ -4281,27 +4296,14 @@ final class <#A: kotlin/Any, #B: actron.core/Action, #C: actron.core/Event> actr
     constructor <init>(actron.statechart.machine/TypedStateMachineBuilder<#A, #A, #B, kotlin/Unit, #C>) // actron.statechart.machine/ScreenMachineBuilder.<init>|<init>(actron.statechart.machine.TypedStateMachineBuilder<1:0,1:0,1:1,kotlin.Unit,1:2>){}[0]
 
     final val outputs // actron.statechart.machine/ScreenMachineBuilder.outputs|{}outputs[0]
-        final fun <get-outputs>(): kotlin.collections/MutableList<kotlin/Function1<actron.statechart.machine/ScreenStateBuilder<#A, #B, #C>, kotlin/Unit>> // actron.statechart.machine/ScreenMachineBuilder.outputs.<get-outputs>|<get-outputs>(){}[0]
+        final fun <get-outputs>(): kotlin.collections/MutableList<kotlin/Function1<actron.statechart.machine/MachineStateBuilder<#A, #B, kotlin/Unit, #C>, kotlin/Unit>> // actron.statechart.machine/ScreenMachineBuilder.outputs.<get-outputs>|<get-outputs>(){}[0]
     final val root // actron.statechart.machine/ScreenMachineBuilder.root|{}root[0]
         final fun <get-root>(): actron.statechart.machine/TypedStateMachineBuilder<#A, #A, #B, kotlin/Unit, #C> // actron.statechart.machine/ScreenMachineBuilder.root.<get-root>|<get-root>(){}[0]
     final val states // actron.statechart.machine/ScreenMachineBuilder.states|{}states[0]
-        final fun <get-states>(): kotlin.collections/MutableList<actron.statechart.machine/ScreenStateBuilder<#A, #B, #C>> // actron.statechart.machine/ScreenMachineBuilder.states.<get-states>|<get-states>(){}[0]
+        final fun <get-states>(): kotlin.collections/MutableList<actron.statechart.machine/MachineStateBuilder<#A, #B, kotlin/Unit, #C>> // actron.statechart.machine/ScreenMachineBuilder.states.<get-states>|<get-states>(){}[0]
 
-    final inline fun <#A1: reified #A> state(noinline kotlin/Function1<actron.statechart.machine/ScreenStateBuilder<#A, #B, #C>, kotlin/Unit> = ...) // actron.statechart.machine/ScreenMachineBuilder.state|state(kotlin.Function1<actron.statechart.machine.ScreenStateBuilder<1:0,1:1,1:2>,kotlin.Unit>){0§<1:0>}[0]
+    final inline fun <#A1: reified #A> state(noinline kotlin/Function1<actron.statechart.machine/ScreenStateBuilder<#A, #A1, #B, #C>, kotlin/Unit> = ...) // actron.statechart.machine/ScreenMachineBuilder.state|state(kotlin.Function1<actron.statechart.machine.ScreenStateBuilder<1:0,0:0,1:1,1:2>,kotlin.Unit>){0§<1:0>}[0]
     final inline fun <#A1: reified #B> onEvent(noinline kotlin/Function2<#A, #A1, #C>) // actron.statechart.machine/ScreenMachineBuilder.onEvent|onEvent(kotlin.Function2<1:0,0:0,1:2>){0§<1:1>}[0]
-}
-
-final class <#A: kotlin/Any, #B: actron.core/Action, #C: actron.core/Event> actron.statechart.machine/ScreenStateBuilder { // actron.statechart.machine/ScreenStateBuilder|null[0]
-    constructor <init>(actron.statechart.machine/TypedMachineStateBuilder<#A, #A, #B, kotlin/Unit, #C>) // actron.statechart.machine/ScreenStateBuilder.<init>|<init>(actron.statechart.machine.TypedMachineStateBuilder<1:0,1:0,1:1,kotlin.Unit,1:2>){}[0]
-
-    final val rules // actron.statechart.machine/ScreenStateBuilder.rules|{}rules[0]
-        final fun <get-rules>(): actron.statechart.machine/TypedMachineStateBuilder<#A, #A, #B, kotlin/Unit, #C> // actron.statechart.machine/ScreenStateBuilder.rules.<get-rules>|<get-rules>(){}[0]
-
-    final fun after(kotlin.time/Duration, kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, kotlin/Unit>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.after|after(kotlin.time.Duration;kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,kotlin.Unit>,kotlin.Unit>){}[0]
-    final fun always(kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, kotlin/Unit>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.always|always(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,kotlin.Unit>,kotlin.Unit>){}[0]
-    final fun onEnter(kotlin.coroutines/SuspendFunction1<actron.statechart.machine/ScreenEntryScope<#A, #B, #C>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.onEnter|onEnter(kotlin.coroutines.SuspendFunction1<actron.statechart.machine.ScreenEntryScope<1:0,1:1,1:2>,kotlin.Unit>){}[0]
-    final inline fun <#A1: reified #B> on(noinline kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, #A1>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.on|on(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,0:0>,kotlin.Unit>){0§<1:1>}[0]
-    final inline fun <#A1: reified #B> onEvent(noinline kotlin/Function2<#A, #A1, #C>) // actron.statechart.machine/ScreenStateBuilder.onEvent|onEvent(kotlin.Function2<1:0,0:0,1:2>){0§<1:1>}[0]
 }
 
 final class <#A: kotlin/Any, #B: actron.core/Action, #C: kotlin/Any, #D: actron.core/Event, #E: kotlin/Any, #F: actron.core/Action, #G: kotlin/Any, #H: actron.core/Event> actron.statechart.machine/InvokedMachine { // actron.statechart.machine/InvokedMachine|null[0]
@@ -4463,21 +4465,22 @@ final class <#A: kotlin/Any, #B: kotlin/Any, #C: actron.core/Action, #D: kotlin/
         final fun <get-writeState>(): kotlin/Function2<#A, #B, #A> // actron.statechart.machine/TypedMachineStateBuilder.writeState.<get-writeState>|<get-writeState>(){}[0]
 
     final fun <#A1: kotlin/Any, #B1: actron.core/Action, #C1: kotlin/Any, #D1: actron.core/Event> invoke(actron.statechart.machine/TypedInvocation<#A, #C, #D, #E, #A1, #B1, #C1, #D1>, kotlin/Function1<actron.statechart.machine/MachineSnapshot<#A>, #A1>, kotlin/Function2<#E, kotlin/Function1<#B1, kotlin/Unit>, kotlin/Unit> = ..., kotlin/Function2<#D1, kotlin/Function1<#C, kotlin/Unit>, kotlin/Unit> = ...) // actron.statechart.machine/TypedMachineStateBuilder.invoke|invoke(actron.statechart.machine.TypedInvocation<1:0,1:2,1:3,1:4,0:0,0:1,0:2,0:3>;kotlin.Function1<actron.statechart.machine.MachineSnapshot<1:0>,0:0>;kotlin.Function2<1:4,kotlin.Function1<0:1,kotlin.Unit>,kotlin.Unit>;kotlin.Function2<0:3,kotlin.Function1<1:2,kotlin.Unit>,kotlin.Unit>){0§<kotlin.Any>;1§<actron.core.Action>;2§<kotlin.Any>;3§<actron.core.Event>}[0]
-    final fun <#A1: kotlin/Any> declaration(): actron.statechart.machine/TransitionRuleBuilder<#A, #B, #A1> // actron.statechart.machine/TypedMachineStateBuilder.declaration|declaration(){0§<kotlin.Any>}[0]
-    final fun after(kotlin.time/Duration, kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, kotlin/Unit>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.after|after(kotlin.time.Duration;kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,kotlin.Unit>,kotlin.Unit>){}[0]
-    final fun always(kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, kotlin/Unit>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.always|always(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,kotlin.Unit>,kotlin.Unit>){}[0]
+    final fun <#A1: kotlin/Any, #B1: kotlin/Any> projectedDeclaration(kotlin/Function1<#A, #B1>): actron.statechart.machine/TransitionRuleBuilder<#A, #B, #A1, #B1> // actron.statechart.machine/TypedMachineStateBuilder.projectedDeclaration|projectedDeclaration(kotlin.Function1<1:0,0:1>){0§<kotlin.Any>;1§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any> declaration(): actron.statechart.machine/TransitionRuleBuilder<#A, #B, #A1, #A> // actron.statechart.machine/TypedMachineStateBuilder.declaration|declaration(){0§<kotlin.Any>}[0]
+    final fun after(kotlin.time/Duration, kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, kotlin/Unit, #A>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.after|after(kotlin.time.Duration;kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,kotlin.Unit,1:0>,kotlin.Unit>){}[0]
+    final fun always(kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, kotlin/Unit, #A>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.always|always(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,kotlin.Unit,1:0>,kotlin.Unit>){}[0]
     final fun onEnter(kotlin/Function1<actron.statechart.machine/StateEnterScope<#A, #C, #D, #E>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.onEnter|onEnter(kotlin.Function1<actron.statechart.machine.StateEnterScope<1:0,1:2,1:3,1:4>,kotlin.Unit>){}[0]
     final fun onExit(kotlin/Function1<actron.statechart.machine/StateHookScope<#A, #C, #E>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.onExit|onExit(kotlin.Function1<actron.statechart.machine.StateHookScope<1:0,1:2,1:4>,kotlin.Unit>){}[0]
     final inline fun <#A1: reified #B> afterEnter(kotlin.time/Duration) // actron.statechart.machine/TypedMachineStateBuilder.afterEnter|afterEnter(kotlin.time.Duration){0§<1:1>}[0]
     final inline fun <#A1: reified #B> alwaysEnter(noinline kotlin/Function1<#A, kotlin/Boolean> = ...) // actron.statechart.machine/TypedMachineStateBuilder.alwaysEnter|alwaysEnter(kotlin.Function1<1:0,kotlin.Boolean>){0§<1:1>}[0]
     final inline fun <#A1: reified #B> onDone(noinline kotlin/Function1<#A, kotlin/Boolean> = ...) // actron.statechart.machine/TypedMachineStateBuilder.onDone|onDone(kotlin.Function1<1:0,kotlin.Boolean>){0§<1:1>}[0]
+    final inline fun <#A1: reified #C, #B1: kotlin/Any> declareProjected(noinline kotlin/Function1<#A, #B1>, noinline kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, #A1, #B1>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.declareProjected|declareProjected(kotlin.Function1<1:0,0:1>;kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,0:0,0:1>,kotlin.Unit>){0§<1:2>;1§<kotlin.Any>}[0]
     final inline fun <#A1: reified #C, #B1: reified #B> on() // actron.statechart.machine/TypedMachineStateBuilder.on|on(){0§<1:2>;1§<1:1>}[0]
     final inline fun <#A1: reified #C, #B1: reified #B> on(noinline kotlin/Function2<#A, #A1, kotlin/Boolean> = ..., noinline kotlin/Function2<#A, #A1, #B1>) // actron.statechart.machine/TypedMachineStateBuilder.on|on(kotlin.Function2<1:0,0:0,kotlin.Boolean>;kotlin.Function2<1:0,0:0,0:1>){0§<1:2>;1§<1:1>}[0]
     final inline fun <#A1: reified #C, #B1: reified #B> onHistory(noinline kotlin/Function2<#A, #A1, kotlin/Boolean> = ...) // actron.statechart.machine/TypedMachineStateBuilder.onHistory|onHistory(kotlin.Function2<1:0,0:0,kotlin.Boolean>){0§<1:2>;1§<1:1>}[0]
     final inline fun <#A1: reified #C, #B1: reified #B> transition(noinline kotlin/Function2<#A, #A1, kotlin/Boolean> = ...) // actron.statechart.machine/TypedMachineStateBuilder.transition|transition(kotlin.Function2<1:0,0:0,kotlin.Boolean>){0§<1:2>;1§<1:1>}[0]
-    final inline fun <#A1: reified #C> declare(actron.statechart/Trigger, noinline kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, #A1>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.declare|declare(actron.statechart.Trigger;kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,0:0>,kotlin.Unit>){0§<1:2>}[0]
     final inline fun <#A1: reified #C> internal(noinline kotlin/Function2<#A, #A1, kotlin/Boolean> = ..., noinline kotlin/Function2<#A, #A1, #A>) // actron.statechart.machine/TypedMachineStateBuilder.internal|internal(kotlin.Function2<1:0,0:0,kotlin.Boolean>;kotlin.Function2<1:0,0:0,1:0>){0§<1:2>}[0]
-    final inline fun <#A1: reified #C> on(noinline kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, #A1>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.on|on(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,0:0>,kotlin.Unit>){0§<1:2>}[0]
+    final inline fun <#A1: reified #C> on(noinline kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #B, #A1, #A>, kotlin/Unit>) // actron.statechart.machine/TypedMachineStateBuilder.on|on(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:1,0:0,1:0>,kotlin.Unit>){0§<1:2>}[0]
 }
 
 final class <#A: kotlin/Any, #B: kotlin/Any, #C: actron.core/Action, #D: kotlin/Any, #E: actron.core/Event> actron.statechart.machine/TypedParallelMachineBuilder { // actron.statechart.machine/TypedParallelMachineBuilder|null[0]
@@ -4585,14 +4588,14 @@ final class <#A: kotlin/Any, #B: kotlin/Any, #C: kotlin/Any, #D: kotlin/Any> act
     final fun toString(): kotlin/String // actron.statechart.machine/InvocationCheckpoint.toString|toString(){}[0]
 }
 
-final class <#A: kotlin/Any, #B: kotlin/Any, #C: kotlin/Any> actron.statechart.machine/TransitionRuleBuilder { // actron.statechart.machine/TransitionRuleBuilder|null[0]
-    constructor <init>(kotlin/Function1<kotlin.reflect/KClass<out #B>, actron.statechart/StateId>, kotlin/Function2<#A, #B, #A>) // actron.statechart.machine/TransitionRuleBuilder.<init>|<init>(kotlin.Function1<kotlin.reflect.KClass<out|1:1>,actron.statechart.StateId>;kotlin.Function2<1:0,1:1,1:0>){}[0]
+final class <#A: kotlin/Any, #B: kotlin/Any, #C: kotlin/Any, #D: kotlin/Any> actron.statechart.machine/TransitionRuleBuilder { // actron.statechart.machine/TransitionRuleBuilder|null[0]
+    constructor <init>(kotlin/Function1<kotlin.reflect/KClass<out #B>, actron.statechart/StateId>, kotlin/Function2<#A, #B, #A>, kotlin/Function1<#A, #D>) // actron.statechart.machine/TransitionRuleBuilder.<init>|<init>(kotlin.Function1<kotlin.reflect.KClass<out|1:1>,actron.statechart.StateId>;kotlin.Function2<1:0,1:1,1:0>;kotlin.Function1<1:0,1:3>){}[0]
 
     final fun <#A1: actron.core/Action, #B1: kotlin/Any, #C1: actron.core/Event> register(actron.statechart.machine/MachineStateBuilder<#A, #A1, #B1, #C1>, actron.statechart/Trigger, kotlin/Function1<actron.core/Action, #C>) // actron.statechart.machine/TransitionRuleBuilder.register|register(actron.statechart.machine.MachineStateBuilder<1:0,0:0,0:1,0:2>;actron.statechart.Trigger;kotlin.Function1<actron.core.Action,1:2>){0§<actron.core.Action>;1§<kotlin.Any>;2§<actron.core.Event>}[0]
-    final fun destination(kotlin.reflect/KClass<out #B>, kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#A>, #C, #B>) // actron.statechart.machine/TransitionRuleBuilder.destination|destination(kotlin.reflect.KClass<out|1:1>;kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:0>,1:2,1:1>){}[0]
-    final fun guard(kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#A>, #C, kotlin/Boolean>) // actron.statechart.machine/TransitionRuleBuilder.guard|guard(kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:0>,1:2,kotlin.Boolean>){}[0]
+    final fun destination(kotlin.reflect/KClass<out #B>, kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#D>, #C, #B>) // actron.statechart.machine/TransitionRuleBuilder.destination|destination(kotlin.reflect.KClass<out|1:1>;kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:3>,1:2,1:1>){}[0]
+    final fun guard(kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#D>, #C, kotlin/Boolean>) // actron.statechart.machine/TransitionRuleBuilder.guard|guard(kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:3>,1:2,kotlin.Boolean>){}[0]
     final fun reenter() // actron.statechart.machine/TransitionRuleBuilder.reenter|reenter(){}[0]
-    final inline fun <#A1: reified #B> target(noinline kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#A>, #C, #A1>) // actron.statechart.machine/TransitionRuleBuilder.target|target(kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:0>,1:2,0:0>){0§<1:1>}[0]
+    final inline fun <#A1: reified #B> target(noinline kotlin/Function2<actron.statechart.machine/TransitionRuleScope<#D>, #C, #A1>) // actron.statechart.machine/TransitionRuleBuilder.target|target(kotlin.Function2<actron.statechart.machine.TransitionRuleScope<1:3>,1:2,0:0>){0§<1:1>}[0]
 }
 
 final class <#A: kotlin/Any, #B: kotlin/Any> actron.statechart.machine/DurableCheckpoint { // actron.statechart.machine/DurableCheckpoint|null[0]

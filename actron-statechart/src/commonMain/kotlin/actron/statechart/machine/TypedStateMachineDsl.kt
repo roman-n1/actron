@@ -308,36 +308,42 @@ class TypedMachineStateBuilder<C : Any, S : Any, A : Action, CMD : Any, E : Even
         @PublishedApi internal val writeState: (C, S) -> C,
     ) {
         /** Declare a graph edge; target's inferred return type is its destination. */
-        inline fun <reified T : A> on(noinline transition: TransitionRuleBuilder<C, S, T>.() -> Unit) {
-            declare<T>(
-                trigger = Trigger.OnAction(matcher = ActionMatcher.of<T>(name = requireNotNull(T::class.simpleName))),
-                transition = transition,
-            )
+        inline fun <reified T : A> on(noinline transition: TransitionRuleBuilder<C, S, T, C>.() -> Unit) {
+            declareProjected<T, C>({ it }, transition)
         }
 
         /** An automatic transition evaluated during the same decision until the machine settles. */
-        fun always(transition: TransitionRuleBuilder<C, S, Unit>.() -> Unit) {
+        fun always(transition: TransitionRuleBuilder<C, S, Unit, C>.() -> Unit) {
             declaration<Unit>().apply(transition).register(delegate = delegate, trigger = Trigger.Eventless, action = { Unit })
         }
 
         /** An activation-owned timer; checkpoints preserve its remaining duration. */
         fun after(
             delay: Duration,
-            transition: TransitionRuleBuilder<C, S, Unit>.() -> Unit,
+            transition: TransitionRuleBuilder<C, S, Unit, C>.() -> Unit,
         ) {
             declaration<Unit>().apply(transition).register(delegate = delegate, trigger = Trigger.After(delay = delay), action = { Unit })
         }
 
         @PublishedApi
-        internal inline fun <reified T : A> declare(
-            trigger: Trigger,
-            noinline transition: TransitionRuleBuilder<C, S, T>.() -> Unit,
+        internal inline fun <reified T : A, From : Any> declareProjected(
+            noinline readSource: (C) -> From,
+            noinline transition: TransitionRuleBuilder<C, S, T, From>.() -> Unit,
         ) {
-            declaration<T>().apply(transition).register(delegate = delegate, trigger = trigger, action = { it as T })
+            projectedDeclaration<T, From>(readSource).apply(transition).register(
+                delegate = delegate,
+                trigger = Trigger.OnAction(matcher = ActionMatcher.of<T>(name = requireNotNull(T::class.simpleName))),
+                action = { it as T },
+            )
         }
 
         @PublishedApi
-        internal fun <T : Any> declaration(): TransitionRuleBuilder<C, S, T> = TransitionRuleBuilder(reference = owner::valueReference, applyTarget = writeState)
+        internal fun <T : Any> declaration(): TransitionRuleBuilder<C, S, T, C> = projectedDeclaration { it }
+
+        @PublishedApi
+        internal fun <T : Any, From : Any> projectedDeclaration(
+            readSource: (C) -> From,
+        ): TransitionRuleBuilder<C, S, T, From> = TransitionRuleBuilder(owner::valueReference, writeState, readSource)
 
         /** Bind a typed child to this state's activation, with typed event routes. */
         fun <CC : Any, CA : Action, CCMD : Any, CE : Event> invoke(
