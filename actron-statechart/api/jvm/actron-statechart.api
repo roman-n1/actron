@@ -6001,6 +6001,7 @@ public final class actron/statechart/machine/ScreenMachine : actron/statechart/m
 
 public final class actron/statechart/machine/ScreenMachineBuilder {
 	public fun <init> (Lactron/statechart/machine/TypedStateMachineBuilder;)V
+	public final fun enqueueState (Lkotlin/jvm/functions/Function0;)V
 	public final fun getOutputs ()Ljava/util/List;
 	public final fun getRoot ()Lactron/statechart/machine/TypedStateMachineBuilder;
 	public final fun getStates ()Ljava/util/List;
@@ -6218,7 +6219,9 @@ public final class actron/statechart/machine/TransitionProfile {
 public final class actron/statechart/machine/TransitionRuleBuilder {
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
 	public final fun destination (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function2;)V
+	public final fun guard (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
 	public final fun guard (Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun guard$default (Lactron/statechart/machine/TransitionRuleBuilder;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public final fun reenter ()V
 	public final fun register (Lactron/statechart/machine/MachineStateBuilder;Lactron/statechart/Trigger;Lkotlin/jvm/functions/Function1;)V
 }
@@ -6303,6 +6306,7 @@ public class actron/statechart/machine/TypedStateMachineBuilder {
 	public final fun registerCompound (Lkotlin/reflect/KClass;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
 	public final fun registerEntry (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;)V
 	public final fun registerParallel (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun registerStateId-vVlwIWI (Lkotlin/reflect/KClass;Ljava/lang/String;)V
 	public final fun valueReference-9F0ExCQ (Lkotlin/reflect/KClass;)Ljava/lang/String;
 }
 
@@ -6313,6 +6317,7 @@ public final class actron/statechart/machine/TypedStateMachineDslKt {
 public final class actron/statechart/machine/TypedStateRegistry {
 	public fun <init> ()V
 	public final fun getCompounds ()Ljava/util/Set;
+	public final fun getExplicitIds ()Ljava/util/Map;
 	public final fun getFactories ()Ljava/util/Set;
 	public final fun getHistories ()Ljava/util/Set;
 	public final fun getHistoryTargets ()Ljava/util/Set;

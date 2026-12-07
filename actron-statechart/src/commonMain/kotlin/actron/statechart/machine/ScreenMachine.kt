@@ -5,6 +5,7 @@ import actron.core.ActronStoreDsl
 import actron.core.Event
 import actron.statechart.ActionMatcher
 import actron.statechart.StateChartDefinition
+import actron.statechart.StateId
 import actron.statechart.Trigger
 import kotlin.reflect.KClass
 import kotlin.time.Duration
@@ -46,6 +47,8 @@ class ScreenMachineBuilder<S : Any, A : Action, E : Event>
 
         @PublishedApi internal val outputs = mutableListOf<MachineStateBuilder<S, A, Unit, E>.() -> Unit>()
 
+        private val declarations = mutableListOf<() -> Unit>()
+
         /** Common MVI output. Local transitions take priority; state and activation are preserved. */
         inline fun <reified T : A> onEvent(noinline produce: (S, T) -> E) {
             outputs += {
@@ -58,16 +61,34 @@ class ScreenMachineBuilder<S : Any, A : Action, E : Event>
 
         /** The leaf type is available to local rules and entry work; targets still return any screen state. */
         inline fun <reified T : S> state(noinline build: ScreenStateBuilder<S, T, A, E>.() -> Unit = {}) {
-            root.state<T> {
-                this@ScreenMachineBuilder.states += delegate
-                ScreenStateBuilder(this) { state ->
-                    require(state is T) { "Active screen state does not match its declared type" }
-                    state
-                }.build()
+            enqueueState {
+                root.state<T> {
+                    this@ScreenMachineBuilder.states += delegate
+                    ScreenStateBuilder(this) { state ->
+                        require(state is T) { "Active screen state does not match its declared type" }
+                        state
+                    }.build()
+                }
             }
         }
 
+        /** A persistent node ID independent of the Kotlin type name. Unique within this screen. */
+        inline fun <reified T : S> state(
+            id: StateId,
+            noinline build: ScreenStateBuilder<S, T, A, E>.() -> Unit = {},
+        ) {
+            root.registerStateId(T::class, id)
+            state<T>(build)
+        }
+
+        @PublishedApi
+        internal fun enqueueState(declare: () -> Unit) {
+            declarations += declare
+        }
+
         internal fun complete() {
+            // All explicit IDs are known before any rule resolves a forward target.
+            for (declare in declarations) declare()
             for (state in states) for (output in outputs) state.output()
         }
     }

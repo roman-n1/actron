@@ -238,6 +238,12 @@ The [compiled search example](../README.md#a-states-own-fields) reads a
 `Loading`-only field and transitions to a sibling state. This narrowing also
 applies to timed and automatic rules and state-local `onEvent` handlers.
 
+Use `guard("revision-matches") { ... }` to name a predicate in diagrams and
+decision explanations. You can add a static rejection reason as a second
+argument. Labels are unique within a machine; the `dsl.transition.` prefix is
+reserved for generated names. The label does not evaluate the predicate again
+or change transition priority.
+
 Machine-wide `onEvent` still receives the common screen state type. The
 lower-level hierarchical DSL still exposes the whole context: a compound's
 handler may run while a child is the active leaf.
@@ -595,10 +601,14 @@ coverage, stale responses and command cancellation through the production machin
 
 ## R8 and code shrinking
 
-Nothing in the module reads class names, so a release build with R8 behaves like a debug build,
-provided the chart does not rely on them either:
+For a screen with saved checkpoints, give its nodes explicit IDs:
+`state<Loading>(id = StateId("loading"))`. The ID must be unique in the screen
+and can be used by transitions declared earlier. Without an explicit ID,
+`screenMachine` uses the type's simple name, which can change after a class
+rename or shrinking. To preserve an existing checkpoint, use its existing
+node ID. An explicit ID does not migrate the application's serialized context
+or make changes to the chart structure compatible.
 
-- **State ids are strings you write.** `StateId("Loading")`, never a class name.
 - **Use `ActionMatcher.of<A>("Name")`.** It matches by type (`isInstance`); the name is only for
   diagrams and diagnostics. `ActionMatcher("Name")` without a type matches by the action's simple
   class name, which R8 renames: do not use it in app code.

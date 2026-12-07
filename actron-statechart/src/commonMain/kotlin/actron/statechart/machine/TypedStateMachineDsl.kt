@@ -179,8 +179,20 @@ open class TypedStateMachineBuilder<C : Any, S : Any, A : Action, CMD : Any, E :
         }
 
         @PublishedApi
+        internal fun registerStateId(
+            type: KClass<out S>,
+            id: StateId,
+        ) {
+            require(type !in registry.explicitIds) { "State type already has an explicit ID: $id" }
+            registry.explicitIds[type] = id
+        }
+
+        @PublishedApi
         internal fun reference(type: KClass<out S>): StateId {
-            val id = StateId(prefix + requireNotNull(type.simpleName) { "State types must have a stable name" })
+            val id =
+                registry.explicitIds.getOrElse(type) {
+                    StateId(prefix + requireNotNull(type.simpleName) { "State types must have a stable name" })
+                }
             val previous = references.getOrElse(id) { type }
             require(previous == type) { "State type names must be unique: $id" }
             references[id] = type
@@ -253,6 +265,7 @@ open class TypedStateMachineBuilder<C : Any, S : Any, A : Action, CMD : Any, E :
 /** Shared type registry for a single typed region, including all nested compounds. */
 @PublishedApi
 internal class TypedStateRegistry<S : Any> {
+    val explicitIds = mutableMapOf<KClass<out S>, StateId>()
     val states = linkedMapOf<StateId, KClass<out S>>()
     val references = linkedMapOf<StateId, KClass<out S>>()
     val factories = mutableSetOf<StateId>()
