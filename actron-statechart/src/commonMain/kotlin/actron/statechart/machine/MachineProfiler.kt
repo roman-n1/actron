@@ -100,7 +100,7 @@ class MachineProfiler<C : Any, A : Action, CMD : Any, E : Event>(
         }
     }
 
-    /** Configure before start; the public helper [profileWith] hides the internal probe API. */
+    // Configure before start via profileWith; the probe itself stays internal.
     internal val probe: StoreProbe<MachineSnapshot<C>, MachineInput<A>, E> =
         StoreProbe { trace ->
             locked {
