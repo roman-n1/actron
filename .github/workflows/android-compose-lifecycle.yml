@@ -40,7 +40,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           # The suites own the same foreground device and must not run concurrently.
           script: |
-            ./gradlew :actron-compose:connectedAndroidDeviceTest :actron-persistence:connectedAndroidDeviceTest :weather:androidApp:connectedDebugAndroidTest --max-workers=2 --no-parallel
+            ./gradlew :actron-persistence:connectedAndroidDeviceTest --max-workers=2 --no-parallel
+            ./gradlew :actron-compose:connectedAndroidDeviceTest :weather:androidApp:connectedDebugAndroidTest --max-workers=2 --no-parallel
             adb install -r examples/weather/androidApp/build/outputs/apk/debug/androidApp-debug.apk
             bash scripts/verify-weather-process-restore.sh
             bash scripts/verify-weather-r8.sh
