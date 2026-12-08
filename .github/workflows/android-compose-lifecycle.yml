@@ -45,6 +45,7 @@ jobs:
             adb install -r examples/weather/androidApp/build/outputs/apk/debug/androidApp-debug.apk
             bash scripts/verify-weather-process-restore.sh
             bash scripts/verify-weather-r8.sh
+            bash scripts/verify-weather-r8.sh examples/weather/androidApp/build/reports/r8-parity/retry retry
       - name: Upload device test results
         if: always()
         uses: actions/upload-artifact@v4

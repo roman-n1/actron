@@ -8,7 +8,16 @@ plugins {
 val releaseVerification = providers.gradleProperty("actron.weather.verifyRelease").orElse("off").get()
 require(releaseVerification in setOf("off", "plain", "minified")) { "Invalid Weather release verification mode: $releaseVerification" }
 
+// This fixture is compiled only for emulator verification, never the normal application.
+val citySearchFixture = providers.gradleProperty("actron.weather.verifyCitySearch").orElse("off").get()
+require(citySearchFixture in setOf("off", "retry") && (citySearchFixture == "off" || releaseVerification != "off")) {
+    "Weather city search fixture requires a release verification build"
+}
+
 android {
+    sourceSets.named("main") {
+        kotlin.directories += if (citySearchFixture == "retry") "src/verifyCitySearch/kotlin" else "src/onlineCitySearch/kotlin"
+    }
     namespace = "actron.example.weather.android"
     compileSdk =
         libs.versions.android.compileSdk
@@ -56,5 +65,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("com.arkivanov.decompose:decompose:3.5.0")
     implementation("io.ktor:ktor-client-core:3.5.0")
+    if (citySearchFixture == "retry") {
+        implementation(libs.coroutines.core)
+    }
     implementation(compose.material3)
 }

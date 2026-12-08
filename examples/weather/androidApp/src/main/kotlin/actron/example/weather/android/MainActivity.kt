@@ -2,9 +2,9 @@ package actron.example.weather.android
 
 import actron.example.weather.app.theme.WeatherTheme
 import actron.example.weather.core.network.weatherHttpClient
-import actron.example.weather.feature.cities.data.OpenMeteoCitySearchRepository
 import actron.example.weather.feature.weather.data.OpenMeteoHourlyRepository
 import actron.example.weather.feature.weather.data.OpenMeteoWeatherRepository
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showWeather() {
         val context = defaultComponentContext()
-        val network = context.instanceKeeper.getOrCreate { NetworkDependencies() }
+        val network = context.instanceKeeper.getOrCreate { NetworkDependencies(applicationContext) }
         setContent {
             WeatherTheme {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) { WeatherContent(context, network.weather, network.cities, network.hourly) }
@@ -40,10 +40,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private class NetworkDependencies : InstanceKeeper.Instance {
+private class NetworkDependencies(
+    context: Context,
+) : InstanceKeeper.Instance {
     private val client = weatherHttpClient()
     val weather = OpenMeteoWeatherRepository(client)
-    val cities = OpenMeteoCitySearchRepository(client)
+    val cities = context.androidCitySearch(client)
     val hourly = OpenMeteoHourlyRepository(client)
 
     override fun onDestroy() {

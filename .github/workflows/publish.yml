@@ -104,7 +104,7 @@ jobs:
           if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyPassword" ]]; then
             unset ORG_GRADLE_PROJECT_signingInMemoryKeyPassword
           fi
-          ./gradlew publishAndReleaseToMavenCentral --no-configuration-cache --max-workers=2
+          ./gradlew publishAndReleaseToMavenCentral -PSONATYPE_CLOSE_TIMEOUT_SECONDS=1800 --no-configuration-cache --max-workers=2
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

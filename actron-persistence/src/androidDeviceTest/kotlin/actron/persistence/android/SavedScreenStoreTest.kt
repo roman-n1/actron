@@ -30,7 +30,8 @@ class SavedScreenStoreTest {
         runTest {
             val context = checkNotNull(InstrumentationRegistry.getInstrumentation().context)
             val intent = Intent(context, SavedScreenTestActivity::class.java)
-            val scenario = checkNotNull(ActivityScenario.launch<SavedScreenTestActivity>(intent))
+            val scenario: ActivityScenario<SavedScreenTestActivity> =
+                checkNotNull(ActivityScenario.launch<SavedScreenTestActivity>(intent))
             try {
                 val original = scenario.readActivity { this }
                 val before = scenario.readActivity { model() }
