@@ -26,6 +26,8 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any, From : Any>
         private val readSource: (C) -> From,
     ) {
         private val declarations = mutableSetOf<String>()
+        private var guardLabel = ""
+        private var rejectionReason = ""
         private var condition: TransitionRuleScope<From>.(T) -> Boolean = { true }
 
         // A missing required declaration is a definition error, never a runtime fallback target.
@@ -34,6 +36,20 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any, From : Any>
         fun guard(predicate: TransitionRuleScope<From>.(T) -> Boolean) {
             require(declarations.add("guard")) { "guard is declared twice" }
             condition = predicate
+        }
+
+        /** Names this predicate in decisions and diagrams. Labels must be unique within the machine. */
+        fun guard(
+            label: String,
+            rejectionReason: String = "",
+            predicate: TransitionRuleScope<From>.(T) -> Boolean,
+        ) {
+            require(label.isNotBlank()) { "guard label must not be blank" }
+            require(!label.startsWith("dsl.transition.")) { "guard label uses a reserved prefix" }
+            require(rejectionReason.isEmpty() || rejectionReason.isNotBlank()) { "guard rejection reason must not be blank" }
+            guard(predicate)
+            guardLabel = label
+            this.rejectionReason = rejectionReason
         }
 
         inline fun <reified Target : S> target(noinline factory: TransitionRuleScope<From>.(T) -> Target) {
@@ -78,6 +94,8 @@ class TransitionRuleBuilder<C : Any, S : Any, T : Any, From : Any>
                 rule =
                     DeclaredRule(
                         guarded = "guard" in declarations,
+                        guardLabel = guardLabel,
+                        rejectionReason = rejectionReason,
                         guard = { context, input -> guard(TransitionRuleScope(state = readSource(context)), action(input)) },
                         reduce = { context, input -> destination.reduce(context, action(input)) },
                     ),
@@ -92,6 +110,8 @@ private class RuleDestination<C : Any, T : Any>(
 
 internal class DeclaredRule<C : Any>(
     val guarded: Boolean,
+    val guardLabel: String,
+    val rejectionReason: String,
     val guard: (C, Action) -> Boolean,
     val reduce: (C, Action) -> C,
 )

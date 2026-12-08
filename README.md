@@ -158,10 +158,13 @@ For a first rollout in an existing app, see the [integration guide](doc/guides/i
 Inside `state<SearchState.Loading>`, `state` is a `Loading`, even though the
 machine can hold any `SearchState`. The guard, target factory, and entry can
 read `query` without a cast. The target can still return the sibling `Ready`.
+Here, explicit node IDs survive a Kotlin class rename, and the guard's label
+explains why a result was ignored.
 
 <!-- compiled-screen-state -->
 ```kotlin
 import actron.core.Action
+import actron.statechart.StateId
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.screenMachine
@@ -179,16 +182,16 @@ fun searchMachine(query: String, search: suspend (String) -> List<String>) =
         version = DefinitionVersion("1"),
         initial = SearchState.Loading(query),
     ) {
-        state<SearchState.Loading> {
+        state<SearchState.Loading>(id = StateId("search-loading")) {
             onEnter {
                 dispatch(Found(state.query, search(state.query)))
             }
             on<Found> {
-                guard { action -> action.query == state.query }
+                guard("query-matches") { action -> action.query == state.query }
                 target { action -> SearchState.Ready(action.items) }
             }
         }
-        state<SearchState.Ready>()
+        state<SearchState.Ready>(id = StateId("search-ready"))
     }
 ```
 

@@ -122,8 +122,13 @@ class MachineStateBuilder<C : Any, A : Action, CMD : Any, E : Event>
             val key = "dsl.transition.${transitions.size}"
             val guard =
                 if (rule.guarded) {
-                    implementation.guard(label = key, guard = { snapshot, action -> rule.guard(snapshot.context, action) })
-                    GuardKey(name = key)
+                    val guardKey = GuardKey(rule.guardLabel.ifEmpty { key })
+                    if (rule.rejectionReason.isEmpty()) {
+                        implementation.guard(guardKey) { snapshot, action -> rule.guard(snapshot.context, action) }
+                    } else {
+                        implementation.guard(guardKey, rule.rejectionReason) { snapshot, action -> rule.guard(snapshot.context, action) }
+                    }
+                    guardKey
                 } else {
                     GuardCondition.Unconditional
                 }
