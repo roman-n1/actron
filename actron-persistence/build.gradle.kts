@@ -26,6 +26,8 @@ kotlin {
         withHostTestBuilder {}.configure {}
         withDeviceTestBuilder {
             sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
 
         compilerOptions {
@@ -80,9 +82,11 @@ kotlin {
         androidMain.dependencies {
             api("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.10.0")
         }
-        getByName("androidHostTest").dependencies {
+        getByName("androidDeviceTest").dependencies {
             implementation("androidx.activity:activity:1.13.0")
-            implementation("org.robolectric:robolectric:4.18.1")
+            implementation("androidx.test:core:1.7.0")
+            implementation("androidx.test:runner:1.7.0")
+            implementation("androidx.test.ext:junit:1.3.0")
         }
         commonTest.dependencies {
             implementation(project(":actron-test"))
