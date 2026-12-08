@@ -25,7 +25,7 @@ kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
-            export(project(":weather:shared"))
+            export(project.dependencyFactory.createProjectDependency(":weather:shared"))
             transitiveExport = true
             isStatic = true
         }

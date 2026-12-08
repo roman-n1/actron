@@ -18,7 +18,7 @@ import actron.example.weather.feature.weather.presentation.toUiState
 import actron.example.weather.feature.weatheradvice.presentation.WeatherAdvicePhase
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import java.util.Locale
 import kotlin.test.Test
 
