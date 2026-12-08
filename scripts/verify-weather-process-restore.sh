@@ -7,6 +7,8 @@ package=actron.example.weather
 activity="$package/actron.example.weather.android.MainActivity"
 query=${1:-"ActronSavedState${RANDOM}${RANDOM}"}
 expected=${2:-}
+fixture=${3:-off}
+[[ "$fixture" == off || "$fixture" == retry ]]
 [[ "$query" =~ ^[a-zA-Z0-9]+$ ]]
 xml=$(mktemp)
 trap 'rm -f "$xml"' EXIT
@@ -36,8 +38,14 @@ import xml.etree.ElementTree as ET
 xml, package, mode, query, expected = sys.argv[1:]
 nodes = [node.attrib for node in ET.parse(xml).iter("node") if node.get("package") == package]
 field = next(node for node in nodes if node["class"] == "android.widget.EditText")
-if mode == "locate":
-    left, top, right, bottom = map(int, re.findall(r"\d+", field["bounds"]))
+if mode in {"locate", "retry"}:
+    if mode == "retry":
+        assert field["text"] == query
+        assert any(node["text"] == "Could not load cities. Try again." for node in nodes)
+        row = next(node for node in nodes if node["text"] == "Retry")
+    else:
+        row = field
+    left, top, right, bottom = map(int, re.findall(r"\d+", row["bounds"]))
     print((left + right) // 2, (top + bottom) // 2)
 else:
     # Text alone could come from Compose's saved field. Require a terminal result
@@ -61,10 +69,20 @@ open_weather
 read -r x y < <(wait_for_ui locate)
 adb shell input tap "$x" "$y"
 adb shell input text "$query"
+if [[ "$fixture" == retry ]]; then
+  read -r x y < <(wait_for_ui retry)
+  echo 'first=Could not load cities. Try again.'
+  adb shell input tap "$x" "$y"
+fi
 before=$(wait_for_ui settled)
 
 previous=$(weather_pid)
 [[ "$previous" =~ ^[0-9]+$ ]]
+if [[ "$fixture" == retry ]]; then
+  calls=$(adb logcat --pid="$previous" -d -v raw -s ActronWeatherFixture:I | grep -E '^(startup|search)=[0-9]+$')
+  [[ "$calls" == $'startup=0\nsearch=1\nsearch=2' ]]
+  printf '%s\n' "$calls"
+fi
 adb shell input keyevent KEYCODE_HOME
 for ((attempt=1; attempt<=12; attempt++)); do
   # Unlike force-stop, am kill only kills background processes and retains the task.
@@ -78,6 +96,11 @@ open_weather
 current=$(weather_pid)
 [[ "$current" =~ ^[0-9]+$ && "$current" != "$previous" ]]
 after=$(wait_for_ui settled)
+if [[ "$fixture" == retry ]]; then
+  calls=$(adb logcat --pid="$current" -d -v raw -s ActronWeatherFixture:I | grep -E '^(startup|search)=[0-9]+$')
+  [[ "$calls" == 'startup=2' ]]
+  echo 'restoredCalls=2'
+fi
 if [[ -n "$expected" && "$before" != "$after" ]]; then
   printf 'Weather search changed on restart: %s -> %s\n' "$before" "$after" >&2
   exit 1
