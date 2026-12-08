@@ -7,11 +7,18 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 app=examples/weather/androidApp
 evidence="${1:-$app/build/reports/r8-parity}"
+fixture="${2:-off}"
+[[ "$fixture" == off || "$fixture" == retry ]]
 mkdir -p "$evidence"
+git rev-parse HEAD > "$evidence/checkout.sha"
 mapping="$app/build/outputs/mapping/release/mapping.txt"
 apk="$app/build/outputs/apk/release/androidApp-release.apk"
 query="ActronR8Parity${RANDOM}${RANDOM}"
 expected="Could not load cities. Try again."
+if [[ "$fixture" == retry ]]; then
+  query="Lisb"
+  expected="Lisbon"
+fi
 airplane=$(adb shell settings get global airplane_mode_on | tr -d '\r')
 [[ "$airplane" == 0 || "$airplane" == 1 ]]
 # Airplane mode does not necessarily turn off Wi-Fi on current Android. Preserve both settings.
@@ -39,7 +46,8 @@ for mode in plain minified; do
   if [[ "$mode" == minified ]]; then
     rm -f "$mapping"
   fi
-  ./gradlew :weather:androidApp:assembleRelease -Pactron.weather.verifyRelease="$mode" --max-workers=2 --no-parallel --console=plain |
+  ./gradlew :weather:androidApp:assembleRelease -Pactron.weather.verifyRelease="$mode" \
+    -Pactron.weather.verifyCitySearch="$fixture" --max-workers=2 --no-parallel --console=plain |
     tee "$evidence/$mode-build.log"
   python3 - "$apk" <<'PY' > "$evidence/$mode-apk.sha256"
 import hashlib
@@ -53,7 +61,7 @@ print(digest.hexdigest())
 PY
   if [[ "$mode" == minified ]]; then
     cp "$mapping" "$evidence/mapping.txt"
-    python3 - "$evidence/mapping.txt" <<'PY' | tee "$evidence/renamed-classes.txt"
+    python3 - "$evidence/mapping.txt" "$fixture" <<'PY' | tee "$evidence/renamed-classes.txt"
 import re
 import sys
 from pathlib import Path
@@ -61,7 +69,10 @@ from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
 mapping = dict(match.groups() for line in lines if (match := re.fullmatch(r"(\S+) -> (\S+):", line)))
 prefix = "actron.example.weather.feature.cities.presentation."
-for name in ("CitySearchAction$Failed", "CitySearchState$Error"):
+names = ["CitySearchAction$Failed", "CitySearchState$Error"]
+if sys.argv[2] == "retry":
+    names += ["CitySearchAction$Found", "CitySearchState$Success"]
+for name in names:
     original = prefix + name
     renamed = mapping.get(original)
     if not renamed or renamed == original:
@@ -72,9 +83,9 @@ PY
   adb install -r "$apk"
   # Both are release APKs from this checkout; signing is identical, only minification differs.
   # A matching terminal state after am kill requires the real machine, not just restored text.
-  bash scripts/verify-weather-process-restore.sh "$query" "$expected" |
+  bash scripts/verify-weather-process-restore.sh "$query" "$expected" "$fixture" |
     tee "$evidence/$mode-device.log"
-  grep -E '^(query|before|after)=' "$evidence/$mode-device.log" > "$evidence/$mode-observable.txt"
+  grep -E '^(query|first|before|after|startup|search|restoredCalls)=' "$evidence/$mode-device.log" > "$evidence/$mode-observable.txt"
 done
 
 if cmp -s "$evidence/plain-apk.sha256" "$evidence/minified-apk.sha256"; then
