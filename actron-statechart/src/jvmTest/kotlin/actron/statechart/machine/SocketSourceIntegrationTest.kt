@@ -189,6 +189,8 @@ class SocketSourceIntegrationTest {
                 observers = listOf(member),
             ) { plugin(plugin) }
         private val sourcePublication = kotlinx.coroutines.CompletableDeferred<SocketSource>()
+
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         val source: SocketSource get() = sourcePublication.getCompleted()
 
         suspend fun start() {

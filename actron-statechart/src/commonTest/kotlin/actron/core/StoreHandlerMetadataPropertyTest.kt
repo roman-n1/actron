@@ -87,12 +87,12 @@ class StoreHandlerMetadataPropertyTest {
         }
 
     @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun metadataIsAvailableWhileAHandlerHoldsTheStore() =
         runTest {
             val storePublication = kotlinx.coroutines.CompletableDeferred<Store<RtState, RtAction, RtEvent>>()
             val fromInsideObservations = mutableListOf<StoreHandlerMetadata>()
 
-            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
             val store: Store<RtState, RtAction, RtEvent> =
                 createRuntimeStore(RtState.A(0)) {
                     coroutineContext(StandardTestDispatcher(testScheduler))

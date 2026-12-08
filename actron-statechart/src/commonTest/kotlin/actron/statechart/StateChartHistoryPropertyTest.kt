@@ -548,7 +548,7 @@ class StateChartHistoryPropertyTest {
                 val actions =
                     List(random.nextInt(0, 41)) {
                         fun next(action: RandomAction) = reference.step(at, action, ::guardHolds)
-                        val moving = RandomCharts.actions.filter { next(it)?.let { f -> reference.leaf(f.after) != reference.leaf(at) } == true }
+                        val moving = RandomCharts.actions.filter { reference.leaf(next(it).after) != reference.leaf(at) }
                         val action = if (moving.isNotEmpty() && random.nextInt(4) != 0) moving.random(random) else RandomCharts.actions.random(random)
                         next(action).takeIf { it.transitions.isNotEmpty() }?.let { fired ->
                             if (chart.node(fired.transition.target) is HistoryState) restores++
@@ -591,7 +591,7 @@ class StateChartHistoryPropertyTest {
                     assertEquals(changes.lastOrNull()?.to ?: reference.leaf(reference.initialConfiguration()), store.currentState.id, "seed $seed")
                     if (mutated) {
                         mutants++
-                        assertEquals(ConformanceViolation.UndeclaredTransition((plan as WalkPlan.Mutation).from, plan.target, actions[(plan as WalkPlan.Mutation).index]), violations.firstOrNull(), "seed $seed")
+                        assertEquals(ConformanceViolation.UndeclaredTransition(plan.from, plan.target, actions[plan.index]), violations.firstOrNull(), "seed $seed")
                     } else {
                         assertEquals(emptyList(), violations, "seed $seed: the runtime itself must conform")
                     }
@@ -616,7 +616,7 @@ class StateChartHistoryPropertyTest {
                 if (index == wrongAt) {
                     HistoryConfiguration(reference.tree.configurationOf(wrongLeaf), configuration.history)
                 } else {
-                    reference.step(configuration, action, ::guardHolds)?.after ?: configuration
+                    reference.step(configuration, action, ::guardHolds).after
                 }
             Change(from, reference.leaf(configuration), action)
         }

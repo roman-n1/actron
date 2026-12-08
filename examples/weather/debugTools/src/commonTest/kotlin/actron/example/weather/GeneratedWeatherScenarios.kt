@@ -33,6 +33,7 @@ object GeneratedWeatherScenarios {
     val moscow = City(name = "Москва", latitude = 55.75, longitude = 37.62)
     val kazan = City(name = "Казань", latitude = 55.79, longitude = 49.12)
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     suspend fun search(scope: TestScope): ScenarioTrace<CitySearchState, CitySearchAction, Unit, CitySearchEvent> {
         val finishKazan = CompletableDeferred<Unit>()
         return recorded(
