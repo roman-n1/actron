@@ -15,6 +15,8 @@ import actron.statechart.machine.TransitionId
 import actron.timetravel.*
 import actron.timetravel.compose.*
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /** No checkpoints, commands, credentials, or executor handles are part of an imported snapshot. */
 @Serializable
@@ -49,6 +51,7 @@ object WeatherRecording {
 
     // Display schema plus machine versions/graphs reject incompatible files before preview.
     val codec = HistoryRecordingCodec(schema = "actron.weather.display/3", serializer = WeatherRecordingFrame.serializer(), definitions = definitions)
+    private val readableJson = Json { prettyPrint = true }
 
     fun export(
         history: WeatherHistory,
@@ -69,7 +72,15 @@ object WeatherRecording {
                         .mapKeys { it.key.index }
                 HistoryRecord(entry.id, entry.machine, entry.branch, entry.at.toString(), entry.details, WeatherRecordingFrame(screen, active, hits))
             }
-        return codec.encode(HistoryRecording(codec.schema, entries, history.exportSettings.metadata(at), definitions = definitions))
+        return encodeForExport(HistoryRecording(codec.schema, entries, history.exportSettings.metadata(at), definitions = definitions))
+    }
+
+    internal fun encodeForExport(recording: HistoryRecording<WeatherRecordingFrame>): ByteArray {
+        val compact = codec.encode(recording)
+        val tree = readableJson.parseToJsonElement(compact.decodeToString())
+        val readable = readableJson.encodeToString(JsonElement.serializer(), tree).encodeToByteArray()
+        // Whitespace must not make an otherwise valid recording too large to reopen.
+        return if (readable.size <= codec.maxBytes) readable else compact
     }
 
     fun import(bytes: ByteArray): HistoryRecording<WeatherRecordingFrame> =

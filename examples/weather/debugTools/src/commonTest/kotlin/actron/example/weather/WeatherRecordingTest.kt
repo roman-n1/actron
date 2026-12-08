@@ -51,6 +51,14 @@ internal class RecordingTestFiles(
 }
 
 class WeatherRecordingTest {
+    @Test fun exportedJsonIsReadableAndStillImportsTheCompactFormat() {
+        val bytes = WeatherRecording.export(recordingHistory())
+        val decoded = WeatherRecording.import(bytes)
+        val compact = WeatherRecording.codec.encode(decoded)
+        assertTrue(bytes.decodeToString().lines().count { it.contains("\"id\":") } >= decoded.entries.size)
+        assertEquals(decoded, WeatherRecording.import(compact))
+    }
+
     @Test fun pendingRequestsBecomeDisplayDataOnlyAndLiveSessionIsUntouched() {
         val history = recordingHistory()
         val events = history.timeline.entries.value

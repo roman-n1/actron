@@ -31,7 +31,7 @@
     <string name="advice_dismiss">Dismiss weather advice</string>
     <string name="advice_close_symbol">×</string>
     <string name="advice_umbrella">It is raining — take an umbrella.</string>
-    <string name="advice_ice">Freezing precipitation — roads may be slippery.</string>
+    <string name="advice_ice">Possible ice — roads may be slippery.</string>
     <string name="advice_wind">Strong wind — take care outdoors.</string>
     <string name="advice_heat">It is hot — take water with you.</string>
     <string name="advice_cold">It is freezing — dress warmly.</string>

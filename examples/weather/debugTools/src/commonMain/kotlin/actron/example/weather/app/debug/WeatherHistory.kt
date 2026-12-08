@@ -8,12 +8,16 @@ import actron.decompose.session.SessionCheckpoint
 import actron.decompose.session.SessionContinuation
 import actron.example.weather.app.root.WeatherRootComponent
 import actron.example.weather.feature.cities.data.LocalCitySearchRepository
+import actron.example.weather.feature.cities.presentation.CitySearchEvent
 import actron.example.weather.feature.cities.presentation.CitySearchMachine
+import actron.example.weather.feature.cities.presentation.CitySearchState
 import actron.example.weather.feature.currentweather.presentation.CurrentWeatherMachine
 import actron.example.weather.feature.hourlyforecast.presentation.HourlyForecastMachine
 import actron.example.weather.feature.weather.data.SampleHourlyRepository
 import actron.example.weather.feature.weather.data.SampleWeatherRepository
 import actron.example.weather.feature.weather.presentation.CityWeatherMachine
+import actron.example.weather.feature.weather.presentation.WeatherContext
+import actron.example.weather.feature.weather.presentation.WeatherScreenEvent
 import actron.example.weather.feature.weatheradvice.presentation.WeatherAdviceMachine
 import actron.statechart.StateId
 import actron.statechart.machine.*
@@ -40,6 +44,7 @@ class WeatherHistory(
 ) : com.arkivanov.essenty.instancekeeper.InstanceKeeper.Instance {
     private val lock = SynchronizedObject()
     private var coverage: Map<DefinitionId, TransitionCoverage> = emptyMap()
+    private var lastSearch = WeatherDisplay.Search(CitySearchState.Idle())
     private var capture: () -> SessionContinuation = { SessionContinuation.Unavailable("Recording is view-only") }
     private var resume: suspend (SessionCheckpoint) -> Unit = { error("No restorable root is connected") }
 
@@ -102,7 +107,7 @@ class WeatherHistory(
                 },
                 stableId = machine.id.value,
             )
-        project(checkpoint.snapshot.context)
+        synchronized(lock) { rememberSearch(project(checkpoint.snapshot.context)) }
         // The per-instance ring buffer retains executable decisions; timeline stores host frames.
         val recorder = BoundedMachineRecorder(machine, checkpoint, capacity)
         var previous = checkpoint
@@ -163,7 +168,7 @@ class WeatherHistory(
                     val nextCoverage = coverage.getOrElse(machine.id) { TransitionCoverage(machine.id, machine.version) }.record(decision)
                     coverage = coverage + (machine.id to nextCoverage)
 
-                    fun fields(value: MachineSnapshot<C>) = listOf(StateField("active", value.configuration.active.joinToString()), StateField("revision", value.revision.toString())) + describe(value.context)
+                    fun fields(value: MachineSnapshot<C>) = listOf(StateField("machine.active", value.configuration.active.joinToString()), StateField("machine.revision", value.revision.toString())) + describe(value.context)
                     val details =
                         HistoryDetails(
                             input = machineInput.description(),
@@ -173,25 +178,50 @@ class WeatherHistory(
                             after = fields(after.snapshot),
                             operations =
                                 decision.commands.map { "Start ${it.command}" } + decision.timersScheduled.map { "Schedule $it" } +
-                                    decision.timersCancelled.map { "Cancel timer $it" } + decision.cancelledScopes.map { "Cancel scope $it" },
+                                    decision.timersCancelled.map { "Cancel timer $it" } + decision.cancelledScopes.map { "Cancel scope $it" } +
+                                    decision.effects.map { "Emit ${it.event}" },
                             explanation = explained.explanation.describe(),
                         )
                     previous = after
                     val index = recorder.nextStep
                     // Global eviction trims the corresponding recorder too, bounding both histories.
+                    val (screen, continuation) = previewFrame(project(after.snapshot.context), decision.effects)
                     val frame =
                         WeatherHistoryFrame(
-                            screen = project(after.snapshot.context),
+                            screen = screen,
                             active =
                                 after.snapshot.configuration.active
                                     .toSet(),
                             coverage = coverage,
-                            continuation = capture(),
+                            continuation = continuation,
                         )
                     timeline.append(identity, 0, details, frame, discard = { recorder.discardBefore(index) })
                 }
             }
         }
+    }
+
+    private fun rememberSearch(screen: WeatherDisplay) {
+        if (screen is WeatherDisplay.Search) lastSearch = screen
+    }
+
+    private fun previewFrame(
+        screen: WeatherDisplay,
+        effects: List<EffectEnvelope<Event>>,
+    ): Pair<WeatherDisplay, SessionContinuation> {
+        rememberSearch(screen)
+        for (effect in effects) {
+            val destination =
+                when (val event = effect.event) {
+                    is CitySearchEvent.CitySelected -> WeatherDisplay.Weather(WeatherContext(event.city))
+                    WeatherScreenEvent.BackRequested -> lastSearch
+                    else -> continue
+                }
+            // The observer sees the emitted intent before Decompose updates its stack.
+            // Show the destination, but never resume from a checkpoint of the old route.
+            return destination to SessionContinuation.Unavailable("Navigation delivery has not settled")
+        }
+        return screen to capture()
     }
 }
 

@@ -44,7 +44,7 @@ class WeatherAdviceUiTest {
             onNodeWithTag(testTag = "weather-header").assertExists()
             onNodeWithTag(testTag = "weather-city").assertTextContains(value = "Weather — London")
             onNodeWithText(text = "It is raining — take an umbrella.").assertExists()
-            onNodeWithText(text = "Freezing precipitation — roads may be slippery.").assertExists()
+            onNodeWithText(text = "Possible ice — roads may be slippery.").assertExists()
             onNodeWithTag(testTag = "advice-retry").assertDoesNotExist()
             onNodeWithTag(testTag = "advice-dismiss").performClick()
             assertEquals(expected = listOf<CityWeatherIntent>(CityWeatherIntent.DismissAdvice), actual = intents)
