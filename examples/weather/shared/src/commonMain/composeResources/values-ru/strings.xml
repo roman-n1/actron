@@ -31,7 +31,7 @@
     <string name="advice_dismiss">Закрыть погодные советы</string>
     <string name="advice_close_symbol">×</string>
     <string name="advice_umbrella">Идёт дождь — возьмите зонт.</string>
-    <string name="advice_ice">Ледяные осадки — на дорогах может быть скользко.</string>
+    <string name="advice_ice">Возможна гололедица — на дорогах может быть скользко.</string>
     <string name="advice_wind">Сильный ветер — будьте осторожны на улице.</string>
     <string name="advice_heat">На улице жарко — возьмите с собой воду.</string>
     <string name="advice_cold">На улице мороз — одевайтесь теплее.</string>

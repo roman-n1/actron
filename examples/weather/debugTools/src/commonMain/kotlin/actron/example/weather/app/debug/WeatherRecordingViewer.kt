@@ -110,7 +110,7 @@ class WeatherRecordingViewer {
             }
         val bytes =
             try {
-                if (imported.isEmpty()) WeatherRecording.export(history, at) else WeatherRecording.codec.encode(imported.single().recording.copy(metadata = settings.metadata(at)))
+                if (imported.isEmpty()) WeatherRecording.export(history, at) else WeatherRecording.encodeForExport(imported.single().recording.copy(metadata = settings.metadata(at)))
             } catch (error: IllegalArgumentException) {
                 message = error.message.orEmpty()
                 return

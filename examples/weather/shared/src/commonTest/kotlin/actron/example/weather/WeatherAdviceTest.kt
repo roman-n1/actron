@@ -30,6 +30,15 @@ class WeatherAdviceTest {
     }
 
     @Test
+    fun liquidPrecipitationAtFreezingTemperaturesWarnsAboutIceInsteadOfUmbrella() {
+        for (code in listOf(51, 53, 55, 61, 63, 65, 80, 81, 82)) {
+            assertEquals(listOf(WeatherAdvice.Umbrella), weatherAdvice(reading(code, temperature = 0.1)))
+            assertEquals(listOf(WeatherAdvice.SlipperyRoads), weatherAdvice(reading(code, temperature = 0.0)))
+        }
+        assertEquals(listOf(WeatherAdvice.SlipperyRoads, WeatherAdvice.Cold), weatherAdvice(reading(code = 51, temperature = -10.4, wind = 17.6)))
+    }
+
+    @Test
     fun demoThresholdsAreInclusiveAndAdviceCanCombineSeveralConditions() {
         assertEquals(expected = emptyList(), actual = weatherAdvice(reading = reading(temperature = 29.9, wind = 39.9)))
         assertEquals(expected = listOf(WeatherAdvice.StrongWind, WeatherAdvice.Heat), actual = weatherAdvice(reading = reading(temperature = 30.0, wind = 40.0)))
