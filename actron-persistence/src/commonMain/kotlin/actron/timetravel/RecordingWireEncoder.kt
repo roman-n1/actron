@@ -127,9 +127,7 @@ internal class RecordingWireEncoder<C : Any, A : Action, CMD : Any, E : Event>(
                     putEntryOutput(output = input.output)
                 }
 
-                is MachineInput.Start -> {
-                    Unit
-                }
+                is MachineInput.Start -> {}
 
                 is MachineInput.Dispatch -> {
                     put("action", json.encodeToJsonElement(this@RecordingWireEncoder.action, input.action))

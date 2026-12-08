@@ -53,7 +53,7 @@ kotlin {
             jvmTarget = JvmTarget.JVM_11
         }
     }
-    js(IR) {
+    js {
         browser()
         nodejs {
             testTask {

@@ -54,7 +54,7 @@ class StateChartPathTest {
         val path = chart.shortestPathTo(idle)
 
         assertEquals(StateChartPath(idle, emptyList()), path)
-        assertEquals(idle, path?.end)
+        assertEquals(idle, path.end)
     }
 
     @Test
@@ -62,9 +62,9 @@ class StateChartPathTest {
         // Ready is two steps away through Loading; Error -> Loading is longer.
         val path = chart.shortestPathTo(ready)
 
-        assertEquals(listOf(submitValid, loaded), path?.transitions)
-        assertEquals(listOf("Submit", "Loaded"), path?.actions?.map { it.name })
-        assertEquals(ready, path?.end)
+        assertEquals(listOf(submitValid, loaded), path.transitions)
+        assertEquals(listOf("Submit", "Loaded"), path.actions.map { it.name })
+        assertEquals(ready, path.end)
     }
 
     @Test

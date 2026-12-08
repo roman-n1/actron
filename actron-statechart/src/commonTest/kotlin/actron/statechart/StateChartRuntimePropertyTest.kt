@@ -108,7 +108,7 @@ class StateChartRuntimePropertyTest {
         for (t in chart.transitions) {
             if (t.source != current.id) continue
             if (!referenceMatches(t.trigger, action)) continue
-            if (t.guard is GuardKey && !table.holds((t.guard as actron.statechart.GuardKey).name, current, action)) continue
+            if (t.guard is GuardKey && !table.holds(t.guard.name, current, action)) continue
             return StepResult.Transitioned(t)
         }
         return StepResult.Ignored

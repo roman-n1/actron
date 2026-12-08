@@ -295,7 +295,7 @@ class StateChartModelPropertyTest {
             assertTrue(without.none { it is ValidationIssue.ShadowedTransitions }, "seed $seed")
             assertEquals(without, with.filterNot { it is ValidationIssue.ShadowedTransitions }, "seed $seed")
             // Guarding every transition removes every shadowing issue.
-            val guarded = chart.copy(transitions = chart.transitions.map { it.copy(guard = ((it.guard as? actron.statechart.GuardKey)?.name ?: "g")?.let { actron.statechart.GuardKey(it) } ?: actron.statechart.GuardCondition.Unconditional) })
+            val guarded = chart.copy(transitions = chart.transitions.map { it.copy(guard = actron.statechart.GuardKey((it.guard as? actron.statechart.GuardKey)?.name ?: "g")) })
             assertTrue(guarded.validate(RandomCharts.actions).none { it is ValidationIssue.ShadowedTransitions }, "seed $seed")
         }
 

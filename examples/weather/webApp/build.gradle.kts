@@ -5,7 +5,7 @@ plugins {
 }
 
 kotlin {
-    js(IR) {
+    js {
         browser {
             commonWebpackConfig { outputFileName = "weather.js" }
         }
@@ -21,7 +21,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":weather:debugTools"))
-            implementation(compose.ui)
+            implementation(libs.compose.ui)
             implementation(libs.decompose.core)
             implementation("io.ktor:ktor-client-core:3.5.0")
         }

@@ -95,7 +95,7 @@ class StateChartTimerPropertyTest {
         RandomCharts.forEachTimerChart { seed, _, chart ->
             val timers = chart.transitions.filter { it.isTimer }
             assertTrue(timers.isNotEmpty(), "seed $seed")
-            assertTrue(timers.all { (it.trigger as Trigger.After).delay.isPositive() && chart.node(it.source).let { n -> n is actron.statechart.StateNode && n !is HistoryState } }, "seed $seed")
+            assertTrue(timers.all { (it.trigger as Trigger.After).delay.isPositive() && chart.node(it.source) !is HistoryState }, "seed $seed")
             selfLoops += timers.count { it.source == it.target }
             guarded += timers.count { it.guard is GuardKey }
             if (timers.any { t -> chart.ancestorsOf(t.source).any { chart.node(it) is ParallelState } }) inRegions++

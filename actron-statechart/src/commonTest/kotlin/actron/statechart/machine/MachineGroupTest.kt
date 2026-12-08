@@ -422,7 +422,7 @@ class MachineGroupTest {
 
             // The store goes on and decides what it held: received, as any delivered message; its
             // own effects are not routed any more.
-            (f.rootStore as MachineStoreImpl).thaw()
+            f.rootStore.thaw()
             runCurrent()
             assertEquals(listOf("tom"), f.rootStore.currentState.context.names)
             assertTrue(f.group.inFlight.isEmpty())

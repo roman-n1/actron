@@ -15,14 +15,15 @@ sourceSets.main {
     resources.setSrcDirs(listOf("../../verification/nullability-guard/src/main/resources"))
 }
 
-val compilerTest by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.jar)
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("actron.verification.CompilerGuardTest")
-    args(
-        tasks.jar
-            .flatMap { it.archiveFile }
-            .get()
-            .asFile.absolutePath,
-    )
-}
+val compilerTest =
+    tasks.register<JavaExec>("compilerTest") {
+        dependsOn(tasks.jar)
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("actron.verification.CompilerGuardTest")
+        args(
+            tasks.jar
+                .flatMap { it.archiveFile }
+                .get()
+                .asFile.absolutePath,
+        )
+    }

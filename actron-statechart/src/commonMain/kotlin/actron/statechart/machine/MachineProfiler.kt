@@ -50,8 +50,8 @@ data class MachineProfileSnapshot(
 )
 
 /**
- * Opt-in, per-executor monotonic profiler. Attach [probe] to the Store, this observer to the
- * MachineStore, and wrap its command handler with [commands]. Callbacks never run user rules.
+ * Opt-in, per-executor monotonic profiler. Attach it with [profileWith] and wrap the command
+ * handler with [commands]. Callbacks never run user rules.
  * Input processing includes reducer/hooks/observers, not just CPU in one transition. If one
  * input takes multiple transitions, its processing duration is attributed to each, not divided.
  * Command execution measures the handler lifetime (including IO/suspension), not remote CPU.
@@ -100,7 +100,7 @@ class MachineProfiler<C : Any, A : Action, CMD : Any, E : Event>(
         }
     }
 
-    /** Configure before start; the public helper [profileWith] hides the internal probe API. */
+    // Configure before start via profileWith; the probe itself stays internal.
     internal val probe: StoreProbe<MachineSnapshot<C>, MachineInput<A>, E> =
         StoreProbe { trace ->
             locked {
@@ -136,11 +136,8 @@ class MachineProfiler<C : Any, A : Action, CMD : Any, E : Event>(
                         active.clear()
                     }
 
-                    else -> {
-                        Unit
-                    }
+                    else -> {}
                 }
-                Unit
             }
         }
 

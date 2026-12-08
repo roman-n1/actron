@@ -2,18 +2,20 @@
 val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
 val detektVersion = catalog.findVersion("detekt").get().requiredVersion
 val detektConfig = rootProject.file("config/detekt/detekt.yml")
-val checkDetektBaselines by tasks.registering(Exec::class) {
-    group = "verification"
-    description = "Rejects additions to the exact Detekt debt inventory against the review base."
-    workingDir(rootProject.projectDir)
-    val base = providers.gradleProperty("actron.quality.base").getOrElse("HEAD")
-    commandLine("python3", "scripts/check-detekt-baselines.py", "--base", base)
-}
-val detektAll by tasks.registering {
-    group = "verification"
-    description = "Checks Kotlin smells and complexity in every module's source sets."
-    dependsOn(checkDetektBaselines)
-}
+val checkDetektBaselines =
+    tasks.register<Exec>("checkDetektBaselines") {
+        group = "verification"
+        description = "Rejects additions to the exact Detekt debt inventory against the review base."
+        workingDir(rootProject.projectDir)
+        val base = providers.gradleProperty("actron.quality.base").getOrElse("HEAD")
+        commandLine("python3", "scripts/check-detekt-baselines.py", "--base", base)
+    }
+val detektAll =
+    tasks.register("detektAll") {
+        group = "verification"
+        description = "Checks Kotlin smells and complexity in every module's source sets."
+        dependsOn(checkDetektBaselines)
+    }
 subprojects {
     val detektCli = configurations.create("detektCli") { isCanBeConsumed = false }
     dependencies.add(detektCli.name, "dev.detekt:detekt-cli:$detektVersion")
@@ -32,21 +34,22 @@ subprojects {
         }
     val baseline = rootProject.file("config/detekt/baselines/$baselineName.xml")
     val report = layout.buildDirectory.file("reports/detekt/detekt.sarif")
-    val analyze by tasks.registering(JavaExec::class) {
-        group = "verification"
-        description = "Checks all Kotlin source sets with the shared Detekt rules and exact module baseline."
-        classpath = detektCli
-        mainClass.set("dev.detekt.cli.Main")
-        inputs.files(sources)
-        inputs.file(detektConfig)
-        if (baseline.exists()) inputs.file(baseline)
-        outputs.file(report)
-        onlyIf { !sources.isEmpty }
-        args("--input", module.file("src").absolutePath, "--config", detektConfig.absolutePath)
-        args("--build-upon-default-config", "--base-path", rootProject.projectDir.absolutePath)
-        args("--report", "sarif:${report.get().asFile.absolutePath}")
-        if (baseline.exists()) args("--baseline", baseline.absolutePath)
-    }
+    val analyze =
+        tasks.register<JavaExec>("analyze") {
+            group = "verification"
+            description = "Checks all Kotlin source sets with the shared Detekt rules and exact module baseline."
+            classpath = detektCli
+            mainClass.set("dev.detekt.cli.Main")
+            inputs.files(sources)
+            inputs.file(detektConfig)
+            if (baseline.exists()) inputs.file(baseline)
+            outputs.file(report)
+            onlyIf { !sources.isEmpty }
+            args("--input", module.file("src").absolutePath, "--config", detektConfig.absolutePath)
+            args("--build-upon-default-config", "--base-path", rootProject.projectDir.absolutePath)
+            args("--report", "sarif:${report.get().asFile.absolutePath}")
+            if (baseline.exists()) args("--baseline", baseline.absolutePath)
+        }
     // Explicit creation is for initial onboarding only. Baselines are reviewed and shrink-only.
     tasks.register<JavaExec>("detektCreateBaseline") {
         group = "verification"

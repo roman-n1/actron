@@ -72,7 +72,7 @@ class StateChartStorePropertyTest {
         random: Random,
         chart: StateChartDefinition,
     ) = chart.copy(
-        transitions = chart.transitions.map { if (it.effect is TransitionEffect.NoEffect && random.nextInt(3) == 0) it.copy(effect = (effectLabels.random(random))?.let { actron.statechart.EffectKey(it) } ?: actron.statechart.TransitionEffect.NoEffect) else it },
+        transitions = chart.transitions.map { if (it.effect is TransitionEffect.NoEffect && random.nextInt(3) == 0) it.copy(effect = actron.statechart.EffectKey(effectLabels.random(random))) else it },
     )
 
     private class RunningTimer(

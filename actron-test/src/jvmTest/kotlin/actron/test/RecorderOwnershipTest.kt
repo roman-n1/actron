@@ -40,7 +40,6 @@ class RecorderOwnershipTest {
                                         barrier.await(10, TimeUnit.SECONDS)
                                     }
                                 }
-                                Unit
                             },
                         )
                     task

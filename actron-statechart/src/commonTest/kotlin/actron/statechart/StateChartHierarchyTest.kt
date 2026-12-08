@@ -491,7 +491,7 @@ class StateChartHierarchyTest {
         assertEquals(StateChartPath(idle, listOf(deepLink), listOf(typing)), chart.shortestPathTo(typing))
         assertEquals(StateChartPath(idle, listOf(open), listOf(reading)), chart.shortestPathTo(chat))
         assertEquals(StateChartPath(idle, emptyList(), emptyList()), chart.shortestPathTo(online))
-        assertEquals(reading, chart.shortestPathTo(chat)?.end)
+        assertEquals(reading, chart.shortestPathTo(chat).end)
         kotlin.test.assertFalse(chart.shortestPathTo(StateId("Nowhere")) { error("Unexpected path: $it") })
     }
 

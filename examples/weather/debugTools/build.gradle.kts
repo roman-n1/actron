@@ -25,13 +25,13 @@ kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
-            export(project(":weather:shared"))
+            export(project.dependencyFactory.createProjectDependency(":weather:shared"))
             transitiveExport = true
             isStatic = true
         }
     }
     jvm()
-    js(IR) {
+    js {
         binaries.executable()
         browser()
     }
@@ -42,12 +42,12 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.components.resources)
+            implementation(libs.compose.resources)
             api(project(":weather:shared"))
             implementation(project(":actron-timetravel-compose"))
             implementation(libs.decompose.core)
-            implementation(compose.foundation)
-            implementation(compose.material3)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
             implementation(libs.coroutines.core)
             implementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
             implementation(libs.serialization.json)
@@ -77,8 +77,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
-            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-            implementation(compose.uiTest)
+            implementation(libs.compose.uiTest)
         }
     }
 }

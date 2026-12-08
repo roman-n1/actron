@@ -63,7 +63,7 @@ kotlin {
             jvmTarget = JvmTarget.JVM_11
         }
     }
-    js(IR) {
+    js {
         browser()
         nodejs {
             testTask {
@@ -82,14 +82,14 @@ kotlin {
     }
 
     sourceSets {
-        val posixMain by creating { dependsOn(getByName("nativeMain")) }
+        val posixMain = create("posixMain") { dependsOn(getByName("nativeMain")) }
         getByName("appleMain").dependsOn(posixMain)
         getByName("linuxMain").dependsOn(posixMain)
-        val noFileSystemMain by creating { dependsOn(commonMain.get()) }
+        val noFileSystemMain = create("noFileSystemMain") { dependsOn(commonMain.get()) }
         for (target in listOf("js", "wasmJs", "wasmWasi")) {
             getByName("${target}Main").dependsOn(noFileSystemMain)
         }
-        val nativeFileTest by creating { dependsOn(getByName("nativeTest")) }
+        val nativeFileTest = create("nativeFileTest") { dependsOn(getByName("nativeTest")) }
         getByName("linuxTest").dependsOn(nativeFileTest)
         getByName("mingwX64Test").dependsOn(nativeFileTest)
         commonMain.dependencies {

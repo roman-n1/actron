@@ -327,7 +327,7 @@ class TypedMachineStateBuilder<C : Any, S : Any, A : Action, CMD : Any, E : Even
 
         /** An automatic transition evaluated during the same decision until the machine settles. */
         fun always(transition: TransitionRuleBuilder<C, S, Unit, C>.() -> Unit) {
-            declaration<Unit>().apply(transition).register(delegate = delegate, trigger = Trigger.Eventless, action = { Unit })
+            declaration<Unit>().apply(transition).register(delegate = delegate, trigger = Trigger.Eventless, action = {})
         }
 
         /** An activation-owned timer; checkpoints preserve its remaining duration. */
@@ -335,7 +335,7 @@ class TypedMachineStateBuilder<C : Any, S : Any, A : Action, CMD : Any, E : Even
             delay: Duration,
             transition: TransitionRuleBuilder<C, S, Unit, C>.() -> Unit,
         ) {
-            declaration<Unit>().apply(transition).register(delegate = delegate, trigger = Trigger.After(delay = delay), action = { Unit })
+            declaration<Unit>().apply(transition).register(delegate = delegate, trigger = Trigger.After(delay = delay), action = {})
         }
 
         @PublishedApi

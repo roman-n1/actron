@@ -243,7 +243,7 @@ class StateChartPathPropertyTest {
                 transitions = listOf(toC1, Transition(init, c3, go), Transition(c3, y, go), Transition(y, x, go), c1ToX),
             )
 
-        assertEquals(listOf(toC1, c1ToX), chart.shortestPathTo(x)?.transitions)
+        assertEquals(listOf(toC1, c1ToX), chart.shortestPathTo(x).transitions)
     }
 
     @Test

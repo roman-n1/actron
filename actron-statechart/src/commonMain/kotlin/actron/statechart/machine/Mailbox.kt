@@ -313,7 +313,6 @@ internal class MailboxImpl<E : Event>(
                             if (waiting.isEmpty()) {
                                 val wait: suspend () -> Unit = {
                                     doorbell.first { it != seen }
-                                    Unit
                                 }
                                 wait
                             } else {

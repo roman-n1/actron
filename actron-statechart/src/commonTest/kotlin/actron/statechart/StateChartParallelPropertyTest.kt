@@ -90,7 +90,7 @@ class StateChartParallelPropertyTest {
         active: Set<StateId>,
     ) {
         for (id in active) {
-            val node = chart.node(id) ?: error("seed $seed: $id undeclared")
+            val node = chart.node(id)
             assertTrue(node !is HistoryState, "seed $seed: $id active")
             (node.parent as? StateId)?.let { assertTrue(it in active, "seed $seed: $id active without its parent $it") }
             val activeChildren = chart.childrenOf(id).filter { it.id in active }
@@ -419,9 +419,7 @@ class StateChartParallelPropertyTest {
                         sections.getValue(stack.last()) += mutableListOf<String>()
                     }
 
-                    " --> " in trimmed -> {
-                        Unit
-                    }
+                    " --> " in trimmed -> {}
 
                     else -> {
                         stack.lastOrNull()?.let { owner ->
@@ -582,7 +580,7 @@ class StateChartParallelPropertyTest {
                     for (action in actions) store.dispatchAndAwait(action)
                     if (mutated) {
                         mutants++
-                        val mutation = plan as WalkPlan.Mutation
+                        val mutation = plan
                         val from = mutation.from
                         val to = mutation.to
                         assertEquals(ConformanceViolation.UndeclaredTransition(from, to, actions[mutation.index]), conformance.violations.firstOrNull(), "seed $seed")

@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -292,14 +293,14 @@ class StateChartTimerTest {
 
     @Test
     fun transitionKeepsItsActionShapeAndTellsTimersApart() {
-        assertEquals(Transition(offline, online, Trigger.OnAction(kotlin.test.assertNotNull((connect.trigger as? actron.statechart.Trigger.OnAction)?.matcher))), connect)
-        assertEquals(on<WorkspaceAction.Connect>("Connect"), (connect.trigger as? actron.statechart.Trigger.OnAction)?.matcher)
-        assertNull((connect.trigger as? Trigger.After)?.delay)
+        val connectMatcher = assertIs<Trigger.OnAction>(connect.trigger).matcher
+        assertEquals(Transition(offline, online, Trigger.OnAction(connectMatcher)), connect)
+        assertEquals(on<WorkspaceAction.Connect>("Connect"), connectMatcher)
         assertEquals(false, connect.isTimer)
         assertNull((giveUp.trigger as? actron.statechart.Trigger.OnAction)?.matcher)
         assertEquals(5.seconds, (giveUp.trigger as Trigger.After).delay)
         assertEquals(true, giveUp.isTimer)
-        assertEquals(Transition(offline, online, kotlin.test.assertNotNull((connect.trigger as? actron.statechart.Trigger.OnAction)?.matcher), actron.statechart.GuardKey("g"), actron.statechart.EffectKey("e")), Transition(offline, online, Trigger.OnAction(kotlin.test.assertNotNull((connect.trigger as? actron.statechart.Trigger.OnAction)?.matcher)), actron.statechart.GuardKey("g"), actron.statechart.EffectKey("e")))
+        assertEquals(Transition(offline, online, connectMatcher, actron.statechart.GuardKey("g"), actron.statechart.EffectKey("e")), Transition(offline, online, Trigger.OnAction(connectMatcher), actron.statechart.GuardKey("g"), actron.statechart.EffectKey("e")))
         // The flat shortcut result starts and cancels nothing.
         assertEquals(StepResult.Transitioned(listOf(connect), listOf(offline), listOf(online), StateConfiguration(setOf(online))), StepResult.Transitioned(connect))
     }
@@ -395,8 +396,9 @@ class StateChartTimerTest {
         val app = StateChartDefinition(splash, listOf(AtomicState(splash), AtomicState(home), AtomicState(details)), listOf(showHome, open))
         val toDetails = kotlin.test.assertNotNull(app.shortestPathTo(details))
         assertEquals(StateChartPath(splash, listOf(showHome, open)), toDetails)
-        assertEquals(listOf(Trigger.After(2.seconds), Trigger.OnAction(kotlin.test.assertNotNull((open.trigger as? actron.statechart.Trigger.OnAction)?.matcher))), toDetails.triggers)
-        assertEquals(listOf((open.trigger as? actron.statechart.Trigger.OnAction)?.matcher), toDetails.actions)
+        val openMatcher = assertIs<Trigger.OnAction>(open.trigger).matcher
+        assertEquals(listOf(Trigger.After(2.seconds), Trigger.OnAction(openMatcher)), toDetails.triggers)
+        assertEquals(listOf(openMatcher), toDetails.actions)
         assertEquals(listOf(toDetails), app.transitionCoveragePaths())
         // Replayed on the runtime: fire for the timer step, step for the action step.
         val appRuntime = StateChartRuntime(app, { _: WorkspaceState -> splash })

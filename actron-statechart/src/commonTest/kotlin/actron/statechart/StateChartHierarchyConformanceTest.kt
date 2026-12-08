@@ -312,7 +312,7 @@ class StateChartHierarchyConformanceTest {
                 if (plan is WalkPlan.Mutation && index == plan.index) {
                     plan.target
                 } else {
-                    reference.step(reference.configurationOf(leaf), action, ::guardHolds)?.let { reference.leaf(it.after) } ?: leaf
+                    reference.leaf(reference.step(reference.configurationOf(leaf), action, ::guardHolds).after)
                 }
             Change(leaf, next, action).also { leaf = next }
         }
@@ -333,7 +333,7 @@ class StateChartHierarchyConformanceTest {
                 var at = start
                 val actions =
                     List(random.nextInt(0, 41)) {
-                        fun nextLeaf(action: RandomAction) = reference.step(reference.configurationOf(at), action, ::guardHolds)?.let { reference.leaf(it.after) } ?: at
+                        fun nextLeaf(action: RandomAction) = reference.leaf(reference.step(reference.configurationOf(at), action, ::guardHolds).after)
                         val moving = RandomCharts.actions.filter { nextLeaf(it) != at }
                         val action = if (moving.isNotEmpty() && random.nextInt(4) != 0) moving.random(random) else RandomCharts.actions.random(random)
                         at = nextLeaf(action)
@@ -372,7 +372,7 @@ class StateChartHierarchyConformanceTest {
                     assertEquals(changes.lastOrNull()?.to ?: start, store.currentState.id, "seed $seed")
                     if (mutated) {
                         mutants++
-                        assertEquals(ConformanceViolation.UndeclaredTransition((plan as WalkPlan.Mutation).from, plan.target, actions[(plan as WalkPlan.Mutation).index]), violations.firstOrNull(), "seed $seed")
+                        assertEquals(ConformanceViolation.UndeclaredTransition(plan.from, plan.target, actions[plan.index]), violations.firstOrNull(), "seed $seed")
                     } else {
                         assertEquals(emptyList(), violations, "seed $seed: the reference itself must conform")
                         moves += walk.count { it.from != it.to }

@@ -82,7 +82,7 @@ internal class HierarchyReference(
         for (node in chain(leaf(configuration))) {
             for (t in chart.transitions) {
                 if (t.source != node || !matches(t.trigger, action)) continue
-                if (t.guard is GuardKey && !guard((t.guard as actron.statechart.GuardKey).name, action)) continue
+                if (t.guard is GuardKey && !guard(t.guard.name, action)) continue
                 return fire(configuration, t)
             }
         }
@@ -252,7 +252,7 @@ internal class HistoryReference(
         for (node in tree.chain(leaf(configuration))) {
             for (t in chart.transitions) {
                 if (t.source != node || !HierarchyReference.matches(t.trigger, action)) continue
-                if (t.guard is GuardKey && !guard((t.guard as actron.statechart.GuardKey).name, action)) continue
+                if (t.guard is GuardKey && !guard(t.guard.name, action)) continue
                 return fire(configuration, t)
             }
         }

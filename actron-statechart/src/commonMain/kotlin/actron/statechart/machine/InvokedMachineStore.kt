@@ -117,9 +117,7 @@ fun <PC : Any, PA : Action, PCMD : Any, PE : Event, CC : Any, CA : Action, CCMD 
     validate(machine.parent, checkpoint.parent)
     require(checkpoint.snapshot.child.matchesParent(checkpoint.parent.snapshot.activations, machine.node)) { "Invocation child does not match parent activation" }
     when (val child = checkpoint.child) {
-        ChildCheckpoint.Dormant -> {
-            Unit
-        }
+        ChildCheckpoint.Dormant -> {}
 
         is ChildCheckpoint.Active -> {
             validate(machine.child, child.checkpoint)
@@ -307,9 +305,7 @@ private class InvocationStoreImpl<PC : Any, PA : Action, PCMD : Any, PE : Event,
                 return
             }
 
-            DecisionOutcome.Handled -> {
-                Unit
-            }
+            DecisionOutcome.Handled -> {}
         }
         // The whole composite decision commits before any command can observe it.
         mutableState.value = decision.snapshot

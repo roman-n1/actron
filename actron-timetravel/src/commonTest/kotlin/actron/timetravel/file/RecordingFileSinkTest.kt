@@ -295,7 +295,7 @@ class RecordingFileSinkTest {
                     .toInt() / 2,
             )
             val damaged = RecordingFiles(live.storage).read(store, codec)
-            assertTrue(damaged.marks.any { it is RecordingFileMark.Damaged && (it as RecordingFileMark.Damaged).mark is SegmentMark.Corrupt })
+            assertTrue(damaged.marks.any { it is RecordingFileMark.Damaged && it.mark is SegmentMark.Corrupt })
             val after = checkNotNull(damaged.recording)
             val firstStep = checkNotNull(damaged.firstStep)
             assertTrue(firstStep > 0, "the range does not cross the damage")

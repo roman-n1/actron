@@ -44,7 +44,6 @@ class CrashlyticsConcurrentReportsTest {
                                         ),
                                     )
                                 }
-                                Unit
                             },
                         )
                     task
