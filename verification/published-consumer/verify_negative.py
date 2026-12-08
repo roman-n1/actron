@@ -1,13 +1,41 @@
 """An expected compile failure must diagnose every forbidden published API operation."""
+
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
-fixture, output = Path(sys.argv[1]), Path(sys.argv[2]).read_text()
-expected = [(line, text.split("// reject: ")[1].strip()) for line, text in enumerate(fixture.read_text().splitlines(), 1) if "// reject: " in text]
-for line, symbol in expected:
-    lines = output.splitlines()
-    position = next((index for index, text in enumerate(lines) if re.search(r"NegativeContracts\.kt:" + str(line) + r":\d+", text)), None)
-    diagnostic = "\n".join(lines[position:position + 5]) if position is not None else None
-    assert diagnostic and symbol in diagnostic, ("Missing expected diagnostic", line, symbol, diagnostic)
-assert "Unresolved reference" in output or "receiver type mismatch" in output, "No API rejection diagnostics"
+
+
+fixture = Path(sys.argv[1])
+output = Path(sys.argv[2]).read_text()
+expected = {
+    line: text.partition("// reject: ")[2].strip()
+    for line, text in enumerate(fixture.read_text().splitlines(), 1)
+    if "// reject: " in text
+}
+if not expected or not all(expected.values()):
+    sys.exit("The negative fixture must declare non-empty rejection diagnostics")
+
+# Never match a message on an adjacent line. Compiler diagnostics may be consecutive.
+located_error = re.compile(r"^e: (.+\.kt):(\d+):\d+:? (.+)$")
+diagnostics = defaultdict(list)
+unexpected = []
+for log_line in output.splitlines():
+    match = located_error.match(log_line)
+    if match:
+        file, line, message = match.groups()
+        line = int(line)
+        if Path(file).name != fixture.name or line not in expected:
+            unexpected.append(log_line)
+        else:
+            diagnostics[line].append(message)
+
+missing = [
+    f"{fixture.name}:{line}: expected {reason!r}, got {diagnostics[line]!r}"
+    for line, reason in expected.items()
+    if not any(reason.casefold() in diagnostic.casefold() for diagnostic in diagnostics[line])
+]
+if missing or unexpected:
+    sys.exit("\n".join(missing + [f"Unexpected compiler error: {error}" for error in unexpected]))
+
 print("Published adapter contracts reject all", len(expected), "forbidden operations")

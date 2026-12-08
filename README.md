@@ -161,6 +161,10 @@ read `query` without a cast. The target can still return the sibling `Ready`.
 Here, explicit node IDs survive a Kotlin class rename, and the guard's label
 explains why a result was ignored.
 
+The same concrete source type is available to `always`, `after`, and a
+state-local `onEvent`. A machine-wide `onEvent` instead receives the common
+state type, because it can run from any of the screen's states.
+
 <!-- compiled-screen-state -->
 ```kotlin
 import actron.core.Action

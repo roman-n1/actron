@@ -57,7 +57,9 @@ view-only recordings; imported recordings cannot resume a session.
 
 The inspector lives in `debugTools`; Android release depends only on `shared`.
 Both Android builds [restore the Weather session](docs/architecture.md#android-process-recreation)
-when the system recreates a saved task.
+when the system recreates a saved task. Release is minified with R8. City Search uses explicit
+state IDs matching its previous inferred IDs. The named guards change its graph metadata, so
+the definition version is now 19; this example does not migrate version 18 checkpoints.
 
 ### Automatically generated tests and recordings
 
@@ -72,6 +74,12 @@ See the [test guide](debugTools/src/commonTest/README.md#record-and-replay) for 
 ./gradlew :weather:shared:iosSimulatorArm64Test :weather:debugTools:iosSimulatorArm64Test
 ./gradlew :weather:webApp:jsBrowserDevelopmentWebpack :weather:webApp:wasmJsBrowserDevelopmentWebpack
 ```
+
+On a disposable Android emulator only, run `bash scripts/verify-weather-r8.sh`.
+It builds two release APKs with local debug signing, checks the R8 mapping for the exercised
+action and state, then compares the same offline search failure before and after process
+recreation. It clears Weather data on the emulator and temporarily disables its network.
+This checks the exercised path and same-APK restoration, not compatibility between versions.
 
 Weather data: [Open-Meteo (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 City data: [GeoNames](https://www.geonames.org/).

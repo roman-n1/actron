@@ -4266,13 +4266,14 @@ final class <#A: in actron.core/Event, #B: out actron.core/Action> actron.statec
 }
 
 final class <#A: kotlin/Any, #B: #A, #C: actron.core/Action, #D: actron.core/Event> actron.statechart.machine/ScreenStateBuilder { // actron.statechart.machine/ScreenStateBuilder|null[0]
-    constructor <init>(actron.statechart.machine/TypedMachineStateBuilder<#A, #A, #C, kotlin/Unit, #D>, kotlin/Function1<#A, #B>) // actron.statechart.machine/ScreenStateBuilder.<init>|<init>(actron.statechart.machine.TypedMachineStateBuilder<1:0,1:0,1:2,kotlin.Unit,1:3>;kotlin.Function1<1:0,1:1>){}[0]
+    constructor <init>(actron.statechart.machine/TypedMachineStateBuilder<#A, #A, #C, kotlin/Unit, #D>, kotlin/Function1<#A, #B>, kotlin/Function1<kotlin/Function0<kotlin/Unit>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.<init>|<init>(actron.statechart.machine.TypedMachineStateBuilder<1:0,1:0,1:2,kotlin.Unit,1:3>;kotlin.Function1<1:0,1:1>;kotlin.Function1<kotlin.Function0<kotlin.Unit>,kotlin.Unit>){}[0]
 
     final val readSource // actron.statechart.machine/ScreenStateBuilder.readSource|{}readSource[0]
         final fun <get-readSource>(): kotlin/Function1<#A, #B> // actron.statechart.machine/ScreenStateBuilder.readSource.<get-readSource>|<get-readSource>(){}[0]
     final val rules // actron.statechart.machine/ScreenStateBuilder.rules|{}rules[0]
         final fun <get-rules>(): actron.statechart.machine/TypedMachineStateBuilder<#A, #A, #C, kotlin/Unit, #D> // actron.statechart.machine/ScreenStateBuilder.rules.<get-rules>|<get-rules>(){}[0]
 
+    final fun <#A1: kotlin/Any> declareTransition(kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, #A1, #B>, kotlin/Unit>, kotlin/Function0<actron.statechart/Trigger>, kotlin/Function1<actron.core/Action, #A1>) // actron.statechart.machine/ScreenStateBuilder.declareTransition|declareTransition(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,0:0,1:1>,kotlin.Unit>;kotlin.Function0<actron.statechart.Trigger>;kotlin.Function1<actron.core.Action,0:0>){0§<kotlin.Any>}[0]
     final fun after(kotlin.time/Duration, kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, kotlin/Unit, #B>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.after|after(kotlin.time.Duration;kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,kotlin.Unit,1:1>,kotlin.Unit>){}[0]
     final fun always(kotlin/Function1<actron.statechart.machine/TransitionRuleBuilder<#A, #A, kotlin/Unit, #B>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.always|always(kotlin.Function1<actron.statechart.machine.TransitionRuleBuilder<1:0,1:0,kotlin.Unit,1:1>,kotlin.Unit>){}[0]
     final fun onEnter(kotlin.coroutines/SuspendFunction1<actron.statechart.machine/ScreenEntryScope<#B, #C, #D>, kotlin/Unit>) // actron.statechart.machine/ScreenStateBuilder.onEnter|onEnter(kotlin.coroutines.SuspendFunction1<actron.statechart.machine.ScreenEntryScope<1:1,1:2,1:3>,kotlin.Unit>){}[0]
@@ -4302,7 +4303,7 @@ final class <#A: kotlin/Any, #B: actron.core/Action, #C: actron.core/Event> actr
     final val states // actron.statechart.machine/ScreenMachineBuilder.states|{}states[0]
         final fun <get-states>(): kotlin.collections/MutableList<actron.statechart.machine/MachineStateBuilder<#A, #B, kotlin/Unit, #C>> // actron.statechart.machine/ScreenMachineBuilder.states.<get-states>|<get-states>(){}[0]
 
-    final fun enqueueState(kotlin/Function0<kotlin/Unit>) // actron.statechart.machine/ScreenMachineBuilder.enqueueState|enqueueState(kotlin.Function0<kotlin.Unit>){}[0]
+    final fun <#A1: #A> declareState(kotlin.reflect/KClass<out #A1>, kotlin/Function1<actron.statechart.machine/ScreenStateBuilder<#A, #A1, #B, #C>, kotlin/Unit>, kotlin/Function1<#A, #A1>) // actron.statechart.machine/ScreenMachineBuilder.declareState|declareState(kotlin.reflect.KClass<out|0:0>;kotlin.Function1<actron.statechart.machine.ScreenStateBuilder<1:0,0:0,1:1,1:2>,kotlin.Unit>;kotlin.Function1<1:0,0:0>){0§<1:0>}[0]
     final inline fun <#A1: reified #A> state(actron.statechart/StateId, noinline kotlin/Function1<actron.statechart.machine/ScreenStateBuilder<#A, #A1, #B, #C>, kotlin/Unit> = ...) // actron.statechart.machine/ScreenMachineBuilder.state|state(actron.statechart.StateId;kotlin.Function1<actron.statechart.machine.ScreenStateBuilder<1:0,0:0,1:1,1:2>,kotlin.Unit>){0§<1:0>}[0]
     final inline fun <#A1: reified #A> state(noinline kotlin/Function1<actron.statechart.machine/ScreenStateBuilder<#A, #A1, #B, #C>, kotlin/Unit> = ...) // actron.statechart.machine/ScreenMachineBuilder.state|state(kotlin.Function1<actron.statechart.machine.ScreenStateBuilder<1:0,0:0,1:1,1:2>,kotlin.Unit>){0§<1:0>}[0]
     final inline fun <#A1: reified #B> onEvent(noinline kotlin/Function2<#A, #A1, #C>) // actron.statechart.machine/ScreenMachineBuilder.onEvent|onEvent(kotlin.Function2<1:0,0:0,1:2>){0§<1:1>}[0]

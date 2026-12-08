@@ -687,6 +687,16 @@ The complete [city search machine](../examples/weather/shared/src/commonMain/kot
 uses these rules for edits, results and debounce; `CitySearchGraphTest` checks the graph,
 guard outcomes and restored deadlines.
 
+### How screen declarations are built
+
+State and transition declaration blocks run once, in source order, when the outer
+`screenMachine` block calls them. Construction arguments such as `after(delay)` are
+read at that point. After all states are declared, the builder links the transitions
+to their target IDs in that same order. This allows a forward target to use the explicit
+ID of a state declared later. Keep declaration blocks declarative; work belongs in the
+activation's `onEnter`, and guard predicates and target factories run when an input is
+processed, not while the graph is built.
+
 ### Re-enter the same screen state
 
 In a `screenMachine`, use `reenter()` in place of a transition's `target` when the data

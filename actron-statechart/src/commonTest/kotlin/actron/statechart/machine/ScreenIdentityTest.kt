@@ -1,13 +1,16 @@
 package actron.statechart.machine
 
 import actron.core.Action
+import actron.core.Event
 import actron.statechart.GuardCheck
 import actron.statechart.StateId
+import actron.statechart.Trigger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class ScreenIdentityTest {
     private sealed interface Phase {
@@ -23,6 +26,11 @@ class ScreenIdentityTest {
     private data class Loaded(
         val revision: Int,
     ) : Action
+
+    private enum class Output : Event {
+        Local,
+        Global,
+    }
 
     private fun machine() =
         screenMachine<Phase, Loaded, Nothing>(DefinitionId("search"), DefinitionVersion("1"), Phase.Loading()) {
@@ -124,6 +132,121 @@ class ScreenIdentityTest {
             screenMachine<Phase, Loaded, Nothing>(DefinitionId("duplicate"), DefinitionVersion("1"), Phase.Loading()) {
                 state<Phase.Loading>(id = StateId("Ready"))
                 state<Phase.Ready>()
+            }
+        }
+    }
+
+    @Test
+    fun stateAndRuleBodiesReadConstructionArgumentsAtTheirDeclaration() {
+        var delay = 100.milliseconds
+        val order = mutableListOf<String>()
+        val screen =
+            screenMachine<Phase, Loaded, Nothing>(DefinitionId("timing"), DefinitionVersion("1"), Phase.Loading()) {
+                state<Phase.Loading> {
+                    order += "state"
+                    after(delay) {
+                        order += "timer"
+                        reenter()
+                    }
+                }
+                delay = 200.milliseconds
+                order += "outer"
+            }
+
+        assertEquals(
+            100.milliseconds,
+            assertIs<Trigger.After>(
+                screen.chart.transitions
+                    .single()
+                    .trigger,
+            ).delay,
+        )
+        assertEquals(listOf("state", "timer", "outer"), order)
+    }
+
+    @Test
+    fun mixedIdsLinkForwardAndBackwardEdgesInDeclarationOrder() {
+        fun build(loadingId: StateId) =
+            screenMachine<Phase, Loaded, Nothing>(DefinitionId("cycle"), DefinitionVersion("1"), Phase.Loading()) {
+                state<Phase.Loading>(id = loadingId) {
+                    on<Loaded> {
+                        guard { it.revision > 0 }
+                        target { Phase.Ready }
+                    }
+                    on<Loaded> { reenter() }
+                }
+                state<Phase.Ready> {
+                    on<Loaded> { target { Phase.Loading(it.revision) } }
+                }
+            }
+
+        val loadingA = StateId("loading-a")
+        val loadingB = StateId("loading-b")
+        val ready = StateId("Ready")
+        val first = build(loadingA)
+        val second = build(loadingB)
+        assertEquals(listOf(loadingA to ready, loadingA to loadingA, ready to loadingA), first.chart.transitions.map { it.source to it.target })
+        assertEquals(listOf(loadingB to ready, loadingB to loadingB, ready to loadingB), second.chart.transitions.map { it.source to it.target })
+
+        val start = first.decide(first.initialSnapshot(Phase.Loading()), MachineInput.Start(MachineTime.Zero)).snapshot
+        val loaded = MachineInput.Dispatch(Loaded(7), MachineTime.Zero)
+        val next = first.decide(start, loaded).snapshot
+        assertEquals(Phase.Ready, next.context)
+        assertEquals(Phase.Loading(7), first.decide(next, loaded).snapshot.context)
+    }
+
+    @Test
+    fun localOutputsStillTakePriorityOverMachineWideOutputs() {
+        fun build(initial: Phase) =
+            screenMachine<Phase, Loaded, Output>(DefinitionId("output-order"), DefinitionVersion("1"), initial) {
+                onEvent<Loaded> { _, _ -> Output.Global }
+                state<Phase.Loading>(id = StateId("loading")) {
+                    onEvent<Loaded> { _, _ -> Output.Local }
+                }
+                state<Phase.Ready>()
+            }
+
+        fun output(initial: Phase): Output {
+            val screen = build(initial)
+            val start = screen.decide(screen.initialSnapshot(initial), MachineInput.Start(MachineTime.Zero)).snapshot
+            return screen
+                .decide(start, MachineInput.Dispatch(Loaded(1), MachineTime.Zero))
+                .effects
+                .single()
+                .event
+        }
+
+        assertEquals(Output.Local, output(Phase.Loading()))
+        assertEquals(Output.Global, output(Phase.Ready))
+    }
+
+    @Test
+    fun anUndeclaredTargetStillFailsBeforeTheMachineCanStart() {
+        val failure =
+            assertFailsWith<IllegalArgumentException> {
+                screenMachine<Phase, Loaded, Nothing>(DefinitionId("missing-target"), DefinitionVersion("1"), Phase.Loading()) {
+                    state<Phase.Loading>(id = StateId("loading")) {
+                        on<Loaded> { target { Phase.Ready } }
+                    }
+                }
+            }
+        assertTrue(failure.message.orEmpty().contains("Every referenced state type must be declared"))
+    }
+
+    @Test
+    fun duplicateStateAndDuplicateExplicitIdentityAreRejected() {
+        for (declare in listOf<ScreenMachineBuilder<Phase, Loaded, Nothing>.() -> Unit>(
+            {
+                state<Phase.Loading>()
+                state<Phase.Loading>()
+            },
+            {
+                state<Phase.Loading>(id = StateId("same"))
+                state<Phase.Ready>(id = StateId("same"))
+            },
+        )) {
+            assertFailsWith<IllegalArgumentException> {
+                screenMachine(DefinitionId("duplicate"), DefinitionVersion("1"), Phase.Loading(), declare)
             }
         }
     }
