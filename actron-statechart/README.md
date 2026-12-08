@@ -231,6 +231,17 @@ val transitions = listOf(
 - **Timers.** `MachineStore` runs timers as coroutines, so `runTest` virtual time
   drives them in tests. A timer's guard is asked when it fires, with `TimerFired` as the action.
 
+
+## Screen state types
+
+The [compiled search example](../README.md#a-states-own-fields) reads a
+`Loading`-only field and transitions to a sibling state. This narrowing also
+applies to timed and automatic rules and state-local `onEvent` handlers.
+
+Machine-wide `onEvent` still receives the common screen state type. The
+lower-level hierarchical DSL still exposes the whole context: a compound's
+handler may run while a child is the active leaf.
+
 ## State-local Kotlin behavior
 
 `behaviorStateMachine` offers `state<Phase>`, `on<Action>`, suspend `onEnter`, and

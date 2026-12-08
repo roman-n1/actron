@@ -153,6 +153,45 @@ Your handler acknowledges the effect after handling it.
 
 For a first rollout in an existing app, see the [integration guide](doc/guides/integrating-actron.md).
 
+### A state's own fields
+
+Inside `state<SearchState.Loading>`, `state` is a `Loading`, even though the
+machine can hold any `SearchState`. The guard, target factory, and entry can
+read `query` without a cast. The target can still return the sibling `Ready`.
+
+<!-- compiled-screen-state -->
+```kotlin
+import actron.core.Action
+import actron.statechart.machine.DefinitionId
+import actron.statechart.machine.DefinitionVersion
+import actron.statechart.machine.screenMachine
+
+sealed interface SearchState {
+    data class Loading(val query: String) : SearchState
+    data class Ready(val items: List<String>) : SearchState
+}
+
+data class Found(val query: String, val items: List<String>) : Action
+
+fun searchMachine(query: String, search: suspend (String) -> List<String>) =
+    screenMachine<SearchState, Found, Nothing>(
+        id = DefinitionId("search"),
+        version = DefinitionVersion("1"),
+        initial = SearchState.Loading(query),
+    ) {
+        state<SearchState.Loading> {
+            onEnter {
+                dispatch(Found(state.query, search(state.query)))
+            }
+            on<Found> {
+                guard { action -> action.query == state.query }
+                target { action -> SearchState.Ready(action.items) }
+            }
+        }
+        state<SearchState.Ready>()
+    }
+```
+
 ## Component lifetime
 
 With Decompose, `actron-decompose` creates, retains and starts the Store in one call:

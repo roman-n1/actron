@@ -6013,9 +6013,10 @@ public final class actron/statechart/machine/ScreenMachineKt {
 }
 
 public final class actron/statechart/machine/ScreenStateBuilder {
-	public fun <init> (Lactron/statechart/machine/TypedMachineStateBuilder;)V
+	public fun <init> (Lactron/statechart/machine/TypedMachineStateBuilder;Lkotlin/jvm/functions/Function1;)V
 	public final fun after-VtjQ1oo (JLkotlin/jvm/functions/Function1;)V
 	public final fun always (Lkotlin/jvm/functions/Function1;)V
+	public final fun getReadSource ()Lkotlin/jvm/functions/Function1;
 	public final fun getRules ()Lactron/statechart/machine/TypedMachineStateBuilder;
 	public final fun onEnter (Lkotlin/jvm/functions/Function2;)V
 }
@@ -6215,7 +6216,7 @@ public final class actron/statechart/machine/TransitionProfile {
 }
 
 public final class actron/statechart/machine/TransitionRuleBuilder {
-	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
 	public final fun destination (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function2;)V
 	public final fun guard (Lkotlin/jvm/functions/Function2;)V
 	public final fun reenter ()V
@@ -6278,6 +6279,7 @@ public final class actron/statechart/machine/TypedMachineStateBuilder {
 	public static synthetic fun invoke$default (Lactron/statechart/machine/TypedMachineStateBuilder;Lactron/statechart/machine/TypedInvocation;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public final fun onEnter (Lkotlin/jvm/functions/Function1;)V
 	public final fun onExit (Lkotlin/jvm/functions/Function1;)V
+	public final fun projectedDeclaration (Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/TransitionRuleBuilder;
 }
 
 public final class actron/statechart/machine/TypedParallelMachineBuilder {

@@ -66,12 +66,17 @@ if [[ "$TARGET" == jvm ]]; then
   fi
 fi
 mkdir -p "$WORK/positive" "$WORK/negative"
-# Compile the exact screen declaration and Store construction shown to new users.
-awk '/^<!-- compiled-quick-start -->$/ { marker=1; next }
-     marker && /^```kotlin$/ { code=1; next }
-     code && /^```$/ { done=1; exit }
-     code { print }
-     END { if (!done || !code) exit 1 }' "$ROOT/README.md" > "$WORK/positive/ReadmeCounter.kt"
+# Compile the exact Kotlin examples shown to new users.
+readme_example() {
+  awk -v marker="$1" '$0 == "<!-- " marker " -->" { found=1; next }
+       found && /^```kotlin$/ { code=1; next }
+       code && /^```$/ { done=1; exit }
+       code { print }
+       END { if (!done || !code) exit 1 }' "$ROOT/README.md"
+}
+readme_example compiled-quick-start > "$WORK/positive/ReadmeCounter.kt"
+readme_example compiled-screen-state > "$WORK/positive/ReadmeScreenState.kt"
+cp "$WORK/positive/ReadmeScreenState.kt" "$WORK/negative/"
 if [[ "$HEADLESS" == true ]]; then
   modules=$(IFS=,; echo "${MODULES[*]}")
   "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" -Pconsumer.headless=true \

@@ -1,5 +1,7 @@
 package consumer
 
+import Found
+import SearchState
 import actron.core.ExceptionHandler
 import actron.statechart.machine.CommandHandler
 import actron.statechart.machine.DefinitionId
@@ -58,4 +60,16 @@ fun forbiddenScreenCommand() =
         state<Counter> {
             onEnter { command(SampleCommand) } // reject: command
         }
+    }
+
+fun forbiddenSiblingScreenField() =
+    actron.statechart.machine.screenMachine<SearchState, Found, Nothing>(
+        DefinitionId("typed-screen-negative"),
+        DefinitionVersion("1"),
+        SearchState.Loading("Oslo"),
+    ) {
+        state<SearchState.Loading> {
+            onEnter { dispatch(Found(state.query, state.items)) } // reject: items
+        }
+        state<SearchState.Ready>()
     }

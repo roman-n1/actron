@@ -57,6 +57,40 @@ class ScreenMachineTest {
             }
         }
 
+    private sealed interface Search {
+        data class Fetching(
+            val query: String,
+        ) : Search
+
+        data class Found(
+            val result: String,
+        ) : Search
+    }
+
+    @Test
+    fun leafTypeIsAvailableInEntryGuardAndTarget() =
+        runTest {
+            val initial = Search.Fetching("Oslo")
+            val machine =
+                screenMachine<Search, Finish, Nothing>(DefinitionId("typed-screen"), DefinitionVersion("1"), initial) {
+                    state<Search.Fetching> {
+                        onEnter { dispatch(Finish(state.query)) }
+                        on<Finish> {
+                            guard { it.result == state.query }
+                            target { Search.Found(state.query.uppercase()) }
+                        }
+                    }
+                    state<Search.Found>()
+                }
+            val store = MachineStore(machine, initial, backgroundScope, coroutineContext = coroutineContext)
+            try {
+                store.start()
+                assertEquals(Search.Found("OSLO"), store.state.first { it.context is Search.Found }.context)
+            } finally {
+                store.closeAndJoin()
+            }
+        }
+
     private data object Refresh : Action
 
     private data class Loading(
