@@ -181,7 +181,7 @@ internal class ParallelReference(
         guard: (String) -> Boolean,
     ): ParallelDecision {
         if (timer.source !in configuration.active) return ParallelDecision(emptyList(), emptyList(), emptyList(), configuration)
-        if (timer.guard is GuardKey && !guard((timer.guard as actron.statechart.GuardKey).name)) return ParallelDecision(emptyList(), emptyList(), emptyList(), configuration)
+        if (timer.guard is GuardKey && !guard(timer.guard.name)) return ParallelDecision(emptyList(), emptyList(), emptyList(), configuration)
         return fire(configuration, listOf(timer))
     }
 

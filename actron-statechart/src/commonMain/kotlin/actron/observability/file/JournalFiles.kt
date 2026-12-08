@@ -70,7 +70,7 @@ class JournalFiles(
                 checkSequence = { next ->
                     val seq = next.groupSeq.value
                     if (seq != previous + 1) {
-                        val explained = next.entry is JournalEntry.JournalGap && (next.entry as JournalEntry.JournalGap).dropped == seq - previous - 1
+                        val explained = next.entry is JournalEntry.JournalGap && next.entry.dropped == seq - previous - 1
                         if (!explained) events += JournalFileEvent.Mark(SegmentMark.SequenceHole(session, previous, seq))
                     }
                 }

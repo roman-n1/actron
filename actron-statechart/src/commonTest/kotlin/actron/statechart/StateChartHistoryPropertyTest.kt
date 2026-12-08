@@ -93,7 +93,7 @@ class StateChartHistoryPropertyTest {
             if (history.deep) {
                 assertTrue(chart.node(one) is AtomicState && chart.isDescendant(one, history.parent), "seed $seed: $id remembers $recorded")
             } else {
-                assertEquals(history.parent, chart.node(one)?.parent, "seed $seed: $id remembers $recorded")
+                assertEquals(history.parent, chart.node(one).parent, "seed $seed: $id remembers $recorded")
                 assertTrue(chart.node(one) !is HistoryState, "seed $seed")
             }
         }
@@ -584,7 +584,7 @@ class StateChartHistoryPropertyTest {
                     store.startAndAwait()
                     for (action in actions) store.dispatchAndAwait(action)
 
-                    val changes = if (mutated) mutatedWalk(reference, actions, (plan as WalkPlan.Mutation).index, plan.target) else walk
+                    val changes = if (mutated) mutatedWalk(reference, actions, plan.index, plan.target) else walk
                     val (violations, covered) = expectedReport(reference, changes)
                     assertEquals(violations, conformance.violations, "seed $seed")
                     assertEquals(covered, conformance.coveredTransitions.toList(), "seed $seed")

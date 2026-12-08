@@ -182,7 +182,7 @@ class JournalFileFormatTest {
 
         assertEquals(SegmentMark.UnsupportedFormat("s1-000004.journal", JOURNAL_FILE_FORMAT_VERSION + 1, JOURNAL_FORMAT_VERSION), decoded.mark)
         assertTrue(decoded.records.isEmpty())
-        assertEquals(ExecutionMode.Replay, decoded.header?.mode, "the header is still readable")
+        assertEquals(ExecutionMode.Replay, decoded.header.mode, "the header is still readable")
         val newerRecords = JournalFileFormat.header(session, group, ExecutionMode.Live, 0, recordFormatVersion = JOURNAL_FORMAT_VERSION + 1)
         assertIs<SegmentMark.UnsupportedFormat>(JournalFileFormat.decodeSegment("x", newerRecords).mark)
     }

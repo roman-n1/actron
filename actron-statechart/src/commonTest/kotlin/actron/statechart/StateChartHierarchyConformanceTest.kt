@@ -372,7 +372,7 @@ class StateChartHierarchyConformanceTest {
                     assertEquals(changes.lastOrNull()?.to ?: start, store.currentState.id, "seed $seed")
                     if (mutated) {
                         mutants++
-                        assertEquals(ConformanceViolation.UndeclaredTransition((plan as WalkPlan.Mutation).from, plan.target, actions[(plan as WalkPlan.Mutation).index]), violations.firstOrNull(), "seed $seed")
+                        assertEquals(ConformanceViolation.UndeclaredTransition(plan.from, plan.target, actions[plan.index]), violations.firstOrNull(), "seed $seed")
                     } else {
                         assertEquals(emptyList(), violations, "seed $seed: the reference itself must conform")
                         moves += walk.count { it.from != it.to }

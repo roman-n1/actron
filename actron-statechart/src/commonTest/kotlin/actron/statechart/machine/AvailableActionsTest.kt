@@ -48,9 +48,8 @@ class AvailableActionsTest {
                     guards++
                     (action as Send).amount > 0
                 }
-                effect("side-effect") { context, _ ->
+                effect("side-effect") { _, _ ->
                     rules++
-                    context
                 }
                 onAction(idle, ActionMatcher.of<Edit>("edit")) { rules++ }
             }

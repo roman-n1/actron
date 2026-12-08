@@ -89,7 +89,7 @@ class GroupReplayControlsTest {
         assertEquals(GroupReplayFixture.b, mismatch.store)
         assertEquals(before, controls.members.map { controls.snapshot(it) })
         assertEquals(3, controls.position)
-        assertEquals(3, controls.selected?.index, "show the failing input, not the last successful one")
+        assertEquals(3, controls.selected.index, "show the failing input, not the last successful one")
         assertFalse(controls.canStepForward)
         assertTrue(checkNotNull(controls.forwardUnavailable).contains("root-2"))
         assertTrue(mismatch.mismatch.differences.any { it.contains("context") })

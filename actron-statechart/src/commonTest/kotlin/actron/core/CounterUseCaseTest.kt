@@ -275,6 +275,6 @@ class CounterUseCaseTest {
             store.dispatch(AppAction.Increment) // This should reach 10
 
             assertNotNull(thresholdEventObservations.single())
-            assertEquals(10, thresholdEventObservations.single()?.threshold)
+            assertEquals(10, thresholdEventObservations.single().threshold)
         }
 }

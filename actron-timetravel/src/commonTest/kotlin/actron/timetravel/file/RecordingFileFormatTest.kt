@@ -102,7 +102,7 @@ class RecordingFileFormatTest {
         val decoded = RecordingFileFormat.decodeSegment("counter-1-000000.recording", segment(steps), codec)
 
         assertEquals(RecordingSegmentHeader(RECORDING_FILE_FORMAT_VERSION, RECORDING_FORMAT_VERSION, machine.id, machine.version, store, 0, 0), decoded.header)
-        assertEquals(machine.initialSnapshot(Ctx()), decoded.start?.snapshot)
+        assertEquals(machine.initialSnapshot(Ctx()), decoded.start.snapshot)
         assertEquals(steps, decoded.steps)
         kotlin.test.assertFalse(decoded.ending.withIssue { error("Unexpected segment issue: $it") })
         assertTrue(decoded.finished)

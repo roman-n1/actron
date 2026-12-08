@@ -108,7 +108,7 @@ class StateChartHierarchyPropertyTest {
         configuration: StateConfiguration,
     ) {
         val active = configuration.active
-        assertEquals(1, active.count { chart.node(it)?.parent == StateParent.Root }, "seed $seed: $active")
+        assertEquals(1, active.count { chart.node(it).parent == StateParent.Root }, "seed $seed: $active")
         for (id in active) {
             val node = assertNotNull(chart.node(id), "seed $seed")
             (node.parent as? StateId)?.let { assertTrue(it in active, "seed $seed: $id active without its parent") }
@@ -137,7 +137,7 @@ class StateChartHierarchyPropertyTest {
             val depth = chart.states.maxOf { chart.ancestorsOf(it.id).size } + 1
             assertTrue(depth <= 4, "seed $seed: depth $depth")
             if (depth >= 3) deep++
-            if (chart.node(chart.initial)?.parent is StateId) nestedInitial++
+            if (chart.node(chart.initial).parent is StateId) nestedInitial++
             if (chart.transitions.any { chart.node(it.target) is CompoundState }) compoundTargets++
         }
         assertTrue(deep >= 100, "only $deep charts 3+ levels deep")
