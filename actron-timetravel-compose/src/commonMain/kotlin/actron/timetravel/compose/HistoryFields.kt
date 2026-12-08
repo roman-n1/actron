@@ -60,9 +60,7 @@ internal fun <S : Any> HistoryFields(
         singleLine = true,
     )
     when (val focus = inspection.focus) {
-        HistoryFieldFocus.All -> {
-            Unit
-        }
+        HistoryFieldFocus.All -> {}
 
         is HistoryFieldFocus.Path -> {
             Row(verticalAlignment = Alignment.CenterVertically) {

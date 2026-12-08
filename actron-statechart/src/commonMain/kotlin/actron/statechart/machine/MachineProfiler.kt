@@ -136,11 +136,8 @@ class MachineProfiler<C : Any, A : Action, CMD : Any, E : Event>(
                         active.clear()
                     }
 
-                    else -> {
-                        Unit
-                    }
+                    else -> {}
                 }
-                Unit
             }
         }
 

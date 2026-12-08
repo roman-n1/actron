@@ -84,9 +84,7 @@ class WeatherRecordingViewer {
                     message = result.message
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
     }

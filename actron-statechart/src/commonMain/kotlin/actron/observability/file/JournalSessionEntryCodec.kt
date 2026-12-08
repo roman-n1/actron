@@ -21,9 +21,7 @@ internal object JournalSessionEntryCodec : JournalEntryCodec {
                 i64(entry.dropped)
             }
 
-            JournalEntry.RecordingStopped -> {
-                Unit
-            }
+            JournalEntry.RecordingStopped -> {}
 
             is JournalEntry.CheckpointCreated -> {
                 list(entry.members) { string(it.value) }

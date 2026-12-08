@@ -5,7 +5,7 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-val serializationCompiler by configurations.creating
+val serializationCompiler = configurations.create("serializationCompiler")
 
 dependencies {
     serializationCompiler("org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable:${libs.versions.kotlin.get()}")
@@ -16,25 +16,27 @@ dependencies {
 
 val checkerClasspath = sourceSets.main.get().runtimeClasspath
 
-val selfTest by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.classes)
-    classpath = checkerClasspath
-    mainClass.set("actron.verification.NullabilityGuard")
-    args("--self-test")
-}
+val selfTest =
+    tasks.register<JavaExec>("selfTest") {
+        dependsOn(tasks.classes)
+        classpath = checkerClasspath
+        mainClass.set("actron.verification.NullabilityGuard")
+        args("--self-test")
+    }
 
-val compilerTest by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.jar)
-    classpath = checkerClasspath
-    mainClass.set("actron.verification.CompilerGuardTest")
-    args(
-        tasks.jar
-            .flatMap { it.archiveFile }
-            .get()
-            .asFile.absolutePath,
-        serializationCompiler.singleFile.absolutePath,
-    )
-}
+val compilerTest =
+    tasks.register<JavaExec>("compilerTest") {
+        dependsOn(tasks.jar)
+        classpath = checkerClasspath
+        mainClass.set("actron.verification.CompilerGuardTest")
+        args(
+            tasks.jar
+                .flatMap { it.archiveFile }
+                .get()
+                .asFile.absolutePath,
+            serializationCompiler.singleFile.absolutePath,
+        )
+    }
 
 tasks.register<JavaExec>("checkPolicy") {
     group = "verification"
@@ -78,12 +80,13 @@ tasks.register<JavaExec>("finishMigration") {
 
 tasks.check { dependsOn(selfTest, compilerTest) }
 
-val composeBooleanSelfTest by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.classes)
-    classpath = checkerClasspath
-    mainClass.set("actron.verification.ComposeBooleanGuard")
-    args("--self-test")
-}
+val composeBooleanSelfTest =
+    tasks.register<JavaExec>("composeBooleanSelfTest") {
+        dependsOn(tasks.classes)
+        classpath = checkerClasspath
+        mainClass.set("actron.verification.ComposeBooleanGuard")
+        args("--self-test")
+    }
 
 for ((taskName, mode) in mapOf("checkComposeNoBooleanLogic" to "--check", "reportComposeBooleanLogic" to "--report", "pruneComposeBooleanBaseline" to "--prune")) {
     tasks.register<JavaExec>(taskName) {

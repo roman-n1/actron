@@ -122,14 +122,14 @@ class ScreenStateBuilder<S : Any, From : S, A : Action, E : Event>
         }
 
         fun always(transition: TransitionRuleBuilder<S, S, Unit, From>.() -> Unit) {
-            declareTransition(transition, trigger = { Trigger.Eventless }, action = { Unit })
+            declareTransition(transition, trigger = { Trigger.Eventless }, action = {})
         }
 
         fun after(
             delay: Duration,
             transition: TransitionRuleBuilder<S, S, Unit, From>.() -> Unit,
         ) {
-            declareTransition(transition, trigger = { Trigger.After(delay = delay) }, action = { Unit })
+            declareTransition(transition, trigger = { Trigger.After(delay = delay) }, action = {})
         }
 
         @PublishedApi

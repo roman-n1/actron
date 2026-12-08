@@ -29,7 +29,7 @@ kotlin {
         }
     }
     jvm()
-    js(IR) {
+    js {
         binaries.executable()
         browser()
     }
@@ -40,13 +40,13 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.components.resources)
+            implementation(libs.compose.resources)
             api(project(":actron-decompose"))
             implementation(project(":actron-compose"))
             implementation("com.arkivanov.decompose:decompose:3.5.0")
             implementation("com.arkivanov.decompose:extensions-compose:3.5.0")
-            implementation(compose.foundation)
-            implementation(compose.material3)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
             implementation(libs.coroutines.core)
             implementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
             implementation(libs.serialization.json)
@@ -76,8 +76,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
-            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-            implementation(compose.uiTest)
+            implementation(libs.compose.uiTest)
         }
     }
 }

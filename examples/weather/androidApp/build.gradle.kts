@@ -68,5 +68,5 @@ dependencies {
     if (citySearchFixture == "retry") {
         implementation(libs.coroutines.core)
     }
-    implementation(compose.material3)
+    implementation(libs.compose.material3)
 }

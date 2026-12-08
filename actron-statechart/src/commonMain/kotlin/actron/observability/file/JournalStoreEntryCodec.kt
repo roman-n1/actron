@@ -74,9 +74,7 @@ internal object JournalStoreEntryCodec : JournalEntryCodec {
                 processingFinished(entry)
             }
 
-            JournalEntry.StoreClosed -> {
-                Unit
-            }
+            JournalEntry.StoreClosed -> {}
 
             is JournalEntry.InputRejected -> {
                 payload(entry.action)

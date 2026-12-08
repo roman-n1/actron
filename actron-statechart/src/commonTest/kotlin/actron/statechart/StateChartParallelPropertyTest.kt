@@ -419,9 +419,7 @@ class StateChartParallelPropertyTest {
                         sections.getValue(stack.last()) += mutableListOf<String>()
                     }
 
-                    " --> " in trimmed -> {
-                        Unit
-                    }
+                    " --> " in trimmed -> {}
 
                     else -> {
                         stack.lastOrNull()?.let { owner ->

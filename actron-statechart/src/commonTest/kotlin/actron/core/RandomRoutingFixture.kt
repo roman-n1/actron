@@ -607,9 +607,7 @@ internal fun RoutingProgram.expect(
     visitFirst(HandlerKind.ENTER, initial, Unit, log::add)
     if (visitFirst(HandlerKind.ACTION, initial, action, log::add)) {
         when (val effect = action.effect) {
-            RoutingEffect.Stay -> {
-                Unit
-            }
+            RoutingEffect.Stay -> {}
 
             is RoutingEffect.Fail -> {
                 if (!visitFirst(HandlerKind.RECOVER, initial, effect.error, log::add)) unhandled += effect.error

@@ -45,7 +45,7 @@ kotlin {
         }
     }
     // Web targets are browser-only, as in actron-compose: Skiko's web runtime has no Node loader.
-    js(IR) {
+    js {
         binaries.executable()
         browser()
     }
@@ -57,12 +57,12 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.components.resources)
+            implementation(libs.compose.resources)
             api(project(":actron-timetravel"))
-            api(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
+            api(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -70,8 +70,7 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
-            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-            implementation(compose.uiTest)
+            implementation(libs.compose.uiTest)
         }
     }
 }

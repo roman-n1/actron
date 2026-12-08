@@ -96,9 +96,7 @@ private fun HistoryResponsiveLayout(
             return
         }
 
-        HistoryPanelPlacement.Selected -> {
-            Unit
-        }
+        HistoryPanelPlacement.Selected -> {}
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -228,9 +228,7 @@ private fun StateChartDefinition.entrySet(
                 enterRegions(id, ::enterDescendants)
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
     targets.forEach { (_, target) -> enterDescendants(target) }

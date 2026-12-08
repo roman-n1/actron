@@ -89,16 +89,17 @@ gradle.projectsEvaluated {
         }
     }
 }
-val checkDebugGraph by tasks.registering {
-    group = "verification"
-    description = "Fails when a production module depends on the debug (time-travel) modules."
-    val offenders = debugGraphOffenders
-    val watched = debugModules.joinToString()
-    doLast {
-        check(offenders.isEmpty()) { "Debug modules in a production module's graph:\n" + offenders.joinToString("\n") }
-        logger.lifecycle("No production module depends on $watched")
+val checkDebugGraph =
+    tasks.register("checkDebugGraph") {
+        group = "verification"
+        description = "Fails when a production module depends on the debug (time-travel) modules."
+        val offenders = debugGraphOffenders
+        val watched = debugModules.joinToString()
+        doLast {
+            check(offenders.isEmpty()) { "Debug modules in a production module's graph:\n" + offenders.joinToString("\n") }
+            logger.lifecycle("No production module depends on $watched")
+        }
     }
-}
 
 // A failed test's assertion message and stack trace reach the console (and so CI's log), not
 // only its class and line.

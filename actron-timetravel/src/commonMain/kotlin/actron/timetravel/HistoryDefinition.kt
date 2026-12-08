@@ -59,9 +59,7 @@ fun StateChartDefinition.historyDefinition(
                                     )
                                 }
 
-                                else -> {
-                                    Unit
-                                }
+                                else -> {}
                             }
                         },
                     )

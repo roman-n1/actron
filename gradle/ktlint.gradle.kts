@@ -1,7 +1,8 @@
 // One invocation covers Kotlin sources and scripts in every build, including included builds.
-val ktlint by configurations.creating {
-    isCanBeConsumed = false
-}
+val ktlint =
+    configurations.create("ktlint") {
+        isCanBeConsumed = false
+    }
 val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
 dependencies {
     ktlint("com.pinterest.ktlint:ktlint-cli:${catalog.findVersion("ktlint").get().requiredVersion}:all") {
@@ -17,17 +18,18 @@ val kotlinSources =
     }
 val sourcePatterns = listOf("**/*.kt", "**/*.kts") + exclusions.map { "!$it" }
 
-val ktlintCheck by tasks.registering(JavaExec::class) {
-    group = "verification"
-    description = "Checks the style of all authored Kotlin sources and Gradle Kotlin scripts."
-    classpath = ktlint
-    mainClass.set("com.pinterest.ktlint.Main")
-    workingDir(rootDir)
-    inputs.files(kotlinSources)
-    inputs.file(rootProject.file(".editorconfig"))
-    args("--relative")
-    args(sourcePatterns)
-}
+val ktlintCheck =
+    tasks.register<JavaExec>("ktlintCheck") {
+        group = "verification"
+        description = "Checks the style of all authored Kotlin sources and Gradle Kotlin scripts."
+        classpath = ktlint
+        mainClass.set("com.pinterest.ktlint.Main")
+        workingDir(rootDir)
+        inputs.files(kotlinSources)
+        inputs.file(rootProject.file(".editorconfig"))
+        args("--relative")
+        args(sourcePatterns)
+    }
 
 tasks.register<JavaExec>("ktlintFormat") {
     group = "formatting"

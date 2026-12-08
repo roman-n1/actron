@@ -57,9 +57,7 @@ internal class InvocationCheckpointCodec<PC : Any, PA : Action, PCMD : Any, PE :
         val snapshot = checkpoint.snapshot
         require(snapshot.child.matchesParent(snapshot.parent.activations, machine.node)) { "Invocation child does not match parent activation" }
         when (val current = checkpoint.child) {
-            ChildCheckpoint.Dormant -> {
-                Unit
-            }
+            ChildCheckpoint.Dormant -> {}
 
             is ChildCheckpoint.Active -> {
                 require(current.checkpoint.snapshot.isStarted) { "Active invocation requires a started child" }
