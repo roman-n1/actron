@@ -50,10 +50,12 @@ jobs:
             os: windows-2025
           - target: :actron-statechart:wasmWasiTest
             os: ubuntu-latest
-          # The device target is compiled where the simulator is tested; a device build needs a Mac.
+          # This lane cross-compiles Apple code without running an arm64 binary.
           - target: apiCheck checkDebugGraph compileKotlinIosArm64
+            # Retain the required check identity; choose the actual runner separately.
             os: macos-26
-    runs-on: ${{ matrix.os }}
+            runner: ${{ github.event_name == 'pull_request' && 'macos-26-intel' || 'macos-26' }}
+    runs-on: ${{ matrix.runner || matrix.os }}
 
     steps:
       - uses: actions/checkout@v5
@@ -62,12 +64,18 @@ jobs:
           fetch-depth: ${{ matrix.target == 'jvmTest' && '0' || '1' }}
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v5
+      - name: Record Apple toolchain
+        if: runner.os == 'macOS'
+        run: |
+          uname -m
+          xcodebuild -version
       - uses: actions/cache@v5
         if: runner.os == 'macOS'
         with:
           path: |
             ~/.konan
-          key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          # Preserve the ARM cache, but never reuse its host-native tools on Intel.
+          key: ${{ runner.os }}${{ runner.arch == 'X64' && '-x64' || '' }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
