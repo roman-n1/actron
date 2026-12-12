@@ -36,7 +36,7 @@ replace old nullable arguments and return values:
 | Previous usage | Replacement |
 |---|---|
 | Unbounded context / command generic parameters | `C : Any` / `CMD : Any` in consumers and serializers |
-| `Store(initialState = null) { initialState(value) }` | `Store { initialState(value) }` |
+| `Store(initialState = null) { initialState(value) }` | Define a `screenMachine` and pass a concrete `context` to `MachineStore`. Use `initialType` when the context is supplied at runtime. |
 | `dispatcher = null` / `coroutineContext = null` | Omit the argument or pass `EmptyCoroutineContext` |
 | `StateSaver.restore(): S?` | `StateSaver.restore(initialState: S): S` |
 | `StateSaver(save = ..., restore = { null })` | `StateSaver(save = ..., restore = { initial -> initial })` |
@@ -67,9 +67,9 @@ replace old nullable arguments and return values:
 | Nullable UI selection / filter | `InspectorSelection.Overview` / `Position`, `StoreFilter.All` / `Single` |
 | Nullable replay/branch UI state | `ReplayMovement`, verification/inspection phases, `GroupTravel.Replaying` / `Experiment` |
 
-`Store` still defaults to `Dispatchers.Default`. Handler/launch/transaction overrides default to
-`EmptyCoroutineContext`, preserving the owning execution context. A concrete dispatcher remains
-a valid `CoroutineContext`. No fake actions, checkpoints, errors or identifiers replace absent data.
+`MachineStore` defaults to `Dispatchers.Default` for decision processing. Its owner supplies the
+execution scope. A concrete dispatcher remains a valid `CoroutineContext`. No fake actions,
+checkpoints, errors or identifiers replace absent data.
 
 Routing callbacks are synchronous and may carry at most one action. A mapper throwing after
 `carry` delivers nothing. Durable classifiers obey the same synchronous rule. Durable handlers

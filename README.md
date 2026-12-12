@@ -108,7 +108,7 @@ Use the same `screenMachine` for a real screen. In [Weather's city search](examp
 a nonblank edit enters `Debouncing`. The timer belongs to that state, not to the UI:
 
 ```kotlin
-state<CitySearchState.Debouncing> {
+state<CitySearchState.Debouncing>(id = StateId("Debouncing")) {
     on<CitySearchAction.ChangeQuery> {
         target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
     }
@@ -120,24 +120,24 @@ state<CitySearchState.Debouncing> {
 
 A new edit exits `Debouncing` and cancels its timer. If the timer fires first, the Store
 commits `Loading` and then runs its `onEnter` block. The repository is injected when creating
-the machine; the entry sends the result back as an action:
+the machine. The entry sends the result back as an action:
 
 ```kotlin
 onEnter {
-    val result = runCatching {
+    val result = requestAction<CitySearchAction>(
+        onFailure = { CitySearchAction.Failed(state.revision, "Could not load cities. Try again.") },
+    ) {
         CitySearchAction.Found(state.revision, repository.search(state.query.trim()))
-    }.getOrElse { error ->
-        if (error is CancellationException || error !is Exception) throw error
-        CitySearchAction.Failed(state.revision, "Could not load cities. Try again.")
     }
     dispatch(result)
 }
 ```
 
 The `Loading` state also declares `ChangeQuery` locally. Leaving it cancels the old request, and
-the Store ignores a result from an entry that is no longer active. The entry propagates
-cancellation instead of reporting it as a failed request. Keep guards and targets synchronous;
-use `onEnter` for suspending work. On restore, a pending entry restarts with its saved state.
+the Store ignores a result from an entry that is no longer active.
+[Weather's `requestAction` helper](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/core/mvi/RequestAction.kt)
+propagates cancellation and maps request failures to actions. Keep guards and targets synchronous
+and use `onEnter` for suspending work. On restore, a pending entry restarts with its saved state.
 
 Sometimes the action should restart the current state without changing its data. In the
 [Weather screen machine](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/weather/presentation/CityWeatherMachine.kt),
@@ -240,16 +240,18 @@ shows why a session needs hierarchy: sign-out leaves both connection and chat, n
 which chat is open. It uses the lower-level chart model to illustrate the graph.
 
 Keep changing data such as queries and counters in state fields. Use distinct states when
-allowed actions or work lifetimes change. The typed DSL derives graph IDs from state types;
-there is no separate phase-to-ID map.
+allowed actions or work lifetimes change. Assign explicit node IDs in the state declarations
+when checkpoints need stable IDs across class renames or code shrinking.
 
 Declare a destination once, with an optional guard:
 
 ```kotlin
-state<CitySearchState.Loading> {
+state<CitySearchState.Loading>(id = StateId("Loading")) {
     on<CitySearchAction.Found> {
-        guard { action -> action.revision == state.revision }
-        target { action -> CitySearchState.Success(state.query, state.revision, action.results) }
+        guard("search-found-revision", "Results belong to an older search") { action ->
+            action.revision == state.revision
+        }
+        target { action -> CitySearchState.Success(state.query, state.revision, results = action.results) }
     }
 }
 ```

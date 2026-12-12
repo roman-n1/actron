@@ -2,6 +2,10 @@
 
 - Updated: 2026-05-07
 
+These notes record the former standalone Store DSL. See the
+[StateChart-only API decision](../adr/2026-10-25-statechart-only-api.md) and the
+[current Store runtime reference](../../guides/store-api.md) for application APIs.
+
 ## Background
 
 Points of discussion about the Store surface, such as the `Store()` overloads, the naming of the `Store{}` DSL and the Store's start semantics, tend to be small and scattered.

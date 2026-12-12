@@ -6,13 +6,14 @@ implementation and is exposed transitively; no second Decompose adapter module i
 The module includes [session restoration and its persistence codecs](session.md), but
 does not depend on Time Travel or Compose. The runtime does not depend on Decompose.
 
-Use `implementation(project(":actron-decompose"))` from a checkout. The artifact is configured as
-`io.github.roman-n1:actron-decompose` with the repository's version; these local changes have not
-been published. See the root installation guide for release availability.
+Use `io.github.roman-n1:actron-decompose` as described in the
+[installation guide](../README.md#installation). Inside this checkout, use
+`implementation(project(":actron-decompose"))`.
 
 ## One-call machine installation
 
-Inject the repository into the screen definition and select its execution context at installation:
+Define the screen with [`screenMachine`](../README.md#requests-and-results). Inject its repository
+when creating the machine and select the Store's processing context at installation:
 
 ```kotlin
 val store = componentContext.retainedMachine(
@@ -127,8 +128,8 @@ startup policy and is asynchronous/conflated. Event observation is ready before 
 not start the Store and does not replay past events. Attach it before startup or dispatching the
 initial action. Observation is part of the Store contract; event registration completes before returning.
 
-InstanceKeeper.onDestroy is synchronous: it calls Store.close(), without blocking the lifecycle
-thread. When an external coroutine must await all cleanup, use the core closeAndJoin extension.
+InstanceKeeper.onDestroy calls `store.close()` without blocking the lifecycle thread.
+When an external coroutine must await all cleanup, call `store.closeAndJoin()`.
 Do not launch that wait in a scope being destroyed. Retention is not process-death restoration:
 StateKeeper/StateSaver schemas and business-ID restoration remain the application's responsibility.
 

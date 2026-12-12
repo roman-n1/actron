@@ -24,8 +24,8 @@ run on an arm64 simulator (iOS 18.5+). Set `TEAM_ID` in
 Start with search. It shows the whole loop without the forecast, platform hosts or debugger:
 
 1. [CitySearchMachine](shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt)
-   owns the query, the debounce timer and the request. Its Loading entry calls the repository
-   and dispatches a typed result.
+   uses `screenMachine` to declare search states, transitions and the `after` debounce timer.
+   Its Loading entry calls the repository and dispatches a typed result.
 2. [CitySearchComponent](shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchComponent.kt)
    uses `store.present` to connect screen intents and a read-only UI state to the machine.
 3. [WeatherRootComponent](shared/src/commonMain/kotlin/actron/example/weather/app/root/WeatherRootComponent.kt)

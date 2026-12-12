@@ -250,6 +250,7 @@ handler may run while a child is the active leaf.
 
 ## State-local Kotlin behavior
 
+Start application screens with the declared `screenMachine` DSL shown in the [quick start](#quick-start).
 `behaviorStateMachine` offers `state<Phase>`, `on<Action>`, suspend `onEnter`, and
 `target(state = ...)` on the same decision engine. In both handler scopes, `val state`
 is the complete immutable state captured at invocation. Each action handler can propose
@@ -656,13 +657,16 @@ recovery policy. Weather demonstrates ordinary checkpoint restoration without de
 
 ## Declaring a transition with one target type
 
-`typedStateMachine` also accepts a rule declaration inside `on<Action>`:
+In `screenMachine`, declare the action that triggers the transition and the value of its
+destination. `typedStateMachine` shares this rule syntax:
 
 ```kotlin
-state<CitySearchState.Loading> {
+state<CitySearchState.Loading>(id = StateId("Loading")) {
     on<CitySearchAction.Found> {
-        guard { action -> action.revision == state.revision }
-        target { action -> CitySearchState.Success(state.query, state.revision, action.results) }
+        guard("search-found-revision", "Results belong to an older search") { action ->
+            action.revision == state.revision
+        }
+        target { action -> CitySearchState.Success(state.query, state.revision, results = action.results) }
     }
 }
 ```
@@ -670,9 +674,10 @@ state<CitySearchState.Loading> {
 `target`'s inferred Kotlin return type declares the graph destination without executing its
 factory. A target with several constructor arguments uses the same syntax. The returned type
 must identify a declared state, and the returned value must have that exact runtime class.
-`guard` is optional. A declaration requires exactly one `target`. Guards run before exit
-hooks. The target receives the state after exits and builds the complete replacement before
-entry hooks run. Typed entry and exit hooks read the current value through `val state`. A rejected guard skips the target. A failure rolls back the decision.
+`guard` is optional. Declare either `target` or `reenter()` for each rule. Guards run before
+exit hooks. The target receives the state after exits and builds the complete replacement before
+entry hooks run. Typed entry and exit hooks read the current value through `val state`.
+A rejected guard skips the target. A failure rolls back the decision.
 
 `always(transition = { ... })` declares a conditional eventless transition; it settles in the
 same decision. `after(delay = ..., transition = { ... })` declares an activation-owned timer;
@@ -735,11 +740,11 @@ construct `CitySearchState.QueryChanged(action.query, state.revision + 1)` direc
 A region inside a parallel machine may instead bind a field of the enclosing state.
 The machine checks the active state type when validating snapshots and committing decisions.
 
-UI reads the same sealed value with an exhaustive `when`; normal machine snapshots already
-record it alongside the automatically derived graph configuration. No UI-specific state map
-or Time Travel adapter is required. Graph IDs use state class simple names, so names must be
-unique and stable. All targets and the initial state must be declared. Renaming a state type
-requires a definition version bump. Existing explicit-ID DSLs remain supported.
+UI reads the same sealed value with an exhaustive `when`. Machine snapshots record it alongside
+the graph configuration. Declare all targets and the initial state. For stable node IDs, use
+`state<Phase>(id = StateId("phase"))`. By default the DSL uses each state's Kotlin simple name
+as its ID. Changing an inferred ID requires a definition version bump. See
+[R8 and code shrinking](#r8-and-code-shrinking) for checkpoint and payload compatibility.
 
 ## Typed parallel regions
 
@@ -921,7 +926,8 @@ For versioned serialization and `save(store)` / `resume(saved, ...)`, see
 
 ## State-local machine DSL
 
-For flat machines, `stateMachine` declares the graph and implementations together:
+Use `screenMachine` for a flat screen with state-owned entry work. For a machine that
+needs explicit graph IDs and commands, `stateMachine` declares the graph and implementations together:
 
 ```kotlin
 val machine = stateMachine<Context, Act, Command, Ev>(id, version, initial = idle) {

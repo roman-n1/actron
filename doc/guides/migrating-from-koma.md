@@ -18,6 +18,10 @@ relocations are provided. The upstream Koma project retains its name and coordin
 For a local composite build, point `includeBuild` at the Actron
 checkout and request `io.github.roman-n1:actron-statechart:1.0.0-beta.3` (plus optional modules).
 
+Migrate screen definitions to `screenMachine` and execute them with `MachineStore`.
+The [Store migration table](store-api.md) maps the previous DSL's actions, state updates
+and entry work to the StateChart API.
+
 Update dependencies, imports, opt-ins, Gradle commands, scripts and model artifact paths
 together. Reinstall the IDE plugin under its new ID. The core Kotlin/Native, JS and Wasm
 library identity now belongs to Actron too; do not substitute Actron for a Koma dependency

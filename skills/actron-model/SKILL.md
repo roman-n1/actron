@@ -23,6 +23,9 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
 - Start MVI screens with `screenMachine<State, Action, Event>`. Keep transitions visible in the
   state they leave. Use `target { ... }` to return the complete next state, optionally guarded
   by `guard { ... }`. Use `initialType` when initial data is supplied at runtime.
+- In beta.4 and later, screen-local rules and entries receive the concrete source type.
+  Use `state<Phase>(id = StateId("phase"))` for stable graph IDs and `guard("reason-key") { ... }`
+  for a predicate label in diagnostics. A machine-wide `onEvent` receives the common state type.
 - If this version supports `reenter()`, use it in a transition such as
   `on<Refresh> { reenter() }` to keep state data, cancel the old state's work and timers, and
   restart its entry. It declares an external self-transition; it is not an in-place update.
@@ -77,7 +80,7 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
 
 Follow the module's nearest working example rather than inventing constructors. Weather is
 under `examples/weather/shared/src/commonMain/kotlin/actron/example/weather/`; its root/components
-show how to connect reusable machines, feature command handlers and UI.
+show how to connect screen machines, their state-owned entry work, group routes and UI.
 
 Use the smallest relevant tests and compile targets. New public Kotlin API requires the
 repository's API dump/check workflow. Follow `AGENTS.md` for required checks, including the source absence guard

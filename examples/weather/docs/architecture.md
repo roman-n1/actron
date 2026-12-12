@@ -256,23 +256,24 @@ on core/statechart and Decompose, and has no time-travel, persistence-codec or C
 
 Search uses `screenMachine` with `guard / target` declarations. Its edges
 include actions, two automatic choices and one debounce timer. The graph is available before
-execution; rejected and accepted guards are recorded by the same engine that chooses transitions.
-`target` infers the destination type from its factory, so Success is not written twice.
-Each target carries the current query and revision into the next state. Only a query edit advances the revision.
+execution, and decision explanations use named guards to report why old results are rejected.
+`target` infers the destination type from its factory. A query edit or retry advances the
+revision. Result transitions carry the current query and revision into the next state.
 
 This changes search continuation from v12: debounce retains its remaining delay,
 and QueryChanged settles within the edit decision instead of publishing a separate entry result.
-Version 18 adds the Retry edge. Android rejects a complete task checkpoint from an older
-search definition and starts from the initial route. A task saved as navigation-only still
-restores its route and starts with fresh Stores.
+Version 18 added the Retry edge. Version 19 uses explicit state IDs matching the previous
+inferred IDs and names the response guards. Android rejects a complete task checkpoint from
+an older search definition and starts from the initial route. A task saved as navigation-only
+still restores its route and starts with fresh Stores.
 HTTP remains restartable read work, not a saved coroutine stack. `CitySearchGraphTest` verifies
 restoration, graph edges and both outcomes of response guards.
 
 The weather screen and its three feature machines also use `screenMachine`. Each Loading entry
 calls its repository and dispatches Loaded or Failed. A restored Loading entry starts a fresh repository call. The parent’s entry emits RefreshChildren.
 
-The parent uses definition version 12 and the three loaders use version 5. Display recordings
-validate these versions and their graphs before preview. The host does not persist executor checkpoints.
+Display recordings validate machine definition versions and graphs before preview. Android task
+checkpoints follow the separate [process recreation contract](#android-process-recreation).
 
 ## Presentation boundaries
 

@@ -1,7 +1,8 @@
 # MVI with MachineStore
 
-`MachineStore` is the runtime for MVI screens. The typed DSL defines behavior;
-the runtime serializes inputs, commits snapshots, executes commands, and feeds their results
+`MachineStore` is the runtime for MVI screens. Define behavior with
+[`screenMachine`](../../README.md#1-a-store-for-a-counter) using `state`, `on`, `guard`
+and `target`. The runtime serializes inputs, commits snapshots, executes work and feeds results
 back to the same queue. Reducers use Actron's own StateChart implementation. The low-level Store
 engine is internal; applications cannot install competing handwritten reducers.
 
