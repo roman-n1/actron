@@ -24,11 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import actron.compose.rememberViewStore
 import actron.core.Store
+import actron.statechart.machine.MachineSnapshot
 
 @Composable
-fun CounterScreen(store: Store<CounterState, CounterAction, Nothing>) {
+fun CounterScreen(store: Store<MachineSnapshot<CounterState>, CounterAction, Nothing>) {
     val viewStore = rememberViewStore(store)
-    val count = viewStore.select { it.count }
+    val count = viewStore.select { it.context.count }
     Text("Count: $count")
     Button(onClick = { viewStore.dispatch(CounterAction.Increment) }) {
         Text("Increment")
@@ -36,8 +37,8 @@ fun CounterScreen(store: Store<CounterState, CounterAction, Nothing>) {
 }
 ```
 
-`select` derives a value with a pure mapper; readers recompose when that value changes.
-Use `viewStore.state` when you need the complete current state.
+`select` derives a value with a pure mapper. Readers recompose when that value changes.
+Use `viewStore.state.context` when you need the complete counter state.
 
 ## Pick the helper you need
 
@@ -45,7 +46,7 @@ Use `viewStore.state` when you need the complete current state.
 |---|---|
 | `rememberViewStore(store)` | Collect an externally owned Store; does not close it by default |
 | `rememberViewStore(store, autoClose = true)` | Close this Store when the composition leaves, if the composition owns its lifetime |
-| `viewStore.stateContent<S2> { … }` | Render one sealed-state variant with a narrowed type |
+| `viewStore.stateContent<S2> { … }` | Narrow the view's state type. When observing a machine snapshot, match sealed variants on `viewStore.state.context`. |
 | `viewStore.eventEffect<E2> { … }` | Collect transient events of a selected type |
 | `ViewStore(state, dispatch = …)` | A fixed initial value for previews and UI tests |
 | `rememberStateSaver<S>()` | Compose-backed state saving; see its [source contract](src/commonMain/kotlin/actron/compose/StateSaver.kt) |
@@ -55,8 +56,7 @@ the Store, so leaving and re-entering the composition need not discard it. Trans
 are not replayed to collectors that appear later. For retained Machine effects, use
 [pending effects](pending-effects.md).
 
-See the [Compose reference](../doc/guides/store-api.md#compose) and
-[ViewStore source](src/commonMain/kotlin/actron/compose/ViewStore.kt) for complete helper contracts.
+See the [ViewStore source](src/commonMain/kotlin/actron/compose/ViewStore.kt) for complete helper contracts.
 
 ## Android lifecycle verification
 

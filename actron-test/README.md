@@ -22,44 +22,54 @@ commonTest.dependencies {
 
 ## Test the counter
 
-Reuse `counterStore`, `CounterState` and `CounterAction` from the
+Reuse `counterMachine`, `CounterState` and `CounterAction` from the
 [root counter example](../README.md#1-a-store-for-a-counter):
 
 ```kotlin
+import actron.statechart.machine.MachineStore
 import actron.test.dispatchAndAwait
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@Test
-fun incrementChangesTheState() = runTest {
-    val store = counterStore(this)
-    try {
-        store.dispatchAndAwait(CounterAction.Increment)
-        assertEquals(CounterState(1), store.currentState.context)
-    } finally {
-        store.close()
+class CounterTest {
+    @Test
+    fun incrementChangesTheState() = runTest {
+        val store = MachineStore(
+            machine = counterMachine,
+            context = CounterState(),
+            scope = this,
+            coroutineContext = StandardTestDispatcher(testScheduler),
+        )
+        try {
+            store.dispatchAndAwait(CounterAction.Increment)
+            assertEquals(CounterState(1), store.currentState.context)
+        } finally {
+            store.closeAndJoin()
+        }
     }
 }
 ```
 
-`dispatchAndAwait` waits for this input's processing. It is different from `awaitIdle()`,
-which also waits for finite state-scoped launches to settle. Long-lived `subscribe` work is
-excluded from settling; timers and Machine command queues need the Machine test driver.
+`dispatchAndAwait` waits for this input's processing. For a `MachineStore`, `awaitIdle()`
+also settles queued inputs and the publication of their decisions. Entry jobs, timers and
+commands can still be active. Inspect a checkpoint or use the Machine test driver when the
+scenario depends on their completion.
 
 | Helper | Use |
 |---|---|
 | `startAndAwait()` | Finish startup before assertions or external messages |
 | `dispatchAndAwait(action)` | Finish one action's processing |
-| `awaitIdle()` / `pendingWork()` | Settle/report ordinary pending inputs and finite launches |
+| `awaitIdle()` / `pendingWork()` | Settle or report queued inputs and decision publication |
 | `createRecorder()` | Observe state changes and emitted events from now onward |
 | Recorder `receiveEvent` / `assertNoUnconsumedEvents()` | Consume expected effects and detect leftovers |
 | `patch { … }` | Change test configuration before startup is requested |
 | `diagnoseActionMatches` / `describeHandlers` | Inspect handler matching and declared metadata |
 
 Create the recorder before dispatching events you expect it to capture. Awaiting the Store
-from its own handler/observer would deadlock and is rejected. Inject a test scheduler through
-the Store's owner scope, as in the example.
+from its own handler/observer would deadlock and is rejected. Use the same test scheduler for
+decision processing and the Store's owner scope, as in the example.
 See [StoreExtensions](src/commonMain/kotlin/actron/test/StoreExtensions.kt),
 [StoreRecorder](src/commonMain/kotlin/actron/test/StoreRecorder.kt) and the
-[full testing reference](../doc/guides/store-api.md#testing-store).
+[Machine test driver](statechart-testing.md).
