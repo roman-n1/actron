@@ -12,7 +12,7 @@ import actron.statechart.machine.Machine
 import actron.statechart.machine.MachineInput
 
 /**
- * Shared across Store observers to correlate command, timer and bridge effect inputs. Bounded
+ * Shared across Store observers to correlate command, timer, entry and bridge effect inputs. Bounded
  * metadata only, safe across Store threads. Eviction/unknown ids are explicit incomplete traces.
  * It observes the actual decision once and never evaluates guards or executable rules.
  * Recorded selections are detached snapshots with metadata-only guard failures.
@@ -79,8 +79,14 @@ class CausalTraceHub(
             ) {
                 events.validateObserved(explained)
                 val provenance = machineInput.traceProvenance()
+                val entryCause =
+                    if (machineInput is MachineInput.EntryResult) {
+                        EntryTraceCause.ResultOf(machineInput.activation)
+                    } else {
+                        EntryTraceCause.NotEntryResult
+                    }
                 val event =
-                    history.record(store, input, provenance) { origin, lineage ->
+                    history.record(store, input, provenance, entryCause = entryCause) { origin, lineage ->
                         events.observed(machineInput, explained, origin, lineage, provenance)
                     }
                 publish(event)

@@ -72,7 +72,8 @@ class WeatherRefreshTraceTest {
                     setOf("weather-current", "weather-hourly", "weather-advice"),
                     deliveries.map { it.substringAfter(" -> ").substringBefore(" #") }.toSet(),
                 )
-                assertEquals(setOf("weather-screen #${selected.origin.sequence}"), deliveries.map { it.substringBefore(" -> ") }.toSet())
+                val emitter = observed.single { it.parent == selected.origin && it.inputKind == "entry-result" && it.effects.isNotEmpty() }
+                assertEquals(setOf("weather-screen #${emitter.origin.sequence}"), deliveries.map { it.substringBefore(" -> ") }.toSet())
                 assertEquals(sequence, traceSequence(observed.reversed(), selected.origin))
 
                 machines.current.dispatch(CurrentWeatherAction.Refresh)
@@ -84,7 +85,7 @@ class WeatherRefreshTraceTest {
                 assertFalse(sequence.any { "#${independent.origin.sequence} " in it })
                 println(sequence.joinToString("\n"))
 
-                val child = observed.first { it.parent == selected.origin }
+                val child = observed.first { it.parent == emitter.origin }
                 val copyOrigin =
                     child.origin.copy(
                         store = StoreInstanceId("second-instance"),
@@ -93,7 +94,7 @@ class WeatherRefreshTraceTest {
                 val sameDefinition = child.copy(origin = copyOrigin)
                 val withSecondInstance = traceSequence(observed + sameDefinition, selected.origin)
                 val secondDelivery =
-                    "${selected.origin.store.value} #${selected.origin.sequence} -> " +
+                    "${emitter.origin.store.value} #${emitter.origin.sequence} -> " +
                         "second-instance #${copyOrigin.sequence} bridge ${child.outcome}"
                 assertEquals(sequence + secondDelivery, withSecondInstance)
                 assertEquals(

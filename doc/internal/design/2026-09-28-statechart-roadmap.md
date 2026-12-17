@@ -526,3 +526,11 @@ make UI/domain mapping explicit without introducing another reducer. Optional
 `actron-decompose-session` restores existing Decompose routes and machine checkpoints together;
 `ResumableHistoryPanel` waits for completion before discarding the future branch. See the
 [API audit](../../architecture/api-audit.md) for ownership, migration and limitations.
+
+### 2026-12-17 — Observed causality for state-owned entry work
+
+The bounded live diagnostic hub correlates an entry result with the observed decision
+that registered that exact activation, within one Store instance. Weather's Refresh
+therefore links the original dispatch, the entry-result emission, and each actual
+bridge delivery without conflating them. Missing registrations remain incomplete.
+This changes neither the engine's behavior nor recording formats or public signatures.

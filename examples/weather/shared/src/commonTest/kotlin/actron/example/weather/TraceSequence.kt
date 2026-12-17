@@ -29,13 +29,17 @@ internal fun traceSequence(
         val event = events.getValue(origin)
         val input = "${origin.label()} ${event.inputKind} ${event.outcome}"
         when (val parent = event.parent) {
-            is TraceOrigin ->
+            is TraceOrigin -> {
                 when {
                     parent !in events -> "gap: missing parent -> $input"
                     event.incomplete -> "${parent.label()} -> $input [incomplete ancestry]"
                     else -> "${parent.label()} -> $input"
                 }
-            TraceParent.Root -> if (event.incomplete) "gap: unresolved cause -> $input" else input
+            }
+
+            TraceParent.Root -> {
+                if (event.incomplete) "gap: unresolved cause -> $input" else input
+            }
         }
     }
 }
