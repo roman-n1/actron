@@ -1,6 +1,7 @@
 package actron.example.weather.app.debug
 
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -10,8 +11,8 @@ import kotlin.test.assertFalse
 class CitySearchScenarioTest {
     @Test
     fun savedScenarioReplaysOnlyTheRetainedPathIncludingIgnoredInputs() {
-        val directory = Files.createTempDirectory("weather-scenario")
-        val file = directory.resolve("city search.txt")
+        val directory: Path = Files.createTempDirectory("weather-scenario")
+        val file: Path = directory.resolve("city search.txt")
         try {
             val console = CitySearchConsole()
             val london = console.execute("query London")
@@ -26,7 +27,7 @@ class CitySearchScenarioTest {
             assertContains(current, "+699ms [Success]")
             console.execute("save $file")
 
-            val script = Files.readString(file)
+            val script: String = Files.readString(file)
             assertFalse(script.lineSequence().any { it == "tick 1" })
             assertContains(script, "tick 350")
             assertContains(script, "result 1")
@@ -44,7 +45,7 @@ class CitySearchScenarioTest {
 
     @Test
     fun invalidScenarioDoesNotChangeTheActiveSession() {
-        val file = Files.createTempFile("weather-scenario", ".txt")
+        val file: Path = Files.createTempFile("weather-scenario", ".txt")
         try {
             Files.writeString(file, "${CitySearchConsole().scenarioHeader}\nquery London\nreset\n")
             val console = CitySearchConsole()
@@ -60,8 +61,8 @@ class CitySearchScenarioTest {
 
     @Test
     fun overflowRefusesExportWithoutWritingAnIncompleteScript() {
-        val directory = Files.createTempDirectory("weather-scenario")
-        val file = directory.resolve("overflow.txt")
+        val directory: Path = Files.createTempDirectory("weather-scenario")
+        val file: Path = directory.resolve("overflow.txt")
         try {
             val console = CitySearchConsole()
             repeat(513) { console.execute("tick 0") }

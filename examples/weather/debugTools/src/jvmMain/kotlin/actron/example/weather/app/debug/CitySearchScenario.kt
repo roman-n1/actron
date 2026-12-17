@@ -1,5 +1,6 @@
 package actron.example.weather.app.debug
 
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
@@ -130,7 +131,11 @@ internal fun readScenario(
     path: Path,
     expectedHeader: String,
 ): List<CitySearchScenarioStep> {
-    val bytes = Files.newInputStream(path).use { it.readNBytes(MAX_SCENARIO_BYTES + 1) }
+    val bytes =
+        Files.newInputStream(path).use { stream: InputStream ->
+            val bounded: ByteArray = stream.readNBytes(MAX_SCENARIO_BYTES + 1)
+            bounded
+        }
     require(bytes.size <= MAX_SCENARIO_BYTES) { "Scenario exceeds $MAX_SCENARIO_BYTES bytes." }
     val lines = bytes.decodeToString(throwOnInvalidSequence = true).lineSequence().toList()
     require(lines.first() == expectedHeader) { "Unsupported scenario format or City Search definition version." }
