@@ -36,21 +36,68 @@ Status: **supported API**, in the fork [roman-n1/actron](https://github.com/roma
 implementation("io.github.roman-n1:actron-test:$actronVersion")
 ```
 
-## Quick start
+## Quick start: test the machine the app runs
 
-Drive the same screen definition used by the app, injecting a repository result and advancing virtual time:
+For a screen machine, start from its real initial state, inject a fake repository,
+and dispatch the same typed action the UI sends. Use virtual time to test both
+sides of a boundary. This example is the first half of
+[the executable Weather scenario](../examples/weather/debugTools/src/commonTest/kotlin/actron/example/weather/CitySearchScenarioTest.kt):
 
 ```kotlin
-@Test
-fun aQueryPublishesSearchResults() = runTest {
-    CitySearchMachine.create { emptyList() }.test(this, CitySearchState.Idle()) {
-        dispatch(CitySearchAction.ChangeQuery("London"))
-        expectState<CitySearchState.Debouncing>()
-        advanceTimeBy(350.milliseconds)
-        expectState<CitySearchState.Success>()
+import actron.example.weather.feature.cities.presentation.CitySearchAction
+import actron.example.weather.feature.cities.presentation.CitySearchMachine
+import actron.example.weather.feature.cities.presentation.CitySearchState
+import actron.statechart.test.test
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+
+class SearchDebounceTest {
+    @Test
+    fun searchStartsAtTheDebounceBoundary() = runTest {
+        val queries = mutableListOf<String>()
+        CitySearchMachine.create { query ->
+            queries += query
+            emptyList()
+        }.test(this, CitySearchState.Idle()) {
+            dispatch(CitySearchAction.ChangeQuery(" London "))
+            expectState<CitySearchState.Debouncing>()
+            advanceTimeBy(349.milliseconds)
+            expectState<CitySearchState.Debouncing>()
+            assertTrue(queries.isEmpty())
+            advanceTimeBy(1.milliseconds)
+            assertEquals(listOf("London"), queries)
+            expectState<CitySearchState.Success>()
+        }
     }
 }
 ```
+
+The example checks the behavior rather than just the final state: it would fail
+if the repository ran early, ran twice, or received the untrimmed text. The
+committed scenario also checks the returned screen state and the recorded
+transition coverage. Run it from the repository root:
+
+```sh
+./gradlew :weather:debugTools:jvmTest --tests '*CitySearchScenarioTest'
+```
+
+### Pick the right test boundary
+
+| Question | Entry point |
+|---|---|
+| Did the machine select the correct transition or reject the input? | Use a pure `Machine.decide` test when execution, timers and cancellation are irrelevant. |
+| Did the real screen debounce, cancel a job, ignore an old response or emit an effect? | Use `machine.test { … }` with the production definition, virtual time and fake IO. |
+| Did a declared command start, fail or get cancelled? | Use `MachineTestDriver` and answer the actual command ID. |
+| Did an event reach another machine or trigger navigation? | Test the real group/component composition, not disconnected machines. |
+
+For a regression, first run a test that would fail on the original behavior.
+Don't set internal state to make the test pass, use wall-clock sleeps, or replace
+the machine under test with a mock. For cancellation, assert an actual observable
+signal or a late result being rejected; a different screen state alone does not
+prove the job stopped. Add a coverage assertion only after asserting behavior.
 
 ### Driving a machine that declares commands
 
