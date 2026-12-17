@@ -67,6 +67,15 @@ Run `./gradlew :weather:debugTools:jvmTest --tests '*Generated*'` to write impor
 recordings under `examples/weather/debugTools/build/generated-scenarios/`.
 See the [test guide](debugTools/src/commonTest/README.md#record-and-replay) for details.
 
+### Refresh causality smoke test
+
+Run `./gradlew :weather:shared:jvmTest --tests '*WeatherRefreshTraceTest' --info`
+for a text trace of one Refresh sent through the Weather component. The fixture
+uses local stand-ins for the repositories and a fixed clock. Each arrow names
+the source and destination Store instances and the destination input's outcome.
+An unrelated Refresh at the same time is excluded; a missing parent is shown as
+a gap. This is a test tool, not an Inspector UI or a new recording format.
+
 ## Verify
 
 ```sh
