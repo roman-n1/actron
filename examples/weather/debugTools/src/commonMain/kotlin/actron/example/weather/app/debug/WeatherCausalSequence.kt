@@ -64,7 +64,11 @@ internal class WeatherCausalHistory(
         val snapshot = hub.snapshot()
         val selected = snapshot.firstOrNull { it.origin.key() == key } ?: return WeatherCausalSequence.Unavailable
         if (entries.none { it.id == selectedId }) return WeatherCausalSequence.Unavailable
-        val timelineByCause = entries.mapNotNull { entry -> byEntry[entry.id]?.let { it to entry } }.toMap()
+        val timelineByCause = linkedMapOf<Pair<StoreInstanceId, InputAttribution>, HistoryEntry<WeatherHistoryFrame>>()
+        for (entry in entries) {
+            val cause = byEntry[entry.id] ?: continue
+            timelineByCause[cause] = entry
+        }
         return projectWeatherCausalSequence(snapshot, selected, timelineByCause)
     }
 }

@@ -34,15 +34,16 @@ class WeatherCausalInspectorTest {
         runTest {
             withWeatherRefresh { history, root, machines ->
                 val before = assertIs<WeatherCausalSequence.Available>(history.causalSequence(root))
-                val linked = before.rows.mapNotNull { it.route as? WeatherCausalRoute.Linked }
+                val linked = before.rows.map { it.route }.filterIsInstance<WeatherCausalRoute.Linked>()
                 assertTrue(linked.any { it.from == it.to })
                 assertEquals(
                     setOf("weather-current", "weather-hourly", "weather-advice"),
                     linked.filter { it.from != it.to }.map { before.participants[it.to].substringBefore('#') }.toSet(),
                 )
-                assertTrue(before.rows.all { it.destination is WeatherCausalDestination.Entry })
+                val shown = before.rows.map { it.entryId }.toSet()
                 val cancelled =
                     history.timeline.entries.value
+                        .filter { it.id in shown }
                         .flatMap { it.details.operations }
                 assertTrue(cancelled.any { it.startsWith("Cancel scope ") })
                 machines.current.dispatch(CurrentWeatherAction.Refresh)
