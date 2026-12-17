@@ -17,4 +17,17 @@ class CitySearchSimulationCliTest {
         assertContains(stale, "Results belong to an older search")
         assertContains(session.execute("result 1"), "Success")
     }
+
+    @Test
+    fun consoleCanInspectAndRewindTheTimelineBeforeResettingIt() {
+        val session = CitySearchSimulation()
+        session.execute("query London")
+        session.execute("tick 349")
+        session.execute("next")
+        assertContains(session.execute("history"), "+349ms [Debouncing]")
+        assertContains(session.execute("back"), "Back: +349ms [Debouncing]")
+        assertContains(session.execute("next"), "+350ms [Loading]")
+        assertContains(session.execute("reset"), "Reset: +0s [Idle]")
+        assertContains(session.execute("back"), "No earlier step")
+    }
 }
