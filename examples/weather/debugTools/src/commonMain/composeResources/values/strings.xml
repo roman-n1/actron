@@ -14,4 +14,10 @@
     <string name="open_recording">Open Actron recording</string>
     <string name="save_recording">Save Actron recording</string>
     <string name="resume_reads">Unfinished reads will restart.</string>
+    <string name="causal_sequence">Causal sequence</string>
+    <string name="causal_close">Close</string>
+    <string name="causal_no_event">Causal metadata is unavailable for this event.</string>
+    <string name="causal_gap">Missing causal predecessor</string>
+    <string name="causal_return">Back to sequence</string>
+    <string name="causal_import_unavailable">Imported recordings do not contain causal links.</string>
 </resources>

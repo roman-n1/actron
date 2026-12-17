@@ -38,6 +38,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlin.coroutines.CoroutineContext
 
+/** Stable role IDs within one Weather group, also used to bind its optional diagnostics. */
+object WeatherStoreIds {
+    val screen = StoreInstanceId("weather-screen")
+    val current = StoreInstanceId("weather-current")
+    val hourly = StoreInstanceId("weather-hourly")
+    val advice = StoreInstanceId("weather-advice")
+}
+
 /** The retained screen owns four stores and their routes; each child retains its own contract. */
 class WeatherMachines(
     private val componentContext: ComponentContext,
@@ -50,10 +58,10 @@ class WeatherMachines(
     private val scope = CoroutineScope(context = coroutineContext + SupervisorJob())
     private val group = MachineGroup().also(componentContext::trackSessionGroup)
     private val closeStores = mutableListOf<() -> Unit>()
-    private val screenMember = group.member<WeatherScreenState, WeatherScreenAction, Unit, WeatherScreenEvent>(id = StoreInstanceId(value = "weather-screen"))
-    private val currentMember = group.member<CurrentWeatherState, CurrentWeatherAction, Unit, NoEvent>(id = StoreInstanceId(value = "weather-current"))
-    private val hourlyMember = group.member<HourlyForecastState, HourlyForecastAction, Unit, NoEvent>(id = StoreInstanceId(value = "weather-hourly"))
-    private val adviceMember = group.member<WeatherAdviceState, WeatherAdviceAction, Unit, NoEvent>(id = StoreInstanceId(value = "weather-advice"))
+    private val screenMember = group.member<WeatherScreenState, WeatherScreenAction, Unit, WeatherScreenEvent>(id = WeatherStoreIds.screen)
+    private val currentMember = group.member<CurrentWeatherState, CurrentWeatherAction, Unit, NoEvent>(id = WeatherStoreIds.current)
+    private val hourlyMember = group.member<HourlyForecastState, HourlyForecastAction, Unit, NoEvent>(id = WeatherStoreIds.hourly)
+    private val adviceMember = group.member<WeatherAdviceState, WeatherAdviceAction, Unit, NoEvent>(id = WeatherStoreIds.advice)
     val current = createStore(definitions.current, CurrentWeatherState.Ready(city), currentMember, recordings.current)
     val hourly = createStore(definitions.hourly, HourlyForecastState.Ready(city), hourlyMember, recordings.hourly)
     val advice = createStore(definitions.advice, WeatherAdviceState.Ready(city), adviceMember, recordings.advice)

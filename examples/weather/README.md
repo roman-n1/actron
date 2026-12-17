@@ -92,3 +92,9 @@ This checks the exercised path and same-APK restoration, not compatibility betwe
 
 Weather data: [Open-Meteo (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 City data: [GeoNames](https://www.geonames.org/).
+
+In a live debug session, select a Weather **Refresh** event in the history and open
+**Causal sequence**. The columns are distinct machine instances. Arrows are based on
+recorded parent links, not timestamps. Select a row to inspect that event, then use
+**Back to sequence** to return. Missing predecessors are marked; imported recordings
+do not contain causal links.

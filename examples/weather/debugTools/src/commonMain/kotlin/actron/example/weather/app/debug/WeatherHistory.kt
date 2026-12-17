@@ -19,6 +19,7 @@ import actron.example.weather.feature.weather.presentation.CityWeatherMachine
 import actron.example.weather.feature.weather.presentation.WeatherContext
 import actron.example.weather.feature.weather.presentation.WeatherScreenEvent
 import actron.example.weather.feature.weatheradvice.presentation.WeatherAdviceMachine
+import actron.observability.StoreInstanceId
 import actron.statechart.StateId
 import actron.statechart.machine.*
 import actron.timetravel.*
@@ -61,6 +62,11 @@ class WeatherHistory(
         runCatching { resume(point.checkpoint) }.onFailure { coverage = previous }.getOrThrow()
     }
 
+    private val causal = WeatherCausalHistory(capacity)
+    private var traceGroup = 0L
+
+    internal fun createTraceGroup(): WeatherTraceGroup = synchronized(lock) { WeatherTraceGroup(++traceGroup) }
+
     val timeline = HistoryTimeline<WeatherHistoryFrame>(capacity)
     val panel = HistoryPanelState<WeatherHistoryFrame>()
     val panelLayout = actron.timetravel.compose.HistoryPanelLayoutState()
@@ -73,6 +79,8 @@ class WeatherHistory(
             "hourly-forecast" to HourlyForecastMachine.create(SampleHourlyRepository).chart,
             "weather-advice" to WeatherAdviceMachine.create(SampleWeatherRepository).chart,
         )
+
+    internal fun causalSequence(selectedId: Long): WeatherCausalSequence = synchronized(lock) { causal.sequence(timeline.entries.value, selectedId) }
 
     fun graph(entry: HistoryEntry<WeatherHistoryFrame>): HistoryGraph =
         if (entry.machine.stableId in charts) {
@@ -94,6 +102,15 @@ class WeatherHistory(
         checkpoint: ExecutorCheckpoint<C, CMD>,
         describe: (C) -> List<StateField>,
         project: (C) -> WeatherDisplay,
+    ): DecisionTraceObserver<C, A, CMD, E> = observer(machine, checkpoint, describe, project, createTraceGroup(), StoreInstanceId(machine.id.value))
+
+    internal fun <C : Any, A : Action, CMD : Any, E : Event> observer(
+        machine: Machine<C, A, CMD, E>,
+        checkpoint: ExecutorCheckpoint<C, CMD>,
+        describe: (C) -> List<StateField>,
+        project: (C) -> WeatherDisplay,
+        traceGroup: WeatherTraceGroup,
+        traceRole: StoreInstanceId,
     ): DecisionTraceObserver<C, A, CMD, E> {
         val identity =
             timeline.machine(
@@ -107,6 +124,8 @@ class WeatherHistory(
                 },
                 stableId = machine.id.value,
             )
+        val store = traceGroup.store(traceRole)
+        val causalObserver = causal.hub.observer(machine, store)
         synchronized(lock) { rememberSearch(project(checkpoint.snapshot.context)) }
         // The per-instance ring buffer retains executable decisions; timeline stores host frames.
         val recorder = BoundedMachineRecorder(machine, checkpoint, capacity)
@@ -145,6 +164,7 @@ class WeatherHistory(
                 explained: ExplainedDecision<C, CMD, E>,
             ) {
                 pending = {
+                    causalObserver.onDecided(input, traceGroup.input(machineInput), explained)
                     val decision = explained.decision
                     val step: RecordedStep<C, A, CMD, E> =
                         when (val outcome = decision.outcome) {
@@ -196,6 +216,13 @@ class WeatherHistory(
                             continuation = continuation,
                         )
                     timeline.append(identity, 0, details, frame, discard = { recorder.discardBefore(index) })
+                    causal.correlate(
+                        timeline.entries.value
+                            .last()
+                            .id,
+                        store,
+                        input,
+                    )
                 }
             }
         }

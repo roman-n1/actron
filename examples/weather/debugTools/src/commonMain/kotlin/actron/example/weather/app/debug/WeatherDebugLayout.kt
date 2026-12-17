@@ -2,6 +2,7 @@ package actron.example.weather.app.debug
 
 import actron.decompose.session.SessionContinuation
 import actron.example.weather.debug.resources.Res
+import actron.example.weather.debug.resources.causal_import_unavailable
 import actron.example.weather.debug.resources.debug_panel
 import actron.example.weather.debug.resources.done
 import actron.example.weather.debug.resources.resume_reads
@@ -51,9 +52,16 @@ fun WeatherDebugLayout(
                                     is SessionContinuation.Ready -> HistoryContinuation.Available(stringResource(Res.string.resume_reads))
                                     is SessionContinuation.Unavailable -> HistoryContinuation.Unavailable(point.reason)
                                 }
-                            }, graph = { history.graph(it) }, actions = { RecordingActions(viewer, files, history) })
+                            }, graph = { history.graph(it) }, actions = {
+                                RecordingActions(viewer, files, history)
+                                WeatherCausalAction(history)
+                            })
                         } else {
                             val imported = viewer.imported.single()
+                            Text(
+                                stringResource(Res.string.causal_import_unavailable),
+                                Modifier.testTag("weather-causal-import-unavailable"),
+                            )
                             // Display-only records have no executor checkpoint or continuation callback.
                             key(imported) { HistoryRecordingPanel(imported.recording, imported.panel, Modifier.weight(1f), WeatherRecording::graph, actions = { RecordingActions(viewer, files, history) }) }
                         }
