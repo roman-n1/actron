@@ -17,6 +17,7 @@ import actron.statechart.Trigger
 import actron.statechart.machine.DecisionOutcome
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
+import actron.statechart.machine.ExecutorCheckpoint
 import actron.statechart.machine.Machine
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineTime
@@ -130,11 +131,8 @@ private fun selectedInputs(
     require(recording.definition == machine.id && recording.version == machine.version) {
         "Executable recording has a different machine definition or version"
     }
-    require(
-        recording.start ==
-            actron.statechart.machine.ExecutorCheckpoint
-                .initial(machine.initialSnapshot(SearchProbe())),
-    ) {
+    val initial: ExecutorCheckpoint<SearchProbe, Unit> = ExecutorCheckpoint.initial(machine.initialSnapshot(SearchProbe()))
+    require(recording.start == initial) {
         "This regression requires the fixture's original start checkpoint"
     }
     require(endExclusive in 1..recording.length) { "Invalid selected end position" }
