@@ -349,6 +349,8 @@ Start agents with [skills/README.md](skills/README.md). The repository provides 
 skills: [modeling and integration](skills/actron-model/SKILL.md),
 [testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
 Ask the agent to read the relevant `SKILL.md`; installation is optional.
+For a first test, start with the [Machine testing quick start](actron-test/statechart-testing.md#quick-start-test-the-machine-the-app-runs)
+and the executable Weather debounce scenario it links to.
 
 For work inside this repository, read [AGENTS.md](AGENTS.md) first.
 

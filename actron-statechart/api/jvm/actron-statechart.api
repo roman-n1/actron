@@ -4443,6 +4443,7 @@ public final class actron/statechart/machine/DecisionObserver$DefaultImpls {
 
 public final class actron/statechart/machine/DecisionObserverKt {
 	public static final fun decisionDiagnostics (Lkotlin/jvm/functions/Function2;)Lactron/statechart/machine/DecisionObserver;
+	public static final fun decisionMicrostepDiagnostics (Lkotlin/jvm/functions/Function2;)Lactron/statechart/machine/DecisionObserver;
 	public static final fun decisionsOf-Mahuouc (Lactron/observability/RecordingSession;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/DecisionObserver;
 	public static synthetic fun decisionsOf-Mahuouc$default (Lactron/observability/RecordingSession;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lactron/statechart/machine/DecisionObserver;
 	public static final fun effectsOf-bCeBJAs (Lactron/observability/RecordingSession;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lactron/statechart/machine/EffectListener;

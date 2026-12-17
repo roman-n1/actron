@@ -14,10 +14,11 @@ class CitySearchScenarioTest {
     @Test
     fun entrySearchesTrimmedTextAndPreservesTheOriginalQuery() =
         runTest {
+            val queries = mutableListOf<String>()
             val report =
                 CitySearchMachine
                     .create { query ->
-                        assertEquals("London", query)
+                        queries += query
                         emptyList()
                     }.test(this, CitySearchState.Idle()) {
                         expectState<CitySearchState.Idle>()
@@ -25,7 +26,9 @@ class CitySearchScenarioTest {
                         expectState<CitySearchState.Debouncing>()
                         advanceTimeBy(349.milliseconds)
                         expectState<CitySearchState.Debouncing>()
+                        assertTrue(queries.isEmpty())
                         advanceTimeBy(1.milliseconds)
+                        assertEquals(listOf("London"), queries)
                         assertEquals(CitySearchState.Success(" London ", 1, emptyList()), expectState<CitySearchState.Success>())
                         dispatch(CitySearchAction.ChangeQuery(""))
                         expectState<CitySearchState.Idle>()

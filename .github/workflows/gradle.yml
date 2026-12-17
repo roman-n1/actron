@@ -110,3 +110,15 @@ jobs:
       - name: Build with Gradle
         shell: bash
         run: ./gradlew ${{ matrix.target }} ${{ matrix.gradle-options }}
+      - name: Smoke-test the offline Weather simulator
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/city-search-simulator.log"
+          printf '%s\n' 'query London' 'tick 349' next 'result 0' 'result 1' quit |
+            ./gradlew :weather:debugTools:simulateCitySearch --console=plain | tee "$log"
+          grep -E '0 timer decision\(s\); \+349ms \[.*Debouncing' "$log"
+          grep -E '1 timer decision\(s\); \+350ms \[.*Loading' "$log"
+          grep -F 'Eligibility: Blocked; decision: ignored' "$log"
+          grep -F 'Results belong to an older search' "$log"
+          grep -E '\+350ms \[.*Success' "$log"

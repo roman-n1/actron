@@ -91,3 +91,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("user.language", "en")
     systemProperty("user.country", "US")
 }
+
+val simulationRuntime = configurations.named("jvmRuntimeClasspath")
+val simulationJar = tasks.named("jvmJar")
+tasks.register<JavaExec>("simulateCitySearch") {
+    group = "application"
+    description = "Run the offline Weather City Search simulator"
+    dependsOn(simulationJar)
+    classpath(simulationRuntime, simulationJar)
+    mainClass.set("actron.example.weather.app.debug.CitySearchSimulationCliKt")
+    standardInput = System.`in`
+}

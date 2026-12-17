@@ -80,6 +80,22 @@ class WeatherRecordingUiTest {
             }
         }
 
+    @Test
+    fun selectedSearchEventShowsObservedMicrostepsOnDemand() =
+        runTest {
+            withWeatherSearchMicrosteps { history, search, _ ->
+                history.panelVisible.value = true
+                val files = RecordingTestFiles(HistoryFileResult.Cancelled)
+                runComposeUiTest {
+                    setContent { WeatherTheme { Box(Modifier.size(1300.dp, 1000.dp)) { WeatherDebugLayout(history, files = files) { Text("LIVE SESSION") } } } }
+                    runOnIdle { history.panel.select(search) }
+                    onNodeWithTag("history-decision-explanation").assertDoesNotExist()
+                    onNodeWithTag("history-decision-explanation-toggle").performScrollTo().performClick()
+                    onNodeWithTag("history-decision-explanation").assertTextContains(value = "QueryChanged → Debouncing", substring = true)
+                }
+            }
+        }
+
     @Test fun desktopFileIoHandlesUnicodeBoundsAndFailures() {
         val folder: java.nio.file.Path = Files.createTempDirectory("actron-recording-test")
         try {

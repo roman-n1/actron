@@ -19,6 +19,28 @@ For iOS, open [the Xcode project](iosApp/iosApp.xcodeproj), select the `iosApp` 
 run on an arm64 simulator (iOS 18.5+). Set `TEAM_ID` in
 [`Config.xcconfig`](iosApp/Configuration/Config.xcconfig) for a physical device.
 
+## Simulate city search without opening the app
+
+Run `./gradlew :weather:debugTools:simulateCitySearch --console=plain` from the repository root.
+Enter the following commands at the prompt:
+
+```text
+query London
+tick 349
+next
+result 0
+result 1
+quit
+```
+
+At 349 ms the search is still debouncing. `next` advances the virtual clock to 350 ms.
+The first result is rejected as stale; the second supplies an empty result list for the
+current search. The simulator lists declared actions, reports eligibility for the supplied
+payload, and shows the actual decision separately. It uses the real City Search definition
+in an isolated branch; entry work is not run, no repository is called, and no app Store or
+recording is opened. Use another `query` to replace the pending timer or `query` with no text
+to clear it.
+
 ## Read the code
 
 Start with search. It shows the whole loop without the forecast, platform hosts or debugger:
@@ -98,3 +120,9 @@ In a live debug session, select a Weather **Refresh** event in the history and o
 recorded parent links, not timestamps. Select a row to inspect that event, then use
 **Back to sequence** to return. Missing predecessors are marked; imported recordings
 do not contain causal links.
+
+For a search edit, select its single event in the Inspector and open **Show
+decision details**. The live search records the input step and each automatic
+step (for example, **Idle → QueryChanged → Debouncing**). The app only publishes
+the final stable state. An older recording without the text cannot recreate
+those observations; expanding details never runs the machine again.
