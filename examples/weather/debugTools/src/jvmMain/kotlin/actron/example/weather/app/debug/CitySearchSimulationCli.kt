@@ -3,69 +3,97 @@ package actron.example.weather.app.debug
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.statechart.machine.ActionExplanation
 import actron.statechart.machine.DecisionOutcome
-import kotlin.time.Duration.Companion.milliseconds
+import java.io.IOException
 
 internal fun main() {
-    val session = CitySearchSimulation()
-    println("Offline City Search. Commands: show, query <text>, result <revision>, retry, tick <ms>, next, history, back, reset, quit")
-    println(session.describeState())
+    val console = CitySearchConsole()
+    println("Offline City Search. Commands: show, query <text>, result <revision>, retry, tick <ms>, next, history, back, reset,")
+    println("save <file>, replay <file>, quit")
+    println(console.execute("show"))
     while (true) {
         val line = readlnOrNull() ?: return
         if (line.trim() == "quit") return
         try {
-            println(session.execute(line))
+            println(console.execute(line))
         } catch (error: IllegalArgumentException) {
             println(error.message.orEmpty())
+        } catch (error: IOException) {
+            println("Scenario I/O failed: ${error.message.orEmpty()}")
         }
     }
 }
 
-internal fun CitySearchSimulation.execute(line: String): String {
-    val command = line.trimStart().substringBefore(' ')
-    val payload = line.trimStart().substringAfter(' ', "")
-    return when (command) {
-        "show" -> {
-            describeState()
-        }
+internal class CitySearchConsole {
+    private var run = CitySearchScenarioRun()
 
-        "history" -> {
-            describeHistory()
-        }
+    val scenarioHeader get() = run.header
 
-        "back" -> {
-            if (back()) "Back: ${describeState()}" else "No earlier step; ${describeState()}"
-        }
+    fun execute(line: String): String {
+        val text = line.trimStart()
+        val command = text.substringBefore(' ')
+        val payload = text.substringAfter(' ', "")
+        val simulation = run.simulation
+        return when (command) {
+            "show" -> {
+                simulation.describeState()
+            }
 
-        "reset" -> {
-            reset()
-            "Reset: ${describeState()}"
-        }
+            "history" -> {
+                simulation.describeHistory()
+            }
 
-        "query" -> {
-            submit(CitySearchAction.ChangeQuery(payload))
-        }
+            "back" -> {
+                if (run.back()) "Back: ${simulation.describeState()}" else "No earlier step; ${simulation.describeState()}"
+            }
 
-        "result" -> {
-            submit(CitySearchAction.Found(payload.trim().toLong(), emptyList()))
-        }
+            "reset" -> {
+                run = CitySearchScenarioRun()
+                "Reset: ${run.simulation.describeState()}"
+            }
 
-        "retry" -> {
-            submit(CitySearchAction.Retry)
-        }
+            "next" -> {
+                val before = simulation.now
+                val count = simulation.nextTimer().size
+                val elapsed = simulation.now - before
+                if (count > 0) run.remember(CitySearchScenarioStep.Tick(elapsed.inWholeMilliseconds))
+                "$count timer decision(s); ${simulation.describeState()}"
+            }
 
-        "tick" -> {
-            "${advance(payload.trim().toLong().milliseconds).size} timer decision(s); ${describeState()}"
-        }
+            "query", "result", "retry", "tick" -> {
+                run.execute(parseScenarioStep(text))
+            }
 
-        "next" -> {
-            "${nextTimer().size} timer decision(s); ${describeState()}"
-        }
+            "save" -> {
+                writeScenario(scenarioPath(payload), run)
+                "Scenario saved (includes query text)."
+            }
 
-        else -> {
-            "Unknown command: $command"
+            "replay" -> {
+                replay(payload)
+            }
+
+            else -> {
+                "Unknown command: $command"
+            }
         }
     }
+
+    private fun replay(payload: String): String {
+        val candidate = CitySearchScenarioRun()
+        val steps = readScenario(scenarioPath(payload), candidate.header)
+        val results = steps.map(candidate::execute)
+        run = candidate
+        return (listOf("Replayed ${steps.size} step(s).") + results).joinToString("\n")
+    }
 }
+
+internal fun CitySearchSimulation.applyScenarioStep(step: CitySearchScenarioStep): String =
+    when (step) {
+        is CitySearchScenarioStep.Query -> submit(CitySearchAction.ChangeQuery(step.text))
+        is CitySearchScenarioStep.Result -> submit(CitySearchAction.Found(step.revision, emptyList()))
+        CitySearchScenarioStep.Retry -> submit(CitySearchAction.Retry)
+        is CitySearchScenarioStep.Tick -> "${advance(step.duration).size} timer decision(s); ${describeState()}"
+    }
 
 private fun CitySearchSimulation.submit(action: CitySearchAction): String {
     val examined = inspect(listOf(action)).actions.single()

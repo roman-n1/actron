@@ -6,7 +6,7 @@ import kotlin.test.assertContains
 class CitySearchSimulationCliTest {
     @Test
     fun consoleShowsDeclarationEligibilityAndDecisionSeparately() {
-        val session = CitySearchSimulation()
+        val session = CitySearchConsole()
         assertContains(session.execute("show"), "declared:")
         assertContains(session.execute("query London"), "Eligibility: Executable; decision: handled")
         assertContains(session.execute("tick 349"), "Debouncing")
@@ -20,7 +20,7 @@ class CitySearchSimulationCliTest {
 
     @Test
     fun consoleCanInspectAndRewindTheTimelineBeforeResettingIt() {
-        val session = CitySearchSimulation()
+        val session = CitySearchConsole()
         session.execute("query London")
         session.execute("tick 349")
         session.execute("next")
