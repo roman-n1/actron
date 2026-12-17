@@ -44,7 +44,11 @@ internal class CausalTraceEvents<C : Any, A : Action, CMD : Any, E : Event>(
                 decision.effects.map { it.id },
                 TraceAssessment.Decided(explained.explanation.diagnosticSnapshot(), decision.outcome.traceOutcome(), faults(input, decision.outcome)),
             )
-        return RecordedTrace(event, decision.timersScheduled.map { it.id })
+        // Track the decision that registered this activation's actual suspend work, not an
+        // earlier activation of the same state or an entry cancelled within the same decision.
+        val pending = decision.snapshot.pendingEntries
+        val entries = decision.entered.filter { it.node in pending && pending.getValue(it.node).activation == it.id }
+        return RecordedTrace(event, decision.timersScheduled.map { it.id }, entries.map { it.id })
     }
 
     fun persisted(

@@ -2,6 +2,7 @@ package actron.diagnostics
 
 import actron.core.InputAttribution
 import actron.observability.StoreInstanceId
+import actron.statechart.machine.ActivationId
 import actron.statechart.machine.CommandId
 import actron.statechart.machine.MessageId
 import actron.statechart.machine.TimerId
@@ -15,6 +16,7 @@ internal class CausalTraceHistory(
     private var sequence = 0L
     private val events = linkedMapOf<TraceOrigin, CausalTraceEvent>()
     private val commands = linkedMapOf<Pair<StoreInstanceId, CommandId>, CausalTraceEvent>()
+    private val entries = linkedMapOf<Pair<StoreInstanceId, ActivationId>, CausalTraceEvent>()
     private val timers = linkedMapOf<Pair<StoreInstanceId, TimerId>, CausalTraceEvent>()
     private val effects = linkedMapOf<MessageId, CausalTraceEvent>()
 
@@ -25,21 +27,24 @@ internal class CausalTraceHistory(
         input: InputAttribution,
         provenance: TraceProvenance,
         sequenceFailureMessage: String = "[Actron] Trace sequence exhausted",
+        entryCause: EntryTraceCause = EntryTraceCause.NotEntryResult,
         create: (TraceOrigin, TraceLineage) -> RecordedTrace,
     ): CausalTraceEvent =
         locked {
             check(sequence < Long.MAX_VALUE) { sequenceFailureMessage }
             val origin = TraceOrigin(store, input, ++sequence)
-            val recorded = create(origin, ancestry(origin, provenance))
+            val recorded = create(origin, ancestry(origin, provenance, entryCause))
             val event = recorded.event
             events[origin] = event
             event.commands.forEach { commands[store to it] = event }
+            recorded.entries.forEach { entries[store to it] = event }
             recorded.timers.forEach { timers[store to it] = event }
             event.effects.forEach { effects[MessageId(store, it)] = event }
             // Each index has its own budget. A retained registration may outlive its event,
             // in which case ancestry remains linked but explicitly incomplete.
             trim(events)
             trim(commands)
+            trim(entries)
             trim(timers)
             trim(effects)
             event
@@ -48,6 +53,7 @@ internal class CausalTraceHistory(
     private fun ancestry(
         origin: TraceOrigin,
         provenance: TraceProvenance,
+        entryCause: EntryTraceCause,
     ): TraceLineage {
         fun linked(parent: CausalTraceEvent): TraceLineage =
             TraceLineage.Linked(
@@ -56,6 +62,10 @@ internal class CausalTraceHistory(
                 parent.origin,
                 parent.incomplete || parent.origin !in events || parent.root !in events,
             )
+        if (entryCause is EntryTraceCause.ResultOf) {
+            val key = origin.store to entryCause.activation
+            return if (key in entries) linked(entries.getValue(key)) else TraceLineage.Unresolved(origin)
+        }
         return when (provenance) {
             TraceProvenance.Local -> {
                 TraceLineage.Root(origin)
@@ -91,8 +101,18 @@ internal class CausalTraceHistory(
     }
 }
 
-/** Transient registration metadata: only the event and timer identities reach history. */
+/** Transient registration metadata: only the event, timer and entry identities reach history. */
 internal class RecordedTrace(
     val event: CausalTraceEvent,
     val timers: List<TimerId>,
+    val entries: List<ActivationId> = emptyList(),
 )
+
+/** Live entry results carry an activation ID, independently of their public provenance type. */
+internal sealed interface EntryTraceCause {
+    data object NotEntryResult : EntryTraceCause
+
+    data class ResultOf(
+        val activation: ActivationId,
+    ) : EntryTraceCause
+}
