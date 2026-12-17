@@ -98,3 +98,9 @@ In a live debug session, select a Weather **Refresh** event in the history and o
 recorded parent links, not timestamps. Select a row to inspect that event, then use
 **Back to sequence** to return. Missing predecessors are marked; imported recordings
 do not contain causal links.
+
+For a search edit, select its single event in the Inspector and open **Show
+decision details**. The live search records the input step and each automatic
+step (for example, **Idle → QueryChanged → Debouncing**). The app only publishes
+the final stable state. An older recording without the text cannot recreate
+those observations; expanding details never runs the machine again.

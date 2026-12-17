@@ -259,3 +259,15 @@ fun <C : Any, A : Action, CMD : Any, E : Event> decisionDiagnostics(
             explanation: DecisionExplanation,
         ) = consume(input, explanation)
     }
+
+/** Opt-in text for inspection of the live decision. Never evaluates guards a second time. */
+@InternalActronApi
+fun <C : Any, A : Action, CMD : Any, E : Event> decisionMicrostepDiagnostics(
+    consume: (InputAttribution, String) -> Unit,
+): DecisionObserver<C, A, CMD, E> =
+    object : DecisionObserver<C, A, CMD, E>, DecisionMicrostepObserver {
+        override fun onMicrosteps(
+            input: InputAttribution,
+            description: String,
+        ) = consume(input, description)
+    }

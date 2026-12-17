@@ -196,4 +196,6 @@
     <string name="recording_end">at the end of the recording</string>
     <string name="replay_verified_steps">no divergence in %1$s steps</string>
     <string name="potential_transitions_legend">Potential transitions; reachability is not proven. Solid: observed · dashed: not observed</string>
+    <string name="show_decision_explanation">Show decision details</string>
+    <string name="hide_decision_explanation">Hide decision details</string>
 </resources>
