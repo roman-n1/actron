@@ -11,6 +11,7 @@ import actron.statechart.ChartState
 import actron.statechart.CompoundState
 import actron.statechart.EffectKey
 import actron.statechart.FinalState
+import actron.statechart.GuardCheck
 import actron.statechart.GuardKey
 import actron.statechart.MicrostepLimitException
 import actron.statechart.ParallelState
@@ -91,109 +92,7 @@ class AutomaticMachineTest {
             )
         val machine =
             Machine<Int, Go, String, Event>(DefinitionId("internal"), DefinitionVersion("1"), chart) {
-                onEnter(idle) { command("load") }
-                effect("count") { context, _ -> context + 1 }
-            }
-        val start = machine.decide(machine.initialSnapshot(0), MachineInput.Start(MachineTime.Zero)).snapshot
-        val decision = machine.decide(start, MachineInput.Dispatch(Go, MachineTime.Zero))
-        assertEquals(start.activations, decision.snapshot.activations)
-        assertEquals(start.commands, decision.snapshot.commands)
-        assertEquals(start.timers, decision.snapshot.timers)
-        assertEquals(1, decision.snapshot.context)
-        assertTrue(decision.exited.isEmpty())
-        assertTrue(decision.entered.isEmpty())
-    }
-
-    @Test fun allParallelRegionsMustFinishBeforeCompletionFires() {
-        val parallel = StateId("parallel")
-        val left = StateId("left")
-        val right = StateId("right")
-        val leftWork = StateId("leftWork")
-        val rightWork = StateId("rightWork")
-        val leftDone = StateId("leftDone")
-        val rightDone = StateId("rightDone")
-        val chart =
-            StateChartDefinition(
-                parallel,
-                listOf(
-                    ParallelState(parallel),
-                    CompoundState(left, leftWork, parallel),
-                    CompoundState(right, rightWork, parallel),
-                    AtomicState(leftWork, left),
-                    AtomicState(rightWork, right),
-                    FinalState(leftDone, left),
-                    FinalState(rightDone, right),
-                    FinalState(done),
-                ),
-                listOf(
-                    Transition(leftWork, leftDone, matcher),
-                    Transition(rightWork, rightDone, matcher),
-                    Transition(parallel, done, Trigger.Completion),
-                ),
-            )
-        val machine = Machine<Unit, Go, Nothing, Event>(DefinitionId("completion"), DefinitionVersion("1"), chart)
-        val start = machine.decide(machine.initialSnapshot(Unit), MachineInput.Start(MachineTime.Zero)).snapshot
-        assertFalse(chart.isComplete(start.configuration, parallel))
-        val result = machine.decide(start, MachineInput.Dispatch(Go, MachineTime.Zero))
-        assertEquals(listOf(TransitionId(0), TransitionId(1), TransitionId(2)), result.transitions)
-        assertEquals(setOf(done), result.snapshot.configuration.active)
-        assertEquals(2, result.snapshot.revision)
-    }
-
-    @Test fun livelockLimitRollsBackTheWholeMacrostep() {
-        val chart =
-            StateChartDefinition(
-                idle,
-                listOf(AtomicState(idle), AtomicState(checking)),
-                listOf(
-                    Transition(idle, checking, matcher),
-                    Transition(checking, checking, Trigger.Eventless, effect = actron.statechart.EffectKey("count"), kind = TransitionKind.Internal),
-                ),
-            )
-        val machine =
-            Machine<Int, Go, Nothing, Event>(DefinitionId("loop"), DefinitionVersion("1"), chart) {
-                maxMicrosteps(3)
-                effect("count") { context, _ -> context + 1 }
-            }
-        val start = machine.decide(machine.initialSnapshot(0), MachineInput.Start(MachineTime.Zero)).snapshot
-        val result = machine.decide(start, MachineInput.Dispatch(Go, MachineTime.Zero))
-        assertSame(start, result.snapshot)
-        val error = (result.outcome as DecisionOutcome.Failed).cause as MicrostepLimitException
-        assertEquals(3, error.limit)
-        assertEquals(4, error.transitions.size)
-        assertTrue(result.transitions.isEmpty())
-    }
-
-    @Test fun guardsSeeOnePendingRevisionThroughoutTheMacrostep() {
-        val chart =
-            StateChartDefinition(
-                idle,
-                listOf(AtomicState(idle), AtomicState(checking), FinalState(done)),
-                listOf(
-                    Transition(idle, checking, matcher),
-                    Transition(checking, checking, Trigger.Eventless, guard = actron.statechart.GuardKey("advance"), effect = actron.statechart.EffectKey("increment"), kind = TransitionKind.Internal),
-                    Transition(checking, done, Trigger.Eventless, guard = actron.statechart.GuardKey("finished")),
-                ),
-            )
-        val machine =
-            Machine<Int, Go, Nothing, Event>(DefinitionId("revision"), DefinitionVersion("1"), chart) {
-                guard("advance") { snapshot, _ -> snapshot.revision == 2L && snapshot.context < 2 }
-                guard("finished") { snapshot, _ -> snapshot.context == 2 }
-                effect("increment") { context, _ -> context + 1 }
-            }
-        val start = machine.decide(machine.initialSnapshot(0), MachineInput.Start(MachineTime.Zero)).snapshot
-        val result = machine.decide(start, MachineInput.Dispatch(Go, MachineTime.Zero))
-        assertEquals(2, result.snapshot.revision)
-        assertEquals(2, result.snapshot.context)
-        assertEquals(setOf(done), result.snapshot.configuration.active)
-    }
-
-    @Test fun startStabilizesBeforeTheFirstCommit() {
-        val chart = StateChartDefinition(idle, listOf(AtomicState(idle), FinalState(done)), listOf(Transition(idle, done, Trigger.Eventless)))
-        val machine = Machine<Unit, Go, Nothing, Event>(DefinitionId("start"), DefinitionVersion("1"), chart)
-        val result = machine.decide(machine.initialSnapshot(Unit), MachineInput.Start(MachineTime.Zero))
-        assertEquals(1, result.snapshot.revision)
-        assertEquals(setOf(done), result.snapshot.configuration.active)
+                onEnter…2152 tokens truncated…setOf(done), result.snapshot.configuration.active)
     }
 
     @Test fun chartStoreStabilizesContextAndStagesItsLifetimes() =
