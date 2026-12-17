@@ -115,7 +115,9 @@ jobs:
         shell: bash
         run: |
           log="$RUNNER_TEMP/city-search-simulator.log"
-          printf '%s\n' 'query London' 'tick 349' next 'result 0' 'result 1' back back back next reset quit |
+          scenario="$(mktemp -d "$RUNNER_TEMP/city-search.XXXXXXXX")/weather.txt"
+          printf '%s\n' 'query London' 'tick 349' next 'result 0' 'result 1' back back back next reset \
+            'query Paris' next 'result 0' 'result 1' "save $scenario" reset "replay $scenario" quit |
             ./gradlew :weather:debugTools:simulateCitySearch --console=plain | tee "$log"
           grep -E '0 timer decision\(s\); \+349ms \[.*Debouncing' "$log"
           grep -E '1 timer decision\(s\); \+350ms \[.*Loading' "$log"
@@ -124,3 +126,6 @@ jobs:
           grep -E '\+350ms \[.*Success' "$log"
           grep -E 'Back: \+349ms \[.*Debouncing' "$log"
           grep -E 'Reset: \+0s \[.*Idle' "$log"
+          grep -F 'Scenario saved' "$log"
+          grep -F 'Replayed 4 step(s).' "$log"
+          grep -x 'tick 350' "$scenario"
