@@ -14,4 +14,10 @@
     <string name="open_recording">Открыть запись Actron</string>
     <string name="save_recording">Сохранить запись Actron</string>
     <string name="resume_reads">Незавершённые запросы будут запущены заново.</string>
+    <string name="causal_sequence">Цепочка событий</string>
+    <string name="causal_close">Закрыть</string>
+    <string name="causal_no_event">Для этого события нет данных о причинных связях.</string>
+    <string name="causal_gap">Предыдущее событие недоступно</string>
+    <string name="causal_return">Вернуться к цепочке</string>
+    <string name="causal_import_unavailable">В импортированной записи нет причинных связей.</string>
 </resources>

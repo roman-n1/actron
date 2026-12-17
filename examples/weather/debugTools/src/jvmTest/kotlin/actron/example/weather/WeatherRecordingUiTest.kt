@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import kotlin.test.*
 
@@ -29,6 +30,7 @@ class WeatherRecordingUiTest {
             setContent { WeatherTheme { Box(Modifier.size(1300.dp, 1000.dp)) { WeatherDebugLayout(history, files = files, viewer = viewer) { Text("LIVE SESSION") } } } }
             onNodeWithTag("city-search").assertExists()
             onNodeWithTag("history-continue").assertDoesNotExist()
+            onNodeWithTag("weather-causal-import-unavailable").assertExists()
             onNodeWithTag("history-live").assertDoesNotExist()
             onNodeWithTag("history-entry-2").performClick()
             onNodeWithTag("weather-city").assertTextContains(value = "Москва", substring = true)
@@ -38,6 +40,43 @@ class WeatherRecordingUiTest {
             onNodeWithText("LIVE SESSION").assertExists()
             runOnIdle {
                 assertEquals(2, history.timeline.entries.value.size)
+            }
+        }
+
+    @Test
+    fun liveSequenceNavigatesToObservedDispatchAndBack() =
+        runTest {
+            withWeatherRefresh { history, root, _ ->
+                history.panelVisible.value = true
+                val entries = history.timeline.entries.value
+                val recipient = entries.first { it.id > root && it.details.source == "Bridge" }
+                val rootEntry = entries.single { it.id == root }
+                val files = RecordingTestFiles(HistoryFileResult.Cancelled)
+                runComposeUiTest {
+                    setContent { WeatherTheme { Box(Modifier.size(1300.dp, 1000.dp)) { WeatherDebugLayout(history, files = files) { Text("LIVE SESSION") } } } }
+                    runOnIdle { history.panel.select(rootEntry) }
+                    onNodeWithTag("weather-causal-open").performClick()
+                    onNodeWithTag("weather-causal-diagram").assertExists()
+                    onNodeWithTag("weather-causal-event-${recipient.id}").performClick()
+                    runOnIdle {
+                        assertEquals(
+                            recipient.id,
+                            history.panel.selection
+                                .single()
+                                .id,
+                        )
+                    }
+                    onNodeWithTag("weather-causal-return").performClick()
+                    onNodeWithTag("weather-causal-diagram").assertExists()
+                    runOnIdle {
+                        assertEquals(
+                            root,
+                            history.panel.selection
+                                .single()
+                                .id,
+                        )
+                    }
+                }
             }
         }
 
