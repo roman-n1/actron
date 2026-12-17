@@ -466,7 +466,7 @@ open class Machine<C : Any, A : Action, CMD : Any, E : Event> internal construct
         input: MachineInput<A>,
     ): ObservedMicrosteps<C, CMD, E> {
         val trace = MicrostepTrace()
-        return trace.finish(decideObserved(snapshot, input, trace))
+        return trace.finish(decideObserved(snapshot, input, trace), snapshot.configuration.active)
     }
 
     private fun decideObserved(

@@ -11,25 +11,13 @@ internal class MachineStoreDecisions<C : Any, A : Action, CMD : Any, E : Event>(
     private val observe: ((DecisionObserver<C, A, CMD, E>) -> Unit) -> Unit,
     private val publication: MachineStorePublication<C, A, CMD, E>,
 ) {
-    @Suppress("UNCHECKED_CAST")
     fun decide(
         snapshot: MachineSnapshot<C>,
         input: MachineInput<A>,
         inputId: InputAttribution,
         commit: (MachineSnapshot<C>) -> Unit,
     ) {
-        val decision =
-            if (observers.any { it is DecisionExplanationObserver || it is DecisionTraceObserver<*, *, *, *> }) {
-                // Diagnostics observe this computation, never a second evaluation of user rules.
-                val explained = machine.decideExplained(snapshot, input)
-                observe { observer ->
-                    (observer as? DecisionExplanationObserver)?.onExplained(inputId, explained.explanation)
-                    (observer as? DecisionTraceObserver<C, A, CMD, E>)?.onDecided(inputId, input, explained)
-                }
-                explained.decision
-            } else {
-                machine.decide(snapshot, input)
-            }
+        val decision = decideAndObserve(snapshot, input, inputId)
         when (val outcome = decision.outcome) {
             DecisionOutcome.Handled -> {
                 publication.stage(decision, inputId, input)
@@ -45,5 +33,35 @@ internal class MachineStoreDecisions<C : Any, A : Action, CMD : Any, E : Event>(
                 throw outcome.cause
             }
         }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun decideAndObserve(
+        snapshot: MachineSnapshot<C>,
+        input: MachineInput<A>,
+        inputId: InputAttribution,
+    ): Decision<C, CMD, E> {
+        val explained =
+            when {
+                observers.any { it is DecisionMicrostepObserver } -> {
+                    val observed = machine.decideWithMicrosteps(snapshot, input)
+                    val description = observed.describeSteps()
+                    observe { observer -> (observer as? DecisionMicrostepObserver)?.onMicrosteps(inputId, description) }
+                    ExplainedDecision(observed.decision, observed.explanation)
+                }
+
+                observers.any { it is DecisionExplanationObserver || it is DecisionTraceObserver<*, *, *, *> } -> {
+                    machine.decideExplained(snapshot, input)
+                }
+
+                else -> {
+                    return machine.decide(snapshot, input)
+                }
+            }
+        observe { observer ->
+            (observer as? DecisionExplanationObserver)?.onExplained(inputId, explained.explanation)
+            (observer as? DecisionTraceObserver<C, A, CMD, E>)?.onDecided(inputId, input, explained)
+        }
+        return explained.decision
     }
 }
