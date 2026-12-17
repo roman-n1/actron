@@ -5,13 +5,30 @@ description: Test Actron machines with virtual time, scripted command results, t
 
 # Test Actron behavior
 
-Locate the checkout/version and read `actron-test/statechart-testing.md`. Verify available
-symbols under `actron-test/src/commonMain/`: `MachineTestDriver` is the underlying
-executor; use `machine.test { ... }` only if `MachineTestDsl.kt` exists in this version.
-Paths below are repository-relative. For an ordinary Store instead of a Machine, read
-`actron-test/README.md` and use that module's awaiting/recording helpers.
+## Use the right Actron version
+
+- In the Actron checkout, read `actron-test/statechart-testing.md` and check source
+  under `actron-test/src/commonMain/`.
+- In an app that consumes Actron, resolve its actual version from its dependency
+  declaration, version catalog or lockfile. Use the same version's guide in the
+  [upstream repository](https://github.com/roman-n1/actron), e.g.
+  [beta.4's guide](https://github.com/roman-n1/actron/blob/v1.0.0-beta.4/actron-test/statechart-testing.md).
+  Match other examples and API references to that tag; do not assume main matches a
+  released dependency. For a composite build, use the included Actron checkout.
+  If a matching source or artifact cannot be verified, say what is unknown.
+- The driver's scenario syntax varies by version. Verify `MachineTestDriver` and
+  `MachineTestDsl.kt` in the matching source before suggesting `machine.test { … }`.
+  For a plain Store, prefer the matching `actron-test/README.md` helpers.
 
 ## Scenarios
+
+Read the quick start and test-boundary table in `actron-test/statechart-testing.md`
+before writing a test. Use Weather's executable `CitySearchScenarioTest` as the first
+example: assert no repository call at 349 ms, then the expected call at 350 ms.
+Pick the production entry point that can distinguish the failure. A pure
+`Machine.decide` test can prove routing, but cannot prove queued execution,
+cancellation, or delivery across machines. For a regression, record what assertion
+would fail before the fix and verify that failure when reproducible.
 
 Use `runTest` and its scheduler. The machine driver owns a real queued Store, a virtual clock,
 and scripted IO. Advance logical time rather than sleeping; feed command results through the
@@ -55,7 +72,10 @@ Weather examples live in `examples/weather/debugTools/src/commonTest/`; if prese
 `CitySearchScenarioTest`, `WeatherScenarioTest` and `WeatherMachinesCoverageTest` for the
 current DSL. Do not assume those files exist on an older release.
 
-Typical focused checks from the repository root:
+Run the app's own relevant test task in a consumer checkout. The paths, Weather
+example, and Gradle commands below are for the Actron repository, not a consumer app.
+
+Typical focused checks from the Actron repository root:
 
 ```sh
 ./gradlew :weather:debugTools:jvmTest
