@@ -460,6 +460,15 @@ open class Machine<C : Any, A : Action, CMD : Any, E : Event> internal construct
         return ExplainedDecision(decision, trace.explanation(snapshot.configuration.active, trace.selected))
     }
 
+    /** Prototype for diagnostics: observes one actual decision without publishing intermediate state. */
+    internal fun decideWithMicrosteps(
+        snapshot: MachineSnapshot<C>,
+        input: MachineInput<A>,
+    ): ObservedMicrosteps<C, CMD, E> {
+        val trace = MicrostepTrace()
+        return trace.finish(decideObserved(snapshot, input, trace))
+    }
+
     private fun decideObserved(
         snapshot: MachineSnapshot<C>,
         input: MachineInput<A>,
@@ -539,6 +548,9 @@ open class Machine<C : Any, A : Action, CMD : Any, E : Event> internal construct
                         }
                     }
                 }
+            if (first.isHandled && trace.recordsSteps) {
+                trace.recordStep(DecisionStepKind.Input, snapshot.configuration.active, first.snapshot.configuration.active, first.transitions)
+            }
             val decision = if (first.isHandled && hasAutomaticTransitions) stabilize(snapshot, input, first, trace) else first
             if (enforceInvariants && decision.snapshot.isStarted) {
                 val violations = checkInvariants(decision.snapshot)
@@ -737,6 +749,9 @@ open class Machine<C : Any, A : Action, CMD : Any, E : Event> internal construct
             if (trace.observing) trace.selected(result.transitions.map { TransitionId(chart.transitions.indexOf(it)) })
             val action = AutomaticTransition(result.transitions.first().trigger == Trigger.Completion)
             val step = take(current, input, action, result)
+            if (trace.recordsSteps) {
+                trace.recordStep(DecisionStepKind.Automatic, current.configuration.active, step.snapshot.configuration.active, step.transitions)
+            }
             steps += step
             current = step.snapshot.copy(revision = base.revision + 1)
         }

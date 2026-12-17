@@ -534,3 +534,12 @@ that registered that exact activation, within one Store instance. Weather's Refr
 therefore links the original dispatch, the entry-result emission, and each actual
 bridge delivery without conflating them. Missing registrations remain incomplete.
 This changes neither the engine's behavior nor recording formats or public signatures.
+
+### 2026-12-17 — Observing real microstep boundaries (02a)
+
+The internal decision probe records the first input step and each completed
+automatic round where the machine actually applies it. A parallel transition set
+stays one step; labeled guard checks stay in their evaluation round, including
+checks left over after the last completed step. Only the returned decision
+describes the stable result or rollback. The probe adds no Store publication,
+public DSL, or recording-format changes. Weather Inspector wiring is separate.
