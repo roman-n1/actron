@@ -22,6 +22,10 @@ run on an arm64 simulator (iOS 18.5+). Set `TEAM_ID` in
 ## Simulate city search without opening the app
 
 Run `./gradlew :weather:debugTools:simulateCitySearch --console=plain` from the repository root.
+Use `history` to see checkpoints, `back` to rewind one command (including virtual time), and
+`reset` to return to the initial search. The session keeps the latest 128 rewind points in memory.
+After rewinding, a new command continues from the restored point. Nothing is written to disk.
+
 Enter the following commands at the prompt:
 
 ```text
