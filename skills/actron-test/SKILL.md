@@ -13,6 +13,14 @@ Paths below are repository-relative. For an ordinary Store instead of a Machine,
 
 ## Scenarios
 
+Read the quick start and test-boundary table in `actron-test/statechart-testing.md`
+before writing a test. Use Weather's executable `CitySearchScenarioTest` as the first
+example: assert no repository call at 349 ms, then the expected call at 350 ms.
+Pick the production entry point that can distinguish the failure. A pure
+`Machine.decide` test can prove routing, but cannot prove queued execution,
+cancellation, or delivery across machines. For a regression, record what assertion
+would fail before the fix and verify that failure when reproducible.
+
 Use `runTest` and its scheduler. The machine driver owns a real queued Store, a virtual clock,
 and scripted IO. Advance logical time rather than sleeping; feed command results through the
 driver instead of mutating context. Match a command explicitly when parallel requests exist.
