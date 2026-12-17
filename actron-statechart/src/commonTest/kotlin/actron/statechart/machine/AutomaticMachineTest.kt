@@ -11,6 +11,7 @@ import actron.statechart.ChartState
 import actron.statechart.CompoundState
 import actron.statechart.EffectKey
 import actron.statechart.FinalState
+import actron.statechart.GuardCheck
 import actron.statechart.GuardKey
 import actron.statechart.MicrostepLimitException
 import actron.statechart.ParallelState
@@ -138,6 +139,11 @@ class AutomaticMachineTest {
         assertEquals(listOf(TransitionId(0), TransitionId(1), TransitionId(2)), result.transitions)
         assertEquals(setOf(done), result.snapshot.configuration.active)
         assertEquals(2, result.snapshot.revision)
+        val observed = machine.decideWithMicrosteps(start, MachineInput.Dispatch(Go, MachineTime.Zero))
+        assertEquals(
+            listOf(listOf(TransitionId(0), TransitionId(1)), listOf(TransitionId(2))),
+            observed.steps.map { it.transitions },
+        )
     }
 
     @Test fun livelockLimitRollsBackTheWholeMacrostep() {
@@ -147,12 +153,13 @@ class AutomaticMachineTest {
                 listOf(AtomicState(idle), AtomicState(checking)),
                 listOf(
                     Transition(idle, checking, matcher),
-                    Transition(checking, checking, Trigger.Eventless, effect = actron.statechart.EffectKey("count"), kind = TransitionKind.Internal),
+                    Transition(checking, checking, Trigger.Eventless, guard = GuardKey("repeat"), effect = EffectKey("count"), kind = TransitionKind.Internal),
                 ),
             )
         val machine =
             Machine<Int, Go, Nothing, Event>(DefinitionId("loop"), DefinitionVersion("1"), chart) {
                 maxMicrosteps(3)
+                guard("repeat") { _, _ -> true }
                 effect("count") { context, _ -> context + 1 }
             }
         val start = machine.decide(machine.initialSnapshot(0), MachineInput.Start(MachineTime.Zero)).snapshot
@@ -162,6 +169,11 @@ class AutomaticMachineTest {
         assertEquals(3, error.limit)
         assertEquals(4, error.transitions.size)
         assertTrue(result.transitions.isEmpty())
+        val observed = machine.decideWithMicrosteps(start, MachineInput.Dispatch(Go, MachineTime.Zero))
+        assertSame(start, observed.decision.snapshot)
+        assertTrue(observed.decision.outcome is DecisionOutcome.Failed)
+        assertEquals(listOf(GuardCheck.Allowed), observed.trailingGuards.map { it.result })
+        assertEquals(listOf(listOf(TransitionId(0))) + List(3) { listOf(TransitionId(1)) }, observed.steps.map { it.transitions })
     }
 
     @Test fun guardsSeeOnePendingRevisionThroughoutTheMacrostep() {
@@ -186,6 +198,45 @@ class AutomaticMachineTest {
         assertEquals(2, result.snapshot.revision)
         assertEquals(2, result.snapshot.context)
         assertEquals(setOf(done), result.snapshot.configuration.active)
+    }
+
+    @Test fun observedMicrostepsKeepRepeatedGuardChecksInTheirActualRounds() {
+        var calls = 0
+        val chart =
+            StateChartDefinition(
+                idle,
+                listOf(AtomicState(idle), AtomicState(checking), FinalState(done)),
+                listOf(
+                    Transition(idle, checking, matcher),
+                    Transition(checking, checking, Trigger.Eventless, guard = GuardKey("advance"), effect = EffectKey("increment"), kind = TransitionKind.Internal),
+                    Transition(checking, done, Trigger.Eventless),
+                ),
+            )
+        val machine =
+            Machine<Int, Go, Nothing, Event>(DefinitionId("microsteps"), DefinitionVersion("1"), chart) {
+                guard("advance") { snapshot, _ ->
+                    calls++
+                    snapshot.context < 2
+                }
+                effect("increment") { context, _ -> context + 1 }
+            }
+        val start = machine.decide(machine.initialSnapshot(0), MachineInput.Start(MachineTime.Zero)).snapshot
+        val input = MachineInput.Dispatch(Go, MachineTime.Zero)
+        val plain = machine.decide(start, input)
+        val expectedCalls = calls
+        calls = 0
+        val observed = machine.decideWithMicrosteps(start, input)
+        assertEquals(plain, observed.decision)
+        assertEquals(
+            listOf(DecisionStepKind.Input, DecisionStepKind.Automatic, DecisionStepKind.Automatic, DecisionStepKind.Automatic),
+            observed.steps.map { it.kind },
+        )
+        assertEquals(listOf(setOf(idle), setOf(checking), setOf(checking), setOf(checking)), observed.steps.map { it.before })
+        assertEquals(3, expectedCalls)
+        assertEquals(expectedCalls, calls)
+        assertEquals(listOf(setOf(checking), setOf(checking), setOf(checking), setOf(done)), observed.steps.map { it.after })
+        assertEquals(listOf(emptyList(), listOf(GuardCheck.Allowed), listOf(GuardCheck.Allowed), listOf(GuardCheck.Rejected)), observed.steps.map { step -> step.guards.map { it.result } })
+        assertTrue(observed.trailingGuards.isEmpty())
     }
 
     @Test fun startStabilizesBeforeTheFirstCommit() {

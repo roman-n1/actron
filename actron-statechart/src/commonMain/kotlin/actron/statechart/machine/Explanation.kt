@@ -85,6 +85,14 @@ sealed interface ActionHandling {
 
 internal interface SelectionObservation {
     val observing: Boolean
+    val recordsSteps: Boolean get() = false
+
+    fun recordStep(
+        kind: DecisionStepKind,
+        before: Set<StateId>,
+        after: Set<StateId>,
+        transitions: List<TransitionId>,
+    ) = Unit
 
     fun candidates(ids: Iterable<TransitionId>)
 
