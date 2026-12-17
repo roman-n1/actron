@@ -111,6 +111,7 @@ class WeatherHistory(
         project: (C) -> WeatherDisplay,
         traceGroup: WeatherTraceGroup,
         traceRole: StoreInstanceId,
+        readMicrosteps: () -> String = { "" },
     ): DecisionTraceObserver<C, A, CMD, E> {
         val identity =
             timeline.machine(
@@ -163,6 +164,7 @@ class WeatherHistory(
                 machineInput: MachineInput<A>,
                 explained: ExplainedDecision<C, CMD, E>,
             ) {
+                val stepExplanation = readMicrosteps()
                 pending = {
                     causalObserver.onDecided(input, traceGroup.input(machineInput), explained)
                     val decision = explained.decision
@@ -200,7 +202,7 @@ class WeatherHistory(
                                 decision.commands.map { "Start ${it.command}" } + decision.timersScheduled.map { "Schedule $it" } +
                                     decision.timersCancelled.map { "Cancel timer $it" } + decision.cancelledScopes.map { "Cancel scope $it" } +
                                     decision.effects.map { "Emit ${it.event}" },
-                            explanation = explained.explanation.describe(),
+                            explanation = listOf(stepExplanation, explained.explanation.describe()).filter { it.isNotBlank() }.joinToString("\n\n"),
                         )
                     previous = after
                     val index = recorder.nextStep

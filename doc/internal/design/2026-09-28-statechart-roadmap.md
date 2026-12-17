@@ -543,3 +543,11 @@ stays one step; labeled guard checks stay in their evaluation round, including
 checks left over after the last completed step. Only the returned decision
 describes the stable result or rollback. The probe adds no Store publication,
 public DSL, or recording-format changes. Weather Inspector wiring is separate.
+
+### 2026-12-17 — Live Weather decision details (02b)
+
+The opt-in `decisionMicrostepDiagnostics` bridge is marked InternalActronApi.
+It reuses the actual decision, sending metadata-only text to the debug host.
+Weather opts in for the city search; the Inspector expands the saved explanation
+without parsing it to infer steps. This adds an experimental API signature but
+does not change existing DSL, publication semantics or the recording schema.

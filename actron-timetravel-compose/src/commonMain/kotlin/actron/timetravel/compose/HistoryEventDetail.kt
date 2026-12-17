@@ -46,9 +46,24 @@ internal fun <S : Any> HistoryEventDetail(
         ) {
             key(entry.id) { TransitionDiagram(entry.details) }
             HistoryMuted("${entry.details.source} · ${entry.details.outcome}")
+            key(entry.id) { HistoryDecisionExplanation(entry.details.explanation) }
             HistoryFields(entry, entries, state)
         }
         if (historyAllowsContinuation(readOnly)) HistoryContinuationAction(entry, entries, state, onContinue, continuation)
+    }
+}
+
+@Composable
+private fun HistoryDecisionExplanation(explanation: String) {
+    if (explanation.isBlank()) return
+    val expanded = remember { mutableStateOf(false) }
+    TextButton(onClick = { expanded.toggle() }, modifier = Modifier.testTag("history-decision-explanation-toggle")) {
+        Text(historyText(if (expanded.value) HistoryText.HideDecisionExplanation else HistoryText.ShowDecisionExplanation))
+    }
+    if (expanded.value) {
+        SelectionContainer {
+            Text(explanation, Modifier.testTag("history-decision-explanation"), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

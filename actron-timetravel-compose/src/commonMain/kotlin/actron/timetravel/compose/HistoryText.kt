@@ -41,6 +41,7 @@ import actron.timetravel.compose.resources.graph
 import actron.timetravel.compose.resources.graph_hint
 import actron.timetravel.compose.resources.guard
 import actron.timetravel.compose.resources.hidden_selection
+import actron.timetravel.compose.resources.hide_decision_explanation
 import actron.timetravel.compose.resources.hide_event_list
 import actron.timetravel.compose.resources.hide_payload
 import actron.timetravel.compose.resources.history
@@ -77,6 +78,7 @@ import actron.timetravel.compose.resources.search_fields
 import actron.timetravel.compose.resources.select_hint
 import actron.timetravel.compose.resources.select_to_view
 import actron.timetravel.compose.resources.session
+import actron.timetravel.compose.resources.show_decision_explanation
 import actron.timetravel.compose.resources.show_event_list
 import actron.timetravel.compose.resources.show_payload
 import actron.timetravel.compose.resources.state
@@ -105,6 +107,8 @@ internal enum class HistoryText(
     AppPreview(Res.string.app_preview),
     Search(Res.string.search),
     ShowEventList(Res.string.show_event_list),
+    ShowDecisionExplanation(Res.string.show_decision_explanation),
+    HideDecisionExplanation(Res.string.hide_decision_explanation),
     HideEventList(Res.string.hide_event_list),
     NoMatches(Res.string.no_matches),
     More(Res.string.more),

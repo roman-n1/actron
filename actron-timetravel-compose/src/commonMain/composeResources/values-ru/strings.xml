@@ -196,4 +196,6 @@
     <string name="recording_end">Достигнут конец записи</string>
     <string name="replay_verified_steps">Проверено шагов: %1$s; расхождений нет</string>
     <string name="potential_transitions_legend">Потенциальные переходы; достижимость не доказана. Сплошная: наблюдался · пунктир: не наблюдался</string>
+    <string name="show_decision_explanation">Показать детали решения</string>
+    <string name="hide_decision_explanation">Скрыть детали решения</string>
 </resources>

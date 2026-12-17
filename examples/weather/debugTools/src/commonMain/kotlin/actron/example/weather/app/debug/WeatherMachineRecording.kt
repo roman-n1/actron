@@ -1,3 +1,5 @@
+@file:OptIn(actron.core.InternalActronApi::class)
+
 package actron.example.weather.app.debug
 
 import actron.core.Action
@@ -15,23 +17,32 @@ import actron.example.weather.feature.hourlyforecast.presentation.toRequestState
 import actron.example.weather.feature.weather.presentation.WeatherContext
 import actron.example.weather.feature.weatheradvice.presentation.toAdvicePhase
 import actron.observability.StoreInstanceId
+import actron.statechart.machine.decisionMicrostepDiagnostics
 import actron.timetravel.historyFields
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 
-fun WeatherHistory.recording(): MachineRecording<CitySearchState, CitySearchAction, Unit, CitySearchEvent> = recording(createTraceGroup(), StoreInstanceId("city-search")) { WeatherDisplay.Search(it) }
+fun WeatherHistory.recording(): MachineRecording<CitySearchState, CitySearchAction, Unit, CitySearchEvent> = recording(createTraceGroup(), StoreInstanceId("city-search"), observeMicrosteps = true) { WeatherDisplay.Search(it) }
 
 private inline fun <reified C : Any, A : Action, CMD : Any, E : Event> WeatherHistory.recording(
     traceGroup: WeatherTraceGroup,
     traceRole: StoreInstanceId,
+    observeMicrosteps: Boolean = false,
     noinline project: (C) -> WeatherDisplay,
 ): MachineRecording<C, A, CMD, E> =
     MachineRecording { machine, checkpoint, handler ->
         val serializer = serializer<C>()
-        val observer = observer(machine, checkpoint, { historyFields(Json.encodeToJsonElement(serializer, it)) }, project, traceGroup, traceRole)
-        MachineDiagnostics(handler, listOf(observer))
+        var microsteps = ""
+        val observer = observer(machine, checkpoint, { historyFields(Json.encodeToJsonElement(serializer, it)) }, project, traceGroup, traceRole, { microsteps })
+        val observers =
+            if (observeMicrosteps) {
+                listOf(observer, decisionMicrostepDiagnostics<C, A, CMD, E> { _, description -> microsteps = description })
+            } else {
+                listOf(observer)
+            }
+        MachineDiagnostics(handler, observers)
     }
 
 /** Each weather component gets its own diagnostic projection, never used by live machines. */
