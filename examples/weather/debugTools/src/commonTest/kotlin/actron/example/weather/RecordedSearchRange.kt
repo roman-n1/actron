@@ -54,6 +54,11 @@ internal fun exportRecordedSearchRange(
     }
     replay.seek(from)
     val checkpoint = replay.checkpoint
+    if (checkpoint.snapshot.isStarted) {
+        require(original.checkInvariants(checkpoint.snapshot).isEmpty()) {
+            "Selected range starts after an invariant was already violated; choose an earlier start"
+        }
+    }
     val selected = recording.steps.subList(from, to).map { it.input }
     val setup = recording.steps.take(from).map { it.input }
     // Require supported inputs even if shrinking would discard them.

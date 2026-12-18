@@ -44,6 +44,17 @@ class RecordedSearchRangeTest {
     }
 
     @Test
+    fun rejectsACutAlreadyInsideTheBrokenState() {
+        val broken = lateResultFixture(acceptsStale = true)
+        val example = recordedLateSearchExample()
+        val rejected =
+            assertFailsWith<IllegalArgumentException> {
+                exportRecordedSearchRange(example, broken, 7, 8, ::lateLondonResult)
+            }
+        assertTrue(rejected.message.orEmpty().contains("starts after an invariant was already violated"))
+    }
+
+    @Test
     fun rejectsInvalidRangeWrongVersionAndUnreproducibleSource() {
         val broken = lateResultFixture(acceptsStale = true)
         val example = recordedLateSearchExample()
