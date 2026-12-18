@@ -111,3 +111,22 @@ This worked example accepts the fixture's original start and bounded, command-fr
 inputs, versions, ranges and recordings over 256 KiB; the range endpoint is at most 256
 and generated source at most 32 KiB. Normal Weather Inspector exports remain display-only.
 Use synthetic or explicitly sanitized data: generated Kotlin contains literal payloads.
+
+
+## Generate the City Search Retry path from the graph
+
+The [bounded Weather example](kotlin/actron/example/weather/CitySearchRetryPath.kt)
+selects the version-19 `Error → QueryChanged` transition for `Retry`, not the parallel
+`ChangeQuery` transition. The automatic step enters Debouncing, then the separate
+350 ms virtual timer enters Loading. The input domain supplies a synthetic, revision-aware
+`Failed` action. No repository runs. A matching destination alone is not proof of Retry.
+
+```sh
+./gradlew :weather:debugTools:jvmTest --tests '*CitySearchRetryPathTest' --tests '*GeneratedRecordingFilesTest'
+```
+
+Import `debugTools/build/generated-scenarios/city-search-retry-path.actron.json` in
+Weather Inspector. Its frames highlight the exact transition from its first actual hit.
+This file is for viewing, not executable replay; the test re-executes the original typed
+inputs without IO. Missing configured failure data, an exhausted decision budget, and no
+witness within the configured depth are different outcomes. None proves unreachable.
