@@ -46,7 +46,7 @@ class RecordedCitySearchRegressionTest {
         val fixed = lateResultFixture(acceptsStale = false)
         val initial = broken.initialSnapshot(SearchProbe())
         val inputs = recordLateSearch(broken, SearchProbe())
-        val text = codec.encode(broken.recordInputs(initial, inputs))
+        val text = recordedSearchCodec.encode(broken.recordInputs(initial, inputs))
         val selected = selectedInputs(text, broken, endExclusive = inputs.lastIndex)
         val reduced =
             broken.shrink(initial, selected, maxAttempts = 100) { original, candidate ->
@@ -92,7 +92,7 @@ class RecordedCitySearchRegressionTest {
         assertTrue(invalid.message.orEmpty().contains("executable recording"))
         val run = broken.recordInputs(broken.initialSnapshot(SearchProbe()), recordLateSearch(broken, SearchProbe()))
         val wrongVersion = lateResultFixture(acceptsStale = true, version = DefinitionVersion("2"))
-        val mismatch = assertFailsWith<IllegalArgumentException> { selectedInputs(codec.encode(run), wrongVersion, endExclusive = 1) }
+        val mismatch = assertFailsWith<IllegalArgumentException> { selectedInputs(recordedSearchCodec.encode(run), wrongVersion, endExclusive = 1) }
         assertTrue(mismatch.message.orEmpty().contains("version"))
     }
 }
@@ -123,7 +123,7 @@ private fun selectedInputs(
     endExclusive: Int,
 ): List<MachineInput<CitySearchAction>> {
     val recording =
-        when (val decoded = codec.decode(text)) {
+        when (val decoded = recordedSearchCodec.decode(text)) {
             is DecodedRecording.Decoded -> decoded.recording
             is DecodedRecording.Invalid -> throw IllegalArgumentException("Expected an executable recording, not a display-only import: ${decoded.reason}")
             is DecodedRecording.Unsupported -> throw IllegalArgumentException("Unsupported executable recording: ${decoded.reason}")
@@ -143,7 +143,7 @@ private fun selectedInputs(
 }
 
 @Serializable
-private data class SearchProbe(
+internal data class SearchProbe(
     val query: String = "",
     val revision: Long = 0,
     val started: List<String> = emptyList(),
@@ -151,13 +151,13 @@ private data class SearchProbe(
     val results: List<CityOption> = emptyList(),
 )
 
-private val codec =
+internal val recordedSearchCodec =
     RecordingCodec(SearchProbe.serializer(), CitySearchAction.serializer(), Unit.serializer(), CitySearchEvent.serializer())
 private val london = CityOption(City("London", 51.5, -0.12))
 private val paris = CityOption(City("Paris", 48.85, 2.35))
 
 // Fixture-only mutant; neither production search nor its recording definition is modified.
-private fun lateResultFixture(
+internal fun lateResultFixture(
     acceptsStale: Boolean,
     version: DefinitionVersion = DefinitionVersion("1"),
 ): Machine<SearchProbe, CitySearchAction, Unit, CitySearchEvent> {
@@ -197,7 +197,7 @@ private fun lateResultFixture(
     }
 }
 
-private fun <C : Any> recordLateSearch(
+internal fun <C : Any> recordLateSearch(
     machine: Machine<C, CitySearchAction, Unit, CitySearchEvent>,
     context: C,
 ): List<MachineInput<CitySearchAction>> {
@@ -231,3 +231,5 @@ private fun <C : Any> recordLateSearch(
     dispatch(CitySearchAction.Found(2, listOf(paris)), 703)
     return inputs
 }
+
+internal fun lateLondonResult(failure: SequenceFailure<SearchProbe, CitySearchAction>): Boolean = failure.isLateLondonResult()
