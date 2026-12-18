@@ -130,3 +130,18 @@ Weather Inspector. Its frames highlight the exact transition from its first actu
 This file is for viewing, not executable replay; the test re-executes the original typed
 inputs without IO. Missing configured failure data, an exhausted decision budget, and no
 witness within the configured depth are different outcomes. None proves unreachable.
+
+### Turn the graph witness into a runnable Kotlin test
+
+```sh
+./gradlew :weather:debugTools:jvmTest --tests '*GeneratedCitySearchRetryTest' --tests '*GeneratedCitySearchRetrySourceTest'
+```
+
+Open `debugTools/build/generated-scenarios/kotlin/GeneratedCitySearchRetry.kt`.
+It contains the typed inputs, including the synthetic failure's revision and the two
+virtual timer fires. It comes directly from the executed witness, not from Inspector
+JSON. The [companion test](kotlin/actron/example/weather/GeneratedCitySearchRetryTest.kt)
+replays those compiled inputs without running graph search or a repository to check
+the exact version-19 Retry edge and the next 350 ms timer. Replacing Retry with
+ChangeQuery still reaches the same final state, but fails the edge assertion.
+The recording-range example uses the same input renderer and keeps its output unchanged.
