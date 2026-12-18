@@ -63,3 +63,26 @@ files under `debugTools/build/generated-scenarios/`.
 ```sh
 ./gradlew :weather:shared:jvmTest :weather:debugTools:jvmTest
 ```
+
+
+## Reproduce a late result from an executable recording
+
+Run the [recorded City Search regression](kotlin/actron/example/weather/RecordedCitySearchRegressionTest.kt):
+
+```sh
+./gradlew :weather:debugTools:jvmTest --tests '*RecordedCitySearchRegressionTest'
+```
+
+The example records a controlled broken City Search fixture with real virtual timers. Both
+London and Paris reach Loading; the old London result arrives while Paris is still loading.
+It decodes the executable recording, verifies the selected prefix on its original machine
+and shrinks it while preserving the named stale-result failure and both searches. The same
+reduced inputs fail the developer's rule on the broken fixture and pass on the corrected
+fixture, even though the corrected behavior no longer matches the original bad trace.
+A separate test checks both late and matching replies on the production City Search machine,
+without a live Store or a repository call.
+
+This example supports a prefix from the original start checkpoint. A normal Weather
+Inspector export is display-only, not an executable input for this test. For a test
+of your own, adapt the fixture's typed codec and domain rule rather than treating a
+recorded broken result as the expected outcome.
