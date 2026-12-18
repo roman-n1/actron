@@ -1,0 +1,6 @@
+<resources>
+    <string name="redacted_share">Redacted diagnostic copy</string>
+    <string name="redacted_share_notice">Display only. Locations, payloads, errors, original timestamps, and identifiers have been removed or replaced.</string>
+    <string name="save_redacted_share">Save redacted copy</string>
+    <string name="cancel_share">Cancel</string>
+</resources>

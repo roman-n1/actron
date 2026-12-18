@@ -44,6 +44,24 @@ class WeatherRecordingUiTest {
         }
 
     @Test
+    fun exportShowsRedactedPreviewBeforeOpeningTheFilePicker() =
+        runComposeUiTest {
+            val history = recordingHistory()
+            history.panelVisible.value = true
+            val files = RecordingTestFiles(HistoryFileResult.Cancelled)
+            setContent { WeatherTheme { Box(Modifier.size(1300.dp, 1000.dp)) { WeatherDebugLayout(history, files = files) { Text("LIVE SESSION") } } } }
+            onNodeWithTag("recording-save").performClick()
+            onNodeWithTag("recording-share-preview").assertExists()
+            runOnIdle { assertTrue(files.saved.isEmpty()) }
+            onNodeWithTag("recording-share-confirm").performClick()
+            runOnIdle {
+                assertTrue(files.saved.isNotEmpty())
+                assertFalse(files.saved.decodeToString().contains("Москва"))
+                assertEquals(2, WeatherRecording.import(files.saved).entries.size)
+            }
+        }
+
+    @Test
     fun liveSequenceNavigatesToObservedDispatchAndBack() =
         runTest {
             withWeatherRefresh { history, root, _ ->
