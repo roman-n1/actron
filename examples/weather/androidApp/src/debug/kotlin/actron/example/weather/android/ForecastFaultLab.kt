@@ -36,7 +36,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class ForecastFaultLab(
     private val repository: WeatherRepository,
 ) {
-    private val selected = MutableStateFlow<ForecastFault>(ForecastFault.None)
+    private val selected = MutableStateFlow<ForecastFault>(ForecastFault.PassThrough)
     val rule = selected.asStateFlow()
     val machine = forecastLabMachine()
     val handler =
@@ -44,7 +44,7 @@ internal class ForecastFaultLab(
             val city = envelope.command.city
             val response =
                 when (val fault = selected.value) {
-                    ForecastFault.None -> {
+                    ForecastFault.PassThrough -> {
                         read(city)
                     }
 
@@ -70,7 +70,7 @@ internal class ForecastFaultLab(
     }
 
     /** Reset applies to the next command; an in-flight command owns its sampled rule. */
-    fun reset() = select(ForecastFault.None)
+    fun reset() = select(ForecastFault.PassThrough)
 
     private suspend fun read(city: City): CurrentWeatherAction =
         try {
@@ -83,7 +83,7 @@ internal class ForecastFaultLab(
 }
 
 internal sealed interface ForecastFault {
-    data object None : ForecastFault
+    data object PassThrough : ForecastFault
 
     data object Offline : ForecastFault
 

@@ -65,7 +65,7 @@ internal fun ForecastFaultLabDialog(
 
 private fun faultLabel(rule: ForecastFault): String =
     when (rule) {
-        ForecastFault.None -> "Normal read"
+        ForecastFault.PassThrough -> "Normal read"
         ForecastFault.Offline -> "Offline"
         is ForecastFault.Delayed -> "Delay ${rule.duration}"
         is ForecastFault.Prepared -> "Sample reply"
