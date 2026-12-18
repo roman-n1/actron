@@ -8,8 +8,13 @@ import actron.example.weather.app.debug.retainedWeatherHistory
 import actron.example.weather.feature.cities.domain.CitySearchRepository
 import actron.example.weather.feature.weather.domain.HourlyForecastRepository
 import actron.example.weather.feature.weather.domain.WeatherRepository
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.Dispatchers
 
@@ -27,8 +32,16 @@ internal fun WeatherContent(
             val uiContext = Dispatchers.Main
             restorableWeatherRoot(context = context, weather = weather, cities = cities, hourly = hourly, history = history, settings = settings, uiContext = uiContext)
         }
+    var showFaultLab by remember(context) { mutableStateOf(false) }
     WeatherDebugLayout(
         history = history,
         settings = settings,
+        settingsExtras = {
+            TextButton(onClick = {
+                settings.close()
+                showFaultLab = true
+            }) { Text("Forecast fault lab") }
+        },
     ) { root.Render() }
+    if (showFaultLab) ForecastFaultLabDialog(weather) { showFaultLab = false }
 }
