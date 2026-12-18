@@ -25,6 +25,7 @@ fun WeatherDebugLayout(
     files: HistoryFiles = rememberHistoryFiles(),
     settings: WeatherSettings = remember { WeatherSettings() },
     viewer: WeatherRecordingViewer = remember { WeatherRecordingViewer() },
+    settingsExtras: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val visible by history.panelVisible.collectAsState()
@@ -85,6 +86,7 @@ fun WeatherDebugLayout(
                         }, Modifier.testTag("debug-panel-switch"))
                     }
                     Text(stringResource(resource = Res.string.retention, history.capacity))
+                    settingsExtras()
                 }
             },
             confirmButton = { TextButton(onClick = { settings.close() }, modifier = Modifier.testTag("debug-settings-done")) { Text(stringResource(resource = Res.string.done)) } },

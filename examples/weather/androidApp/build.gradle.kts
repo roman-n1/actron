@@ -56,6 +56,9 @@ android {
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11 } }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.coroutines.test)
+    testImplementation(project(":actron-test"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.11.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
