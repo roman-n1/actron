@@ -82,7 +82,32 @@ fixture, even though the corrected behavior no longer matches the original bad t
 A separate test checks both late and matching replies on the production City Search machine,
 without a live Store or a repository call.
 
-This example supports a prefix from the original start checkpoint. A normal Weather
-Inspector export is display-only, not an executable input for this test. For a test
-of your own, adapt the fixture's typed codec and domain rule rather than treating a
-recorded broken result as the expected outcome.
+### Turn a selected range into Kotlin
+
+Call the [fixture helper](kotlin/actron/example/weather/RecordedSearchRange.kt) from a test
+in this module. The input is executable text made by the fixture's typed codec; the
+developer supplies both the original definition and a predicate for the failure to keep:
+
+```kotlin
+val exported = exportRecordedSearchRange(text, original, from = 4, to = 7, failsAsExpected = ::lateLondonResult)
+println(exported.kotlinSource)
+```
+
+Positions count the inputs already applied; step 4 is included, step 7 is not.
+The exporter verifies steps 0 through the selected endpoint on the original definition
+before trusting the cut. In this example checkpoint 4 is at 351 ms with the Paris timer
+armed for 701 ms. Shrinking drops the unrelated Retry, not the timer or the late reply.
+The [generated Kotlin](kotlin/actron/example/weather/GeneratedRecordedSearchRange.kt)
+keeps the setup separate from the minimized suffix. Run it with
+`checkRecordedSearchRange(fixed, generatedRecordedSearchRange())`; the developer's
+invariant, not the original broken result, is the expectation.
+
+```sh
+./gradlew :weather:debugTools:jvmTest --tests '*RecordedSearchRangeTest' --tests '*GeneratedRecordedSearchSourceTest'
+```
+
+This worked example accepts the fixture's original start and bounded, command-free input
+(Start, TimerFired, ChangeQuery, Retry, Found; whole milliseconds). It refuses unsupported
+inputs, versions, ranges and recordings over 256 KiB; the range endpoint is at most 256
+and generated source at most 32 KiB. Normal Weather Inspector exports remain display-only.
+Use synthetic or explicitly sanitized data: generated Kotlin contains literal payloads.
