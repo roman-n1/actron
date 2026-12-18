@@ -1,6 +1,5 @@
 package actron.example.weather
 
-import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
 import actron.statechart.machine.ExecutorCheckpoint
@@ -62,16 +61,14 @@ internal fun exportRecordedSearchRange(
     val selected = recording.steps.subList(from, to).map { it.input }
     val setup = recording.steps.take(from).map { it.input }
     // Require supported inputs even if shrinking would discard them.
-    (setup + selected).forEach { renderInput(it) }
+    (setup + selected).forEach { renderSearchInput(it) }
     val shrunk =
         original.shrink(checkpoint.snapshot, selected, maxAttempts = 100) { previous, candidate ->
             previous.identities == candidate.identities && failsAsExpected(candidate)
         }
     require(!shrunk.truncated) { "Selected range did not finish shrinking within the attempt budget" }
     val inputs = RecordedSearchInputs(setup, shrunk.failure.inputs)
-    val kotlinSource = renderKotlin(inputs)
-    require(kotlinSource.length <= 32_768) { "Generated Kotlin fixture exceeds 32 KiB" }
-    return RecordedSearchExport(checkpoint, inputs, kotlinSource)
+    return RecordedSearchExport(checkpoint, inputs, renderKotlin(inputs))
 }
 
 /** Run the generated input skeleton against the corrected rules, not an expected broken trace. */
@@ -90,17 +87,7 @@ internal fun checkRecordedSearchRange(
 }
 
 private fun renderKotlin(inputs: RecordedSearchInputs): String =
-    buildString {
-        appendLine("package actron.example.weather")
-        appendLine()
-        appendLine("import actron.example.weather.core.domain.City")
-        appendLine("import actron.example.weather.feature.cities.domain.CityOption")
-        appendLine("import actron.example.weather.feature.cities.presentation.CitySearchAction")
-        appendLine("import actron.statechart.machine.MachineInput")
-        appendLine("import actron.statechart.machine.MachineTime")
-        appendLine("import actron.statechart.machine.TimerId")
-        appendLine("import kotlin.time.Duration.Companion.milliseconds")
-        appendLine()
+    renderSearchKotlinFixture(importCities = true) {
         appendLine("// Generated offline fixture: setup restores the selected checkpoint, including its timers.")
         appendLine("internal fun generatedRecordedSearchRange(): RecordedSearchInputs =")
         appendLine("    RecordedSearchInputs(")
@@ -118,61 +105,5 @@ private fun StringBuilder.appendInputs(
         return
     }
     appendLine("        $label =")
-    appendLine("            listOf(")
-    for (input in inputs) appendLine("                ${renderInput(input)},")
-    appendLine("            ),")
+    appendSearchInputList(inputs, indent = "            ", suffix = ",")
 }
-
-private fun renderInput(input: MachineInput<CitySearchAction>): String {
-    val time = input.now.sinceStart
-    require(time.isFinite() && time >= 0.milliseconds && time == time.inWholeMilliseconds.milliseconds) {
-        "Only nonnegative whole-millisecond timestamps can be exported"
-    }
-    val at = "MachineTime(${time.inWholeMilliseconds}.milliseconds)"
-    return when (input) {
-        is MachineInput.Start -> "MachineInput.Start($at)"
-        is MachineInput.TimerFired -> "MachineInput.TimerFired(TimerId(${input.timer.value}L), $at)"
-        is MachineInput.Dispatch -> "MachineInput.Dispatch(${renderAction(input.action)}, $at)"
-        else -> throw IllegalArgumentException("This Kotlin fixture only supports start, timer, and typed search actions")
-    }
-}
-
-private fun renderAction(action: CitySearchAction): String =
-    when (action) {
-        is CitySearchAction.ChangeQuery -> {
-            "CitySearchAction.ChangeQuery(${kotlinLiteral(action.query)})"
-        }
-
-        CitySearchAction.Retry -> {
-            "CitySearchAction.Retry"
-        }
-
-        is CitySearchAction.Found -> {
-            val options = action.results.joinToString(", ", transform = ::renderCity)
-            "CitySearchAction.Found(${action.revision}L, listOf($options))"
-        }
-
-        else -> {
-            throw IllegalArgumentException("This Kotlin fixture only supports ChangeQuery, Retry, and Found")
-        }
-    }
-
-private fun renderCity(option: CityOption): String {
-    val city = option.city
-    require(city.latitude.isFinite() && city.longitude.isFinite()) { "City coordinates must be finite" }
-    val base = "City(${kotlinLiteral(city.name)}, ${city.latitude}, ${city.longitude})"
-    return if (option.region.isEmpty()) "CityOption($base)" else "CityOption($base, ${kotlinLiteral(option.region)})"
-}
-
-private fun kotlinLiteral(text: String): String =
-    buildString {
-        append('"')
-        for (char in text) {
-            when {
-                char == '"' || char == '\\' || char == '$' -> append('\\').append(char)
-                char in ' '..'~' -> append(char)
-                else -> append("\\u").append(char.code.toString(16).padStart(4, '0'))
-            }
-        }
-        append('"')
-    }

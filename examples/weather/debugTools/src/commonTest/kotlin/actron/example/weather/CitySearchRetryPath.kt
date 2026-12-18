@@ -121,3 +121,10 @@ private fun retryEdge(machine: Machine<CitySearchState, CitySearchAction, Unit, 
             }.index,
     )
 }
+
+internal fun renderCitySearchRetryKotlin(witness: RetrySearchResult.Witness): String =
+    renderSearchKotlinFixture {
+        appendLine("// Generated offline fixture: City Search v19, exact Retry edge, virtual timers.")
+        appendLine("internal fun generatedCitySearchRetry(): List<MachineInput<CitySearchAction>> =")
+        appendSearchInputList(witness.trace.scenario.inputs, indent = "    ")
+    }
