@@ -145,3 +145,18 @@ replays those compiled inputs without running graph search or a repository to ch
 the exact version-19 Retry edge and the next 350 ms timer. Replacing Retry with
 ChangeQuery still reaches the same final state, but fails the edge assertion.
 The recording-range example uses the same input renderer and keeps its output unchanged.
+
+### Export a read-only City Search graph for the IDE
+
+Run this task explicitly from the repository root:
+
+```sh
+./gradlew :weather:debugTools:exportCitySearchPreview
+```
+
+Open `examples/weather/debugTools/build/city-search-preview/city-search.actron.json` in the
+Actron tool window and keep its adjacent `.sources.txt` file. The two
+`Error → QueryChanged` arrows (`Retry` and `ChangeQuery`) link to their own
+Kotlin declarations. Other transitions stay visible without an inferred source line.
+The export does not run the app or the repository. If the code changes, regenerate
+the export, let the IDE re-read it, and select **Refresh**.

@@ -125,3 +125,23 @@ usbInspectorTestClasses.configure {
             .asFile.absolutePath,
     )
 }
+
+val citySearchPreviewSource =
+    project(":weather:shared").layout.projectDirectory.file(
+        "src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt",
+    )
+usbInspectorTestClasses.configure {
+    inputs.file(citySearchPreviewSource)
+    systemProperty("actron.weather.citySearchSource", citySearchPreviewSource.asFile.absolutePath)
+}
+tasks.register<JavaExec>("exportCitySearchPreview") {
+    group = "verification"
+    description = "Export a read-only graph for the actual City Search machine and its two parallel Error transitions"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.CitySearchPreviewExport")
+    val output = layout.buildDirectory.dir("city-search-preview")
+    inputs.file(citySearchPreviewSource)
+    outputs.dir(output)
+    args(rootProject.layout.projectDirectory.asFile.absolutePath, output.get().asFile.absolutePath)
+}
