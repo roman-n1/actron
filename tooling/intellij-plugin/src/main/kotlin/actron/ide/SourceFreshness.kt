@@ -46,7 +46,8 @@ internal class SourceFreshness private constructor(
             val sources = mutableMapOf<String, String>()
             for (record in lines.drop(2)) {
                 val parts = record.split('\t')
-                if (parts.size != 2 || parts[0].isBlank() || !hexDigest.matches(parts[1]) || sources.put(parts[0], parts[1]) != null) return invalid
+                if (parts.size != 2 || parts[0].isBlank() || !hexDigest.matches(parts[1]) || parts[0] in sources) return invalid
+                sources[parts[0]] = parts[1]
             }
             return SourceFreshness(sources)
         }
