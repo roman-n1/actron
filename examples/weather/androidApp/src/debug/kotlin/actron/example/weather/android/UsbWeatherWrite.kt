@@ -16,7 +16,7 @@ internal enum class UsbWeatherWrite {
     InvalidSize,
     Unavailable,
 
-    /** Socket write finished. This is not a receiver acknowledgment or display confirmation. */
+    /** Socket write and peer close finished. This is not a receiver acknowledgment or display confirmation. */
     Written,
 }
 
@@ -63,8 +63,11 @@ private fun writeOnce(
             frame.put(bytes)
             val outgoing: ByteBuffer = ByteBuffer.wrap(frame.array())
             while (outgoing.hasRemaining()) socket.write(outgoing)
+            // adb reverse can still be forwarding bytes after the local write returns.
+            // Keep the connection alive until the length-prefixed reader closes its side.
+            // EOF doesn't say whether the receiver accepted or displayed the recording.
+            if (socket.read(ByteBuffer.allocate(1)) == -1) UsbWeatherWrite.Written else UsbWeatherWrite.Unavailable
         }
-        UsbWeatherWrite.Written
     } catch (_: IOException) {
         UsbWeatherWrite.Unavailable
     }

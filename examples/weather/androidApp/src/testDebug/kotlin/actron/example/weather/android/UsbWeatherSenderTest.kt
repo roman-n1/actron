@@ -1,6 +1,9 @@
 package actron.example.weather.android
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,21 +21,49 @@ class UsbWeatherSenderTest {
     @Test
     fun sendsTheExactBoundedFrameToIpv4Loopback() {
         val frozen = """{"synthetic":"redacted fixture"}""".encodeToByteArray()
-        ServerSocket().use { listener ->
-            listener.bind(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), 0))
-            listener.soTimeout = 2_000
-            assertEquals(UsbWeatherWrite.Written, runBlocking { writeUsbWeather("aw1:${listener.localPort}:$encoded", frozen) })
-            val socket: Socket = listener.accept()
-            socket.use {
-                socket.soTimeout = 2_000
+        val outcome =
+            sendToLoopback(frozen) { socket ->
                 val input = DataInputStream(socket.getInputStream())
                 assertArrayEquals(proof, ByteArray(32).also(input::readFully))
                 assertEquals(frozen.size, input.readInt())
-                assertArrayEquals(frozen, ByteArray(frozen.size).also { input.readFully(it) })
-                assertEquals(-1, input.read())
+                assertArrayEquals(frozen, ByteArray(frozen.size).also(input::readFully))
+            }
+        assertEquals(UsbWeatherWrite.Written, outcome)
+    }
+
+    @Test
+    fun unexpectedPeerDataNeverReportsWritten() {
+        val frozen = byteArrayOf(1, 2, 3)
+        val outcome =
+            sendToLoopback(frozen) { socket ->
+                val input = DataInputStream(socket.getInputStream())
+                input.readFully(ByteArray(proof.size))
+                assertEquals(frozen.size, input.readInt())
+                input.readFully(ByteArray(frozen.size))
+                socket.getOutputStream().write(1)
+            }
+        assertEquals(UsbWeatherWrite.Unavailable, outcome)
+    }
+
+    private fun sendToLoopback(
+        frozen: ByteArray,
+        readPeer: (Socket) -> Unit,
+    ): UsbWeatherWrite =
+        runBlocking {
+            ServerSocket().use { listener ->
+                listener.bind(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), 0))
+                listener.soTimeout = 2_000
+                val sender = async { writeUsbWeather("aw1:${listener.localPort}:$encoded", frozen) }
+                withContext(Dispatchers.IO) {
+                    val socket: Socket = listener.accept()
+                    socket.use {
+                        socket.soTimeout = 2_000
+                        readPeer(socket)
+                    }
+                }
+                sender.await()
             }
         }
-    }
 
     @Test
     fun rejectsNonCanonicalOrOutOfRangePairingAndUnboundedPayloads() =
