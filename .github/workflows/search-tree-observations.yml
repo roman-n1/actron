@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/search-tree-observations.yml'
+      - 'scripts/compare_search_observations.py'
+      - 'scripts/test_compare_search_observations.py'
       - 'verification/behaviour-review/**'
       - 'actron-statechart/**'
       - 'actron-test/**'
