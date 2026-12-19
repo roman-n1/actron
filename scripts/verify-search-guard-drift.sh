@@ -59,13 +59,15 @@ stale = ("stale-reply", "1", "350", "Found(1)")
 assert all(before.get(key) is not None and after.get(key) is not None for key in EXPECTED_STEPS)
 assert all(before[key] == after[key] for key in EXPECTED_STEPS if key != stale)
 report = compare(before, after)
+print(json.dumps(report, indent=2), flush=True)
 assert report["status"] == "different"
 assert report["missing"] == []
 first = report["first_difference"]
 assert (first["scenario"], first["step"], first["time-ms"], first["input"]) == stale
 assert first["changes"]["guards"] == {
-    "before": "reply-is-accepted:Rejected",
-    "after": "reply-is-accepted:Allowed",
+    "before": "reply-is-accepted:false",
+    "after": "reply-is-accepted:true",
 }
-print(json.dumps(report, indent=2))
+assert first["changes"]["outcome"] == {"before": "ignored:NoTransition", "after": "handled"}
+assert first["changes"]["active"] == {"before": "pending", "after": "complete"}
 PY
