@@ -1,0 +1,107 @@
+name: Weather Split window smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/weather-split-window-smoke.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  preview-window:
+    if: github.repository == 'roman-n1/actron' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-city-search-window-smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: a34e37d0dec9f5bfe15bf8db1903078b10188358
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: actron-intellij-plugin
+          run-id: 50533502075
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/actron-preview/plugin
+      - uses: actions/download-artifact@v4
+        with:
+          name: weather-city-search-preview
+          run-id: 50533502008
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/actron-preview/export
+      - name: Install window test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick openbox tesseract-ocr tesseract-ocr-eng
+      - name: Launch pinned Android Studio on the exact Weather source
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/actron-preview"
+          mkdir -p "$work/project" "$work/config" "$work/plugins" "$work/screens"
+          archive="$work/android-studio-panda3-patch1-linux.tar.gz"
+          url=https://edgedl.me.gvt1.com/android/studio/ide-zips/2025.3.3.7/android-studio-panda3-patch1-linux.tar.gz
+          curl --fail --location --silent --show-error --max-time 360 --max-filesize 1442787784 --output "$archive" "$url"
+          echo "153009f6b64fc0b80803fb8f2a5e1df61681c4b2f83b667e1fcb18e91a9a78e0  $archive" | sha256sum --check
+          tar --extract --gzip --file "$archive" --directory "$work" --no-same-owner --no-same-permissions
+          test "$(git rev-parse HEAD)" = a34e37d0dec9f5bfe15bf8db1903078b10188358
+          src=examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt
+          export_dir=examples/weather/debugTools/build/city-search-preview
+          install -D "$src" "$work/project/$src"
+          install -d "$work/project/$export_dir"
+          install -m 0644 "$work/export/city-search.actron.json" "$work/export/city-search.actron.json.sources.txt" "$work/project/$export_dir/"
+          python3 - "$work" "$src" <<'PY'
+          from hashlib import sha256
+          import json, pathlib, sys
+          work, source = pathlib.Path(sys.argv[1]), sys.argv[2]
+          product = json.loads((work / "android-studio/product-info.json").read_text())
+          assert (product["productCode"], product["buildNumber"]) == ("AI", "253.31033.145.2533.15176040")
+          stamp = (work / "export/city-search.actron.json.sources.txt").read_text().splitlines()
+          assert stamp[0] == "actron-source-map-v1"
+          assert sha256((work / "export/city-search.actron.json").read_bytes()).hexdigest() == stamp[1]
+          expected = sha256((work / "project" / source).read_bytes()).hexdigest()
+          assert source + "\t" + expected in stamp[2:]
+          PY
+          unzip -q "$work/plugin/actron-intellij-0.1.0.zip" -d "$work/plugins"
+          export STUDIO_PROPERTIES="$work/studio.properties"
+          {
+            echo "idea.config.path=$work/config"
+            echo "idea.system.path=$work/system"
+            echo "idea.plugins.path=$work/plugins"
+            echo "idea.log.path=$work/log"
+            echo "idea.initially.ask.config=never"
+            echo "idea.trust.all.projects=false"
+          } > "$STUDIO_PROPERTIES"
+          export ACTRON_SMOKE_ROOT="$work" ACTRON_SMOKE_SOURCE="$src"
+          xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' bash <<'BASH'
+          set -euo pipefail
+          work="$ACTRON_SMOKE_ROOT"
+          openbox --sm-disable >"$work/screens/window-manager.log" 2>&1 &
+          wm=$!
+          "$work/android-studio/bin/studio.sh" "$work/project" >"$work/screens/startup.log" 2>&1 &
+          ide=$!
+          trap 'kill "$ide" "$wm" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            kill -0 "$ide"
+            if xdotool search --onlyvisible --name 'project' >"$work/screens/windows.txt" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          import -window root "$work/screens/01-project.png"
+          tesseract "$work/screens/01-project.png" stdout --psm 11 >"$work/screens/01-project.txt" 2>/dev/null
+          if ! grep -qiE 'Welcome|Trust|license|Customize|Setup Wizard|Data Sharing' "$work/screens/01-project.txt"; then
+            "$work/android-studio/bin/studio.sh" --line 151 "$work/project/$ACTRON_SMOKE_SOURCE" >"$work/screens/open-file.log" 2>&1
+            sleep 4
+            import -window root "$work/screens/02-weather-editor.png"
+            tesseract "$work/screens/02-weather-editor.png" stdout --psm 11 >"$work/screens/02-weather-editor.txt" 2>/dev/null
+          fi
+          grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"
+          BASH
+      - name: Upload ordinary Android Studio window evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-split-window
+          path: ${{ runner.temp }}/actron-preview/screens/
+          if-no-files-found: warn
