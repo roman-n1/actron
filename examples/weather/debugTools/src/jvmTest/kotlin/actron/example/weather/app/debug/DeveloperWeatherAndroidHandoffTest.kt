@@ -134,8 +134,18 @@ class DeveloperWeatherAndroidHandoffTest {
                 process.destroyForcibly()
                 error("ADB command timed out")
             }
-            check(process.exitValue() == 0) { "ADB command failed" }
-            return log.readText()
+            val output = log.readText()
+            check(process.exitValue() == 0) {
+                val reason =
+                    when {
+                        "Unable to find instrumentation info" in output -> "test runner is not installed"
+                        "INSTRUMENTATION_FAILED" in output -> "instrumentation failed to start"
+                        "SecurityException" in output -> "the emulator denied instrumentation"
+                        else -> "no recognized runner diagnostic"
+                    }
+                "ADB command failed (exit ${process.exitValue()}): $reason"
+            }
+            return output
         } finally {
             log.delete()
         }

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Existing lifecycle suite installs the ordinary debug and androidTest APKs.
+# The existing lifecycle suite builds both APKs but can uninstall its test package.
 # Never address a personal device or report the temporary pairing code.
 [[ "$(adb get-serialno)" == emulator-* && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
+adb install -r examples/weather/androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
+adb shell pm list instrumentation | grep -F 'actron.example.weather.test/androidx.test.runner.AndroidJUnitRunner'
 evidence=examples/weather/debugTools/build/reports/usb-handoff
 mkdir -p "$evidence"
 ACTRON_WEATHER_USB_E2E=1 ./gradlew :weather:debugTools:jvmTest --rerun \
