@@ -61,6 +61,7 @@ jobs:
           fetch "$coroutine_url.klib" "$deps/coroutines.klib"
           fetch "$base/org/jetbrains/kotlinx/atomicfu-linuxarm64/$atomicfu_version/atomicfu-linuxarm64-$atomicfu_version.klib" "$deps/atomicfu.klib"
           tar -xzf "$deps/kotlin-native.tar.gz" -C "$deps"
+          ACTRON_NATIVE_KIND=static \
           KONANC="$deps/kotlin-native-prebuilt-linux-x86_64-$kotlin_version/bin/konanc" \
           COROUTINES_KLIB="$deps/coroutines.klib" \
           ATOMICFU_KLIB="$deps/atomicfu.klib" \
@@ -73,14 +74,11 @@ jobs:
           sample=$RUNNER_TEMP/aurora-smoke-package
           mkdir -p "$sample"
           cp -a verification/native-host/aurora/. "$sample/"
-          install -Dm755 build/native-host/linux_arm64/libactron_smoke.so "$sample/native/libactron_smoke.so"
-          readelf -h "$sample/native/libactron_smoke.so" | grep 'Machine:.*AArch64'
-          readelf -d "$sample/native/libactron_smoke.so"
-          readelf --version-info "$sample/native/libactron_smoke.so"
+          install -Dm644 build/native-host/linux_arm64/libactron_smoke.a "$sample/native/libactron_smoke.a"
           docker pull --platform linux/amd64 "$image"
           docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -v "$sample:/sources" -w /sources "$image" \
-            /usr/bin/bash -euc 'apptool build --arm64 --nosign --noval; shopt -s nullglob; pkgs=(RPMS/io.github.romann1.ActronSmoke-[0-9]*.aarch64.rpm); test "${#pkgs[@]}" -eq 1; apptool validate "${pkgs[0]}"'
+            /usr/bin/bash -euc 'apptool build --arm64 --nosign --noval; shopt -s nullglob; pkgs=(RPMS/io.github.romann1.ActronSmoke-[0-9]*.aarch64.rpm); test "${#pkgs[@]}" -eq 1; apptool validate -p regular "${pkgs[0]}"'
       - uses: actions/upload-artifact@v4
         with:
           name: aurora-actron-arm64-unsigned-rpm

@@ -9,9 +9,10 @@ Compose port and needs no app permissions.
 
 1. Use Aurora SDK 5.2.1 / build 5.2.1.200, and select the target that matches the
    actual guest (check the emulator/device architecture). Stage Actron's
-   architecture-matched Kotlin/Native library as `native/libactron_smoke.so`
-   in this sample. Its ELF architecture must match the SDK target; its SONAME,
-   if present, must match the installed filename. Do not copy a
+   architecture-matched Kotlin/Native archive as `native/libactron_smoke.a`
+   in this sample. Build the archive using `ACTRON_NATIVE_KIND=static` with
+   the sibling `compile.sh`. The Qt application links against this archive
+   with the Aurora toolchain; it does not install a separate shared library. Do not copy a
    Harmony/OpenHarmony or JVM artifact.
 2. Open `io.github.romann1.ActronSmoke.pro` in Aurora IDE and build the RPM,
    or use `sfdk` with that SDK target. Use the SDK's documented signing
