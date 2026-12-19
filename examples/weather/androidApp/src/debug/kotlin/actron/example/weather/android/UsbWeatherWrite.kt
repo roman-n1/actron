@@ -61,8 +61,8 @@ private fun writeOnce(
             frame.put(proof)
             frame.putInt(bytes.size)
             frame.put(bytes)
-            frame.flip()
-            while (frame.hasRemaining()) socket.write(frame)
+            val outgoing: ByteBuffer = ByteBuffer.wrap(frame.array())
+            while (outgoing.hasRemaining()) socket.write(outgoing)
         }
         UsbWeatherWrite.Written
     } catch (_: IOException) {
