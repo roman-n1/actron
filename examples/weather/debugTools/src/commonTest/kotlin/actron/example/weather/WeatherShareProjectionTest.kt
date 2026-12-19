@@ -5,7 +5,9 @@ import actron.example.weather.app.debug.WEATHER_SHARE_FILENAME
 import actron.example.weather.app.debug.WeatherDisplay
 import actron.example.weather.app.debug.WeatherRecording
 import actron.example.weather.app.debug.WeatherRecordingViewer
+import actron.example.weather.app.debug.WeatherShareDelivery
 import actron.example.weather.app.debug.WeatherSharePreview
+import actron.example.weather.app.debug.WeatherShareSender
 import actron.example.weather.core.domain.City
 import actron.example.weather.core.mvi.RequestFailure
 import actron.example.weather.core.mvi.RequestState
@@ -19,6 +21,7 @@ import actron.example.weather.feature.weatheradvice.presentation.WeatherAdvicePh
 import actron.timetravel.HistoryDetails
 import actron.timetravel.HistoryExportSettings
 import actron.timetravel.StateField
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -29,6 +32,34 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class WeatherShareProjectionTest {
+    @Test
+    fun onlyTheCurrentConfirmedPreviewCanBeSentAndReceivesExactlyThoseBytes() =
+        runTest {
+            val history = recordingHistory()
+            val viewer = WeatherRecordingViewer()
+            val writes = mutableListOf<ByteArray>()
+            val sender =
+                WeatherShareSender {
+                    writes += it
+                    WeatherShareDelivery.Written
+                }
+            viewer.prepareShare(history)
+            val cancelled = assertIs<WeatherSharePreview.Open>(viewer.sharePreview).prepared
+            viewer.cancelShare()
+            viewer.prepareShare(history)
+            val confirmed = assertIs<WeatherSharePreview.Open>(viewer.sharePreview).prepared
+            viewer.sendPrepared(cancelled, sender)
+            assertTrue(writes.isEmpty())
+            val latest =
+                history.timeline.entries.value
+                    .last()
+            history.timeline.append(latest.machine, latest.branch, latest.details, latest.snapshot)
+            viewer.sendPrepared(confirmed, sender)
+            viewer.sendPrepared(confirmed, sender)
+            assertContentEquals(confirmed.bytes(), writes.single())
+            assertFalse(writes.single().decodeToString().contains("Москва"))
+        }
+
     @Test
     fun livePreviewDoesNotSaveAndKeepsTheOriginalTimeline() {
         val history = recordingHistory()

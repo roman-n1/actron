@@ -36,6 +36,7 @@ internal fun WeatherContent(
     WeatherDebugLayout(
         history = history,
         settings = settings,
+        shareExtra = { start -> UsbWeatherShareAction(start) },
         settingsExtras = {
             TextButton(onClick = {
                 settings.close()
