@@ -16,14 +16,17 @@ To use without installation, ask your agent to read the desired `skills/<name>/S
 in this checkout. For agents with skill discovery, install or link each skill directory
 using that agent's supported skill location. Keep the optional `references/` directory
 with its skill. Merely cloning this repository does not guarantee automatic discovery.
-Codex can discover `actron-test` directly from this checkout through the project-local
-`.agents/skills` link. The [Machine testing quick start](../actron-test/statechart-testing.md#quick-start-test-the-machine-the-app-runs)
+Codex can discover the three Actron skills directly from this checkout through the
+project-local links in `.agents/skills/`. Use `$actron-model` for the Kotlin DSL,
+`$actron-test` for a regression test, and `$actron-inspect` for the exported graph
+or recording. The [Machine testing quick start](../actron-test/statechart-testing.md#quick-start-test-the-machine-the-app-runs)
 is the shared starting point for developers and agents.
-Outside the Actron checkout, copy the real `skills/actron-test/` folder into your
-project's `.agents/skills/` directory, not the relative discovery link. Keep its
-`SKILL.md` and any accompanying files together. Open Codex in that project and
-invoke `$actron-test`. The skill will point you to the guide for the version
-resolved by your app and to your app's own test task.
+Outside the Actron checkout, copy the real directory for each skill you want from
+`skills/` into your project's `.agents/skills/` directory. Do not copy the relative
+links. Keep each `SKILL.md` and its accompanying files together. For example,
+copy `skills/actron-test/` and invoke `$actron-test` in the consumer project. The
+skill will use the guide for the Actron version your app resolves and run the
+app's own test task.
 
 No global agent configuration or credentials are installed by this project.
 

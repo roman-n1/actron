@@ -27,3 +27,18 @@ the transition list stays complete.
 
 Generate the repository's executable demo with `./gradlew :behaviour-review:exportBehaviour`.
 See the [full contract](../../doc/internal/design/2026-10-06-competitive-roadmap.md).
+
+## Preview the Weather City Search machine
+
+1. From the repository root, run `./gradlew :weather:debugTools:exportCitySearchPreview`.
+2. Open the Weather example's [CitySearchMachine.kt](../../examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt).
+3. Choose the separate **Actron** editor tab and click **Refresh**. The normal
+   Kotlin editor is still available. If the tab is missing while the IDE is
+   indexing, reopen the file once indexing finishes.
+4. In Split, double-click an unambiguous transition. For example, **ChangeQuery**
+   and **Retry** leave the same state but point to different Kotlin declarations.
+
+This editor doesn't run Gradle or execute machine rules. If the live Kotlin buffer
+no longer matches the export, Split stays put rather than jumping to a stale line.
+Save the intended changes, regenerate the export and press **Refresh**. This demo
+editor is not enabled for arbitrary Kotlin files.
