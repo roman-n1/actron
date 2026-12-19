@@ -40,14 +40,26 @@ jobs:
           guest="${guests[0]}"
           export HOME="$work/home"
           mkdir -p "$HOME"
-          timeout 25 "$adt" emulator add actron-boot-probe "$guest"
-          trap 'timeout 25 "$adt" emulator stop --device actron-boot-probe || true' EXIT
-          timeout 90 "$adt" emulator start --device actron-boot-probe --headless
+          export XDG_CONFIG_HOME="$HOME/.config"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+          cd "$work/dist"
+          devices=$(timeout 25 "$adt" device list --emulators-only)
+          echo "$devices"
+          name=$(sed -nE 's/^#0[[:space:]]+(.+)$/\1/p' <<<"$devices")
+          if [[ -z "$name" ]]; then
+            printf 'No auto-registered emulator; registering the bundled guest.\n'
+            find "$guest" -maxdepth 1 -printf '%f\n'
+            timeout 25 "$adt" emulator add actron-boot-probe "$guest"
+            name=actron-boot-probe
+          fi
+          trap 'timeout 25 "$adt" emulator stop --device "$name" || true' EXIT
+          timeout 90 "$adt" emulator start --device "$name" --headless
           for i in {1..20}; do
-            if timeout 8 "$adt" device exec --device actron-boot-probe -- uname -m >guest-arch.txt 2>guest-error.txt; then
+            if timeout 8 "$adt" device exec --device "$name" -- uname -m >guest-arch.txt 2>guest-error.txt; then
               cat guest-arch.txt
               grep -Fx x86_64 guest-arch.txt
-              timeout 8 "$adt" device exec --device actron-boot-probe -- cat /etc/os-release
+              timeout 8 "$adt" device exec --device "$name" -- cat /etc/os-release
               exit 0
             fi
             sleep 5
