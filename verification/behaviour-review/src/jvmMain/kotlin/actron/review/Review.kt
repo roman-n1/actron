@@ -52,16 +52,11 @@ fun main(args: Array<String>) {
     val scenario = plan.plan.scenarios.first()
     val prefix = current.runScenario(initial, MachineScenario("frame-prefix", scenario.inputs.dropLast(1)))
     val frame = current.decideExplained(prefix.snapshot, scenario.inputs.last())
-    val sourcePath = "verification/behaviour-review/src/jvmMain/kotlin/actron/review/Review.kt"
+    val sources = args.getOrNull(2)?.let { path -> FixtureSourceMap(path, File(path)) }
     val after =
         current.behaviouralSnapshot(
             result.result.coverage,
-            mapOf(
-                "state:idle" to ModelSource(sourcePath, 13),
-                "state:sent" to ModelSource(sourcePath, 13),
-                "transition:0" to ModelSource(sourcePath, 15),
-                "transition:1" to ModelSource(sourcePath, 16),
-            ),
+            sources?.locations().orEmpty(),
             active = frame.decision.snapshot.configuration.active,
             selectedTransitions = frame.decision.transitions.toSet(),
         )
@@ -72,6 +67,8 @@ fun main(args: Array<String>) {
             behaviouralReviewArtifacts(after)
         }
     artifacts.forEach { (name, text) -> File(output, name).writeText(text) }
+    val modelName = "model.actron.json"
+    sources?.writeSidecar(output, modelName, artifacts.getValue(modelName))
     check(!artifacts.getValue("behaviour.diff").contains("VERSION BUMP REQUIRED")) { "Version unchanged after structural behaviour change" }
     check(!artifacts.getValue("coverage.diff").contains("REGRESSED")) { "Behavioural coverage regressed" }
     File(output, "coverage.txt").writeText(result.result.coverage.describe(current.chart) + "\n" + result.result.coverage.describeGuards(current.chart))
