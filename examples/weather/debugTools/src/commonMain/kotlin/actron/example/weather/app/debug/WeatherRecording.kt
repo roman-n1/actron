@@ -58,7 +58,16 @@ object WeatherRecording {
         at: kotlin.time.Instant =
             kotlin.time.Clock.System
                 .now(),
-    ): ByteArray {
+    ): ByteArray = encodeForExport(snapshot(history, at))
+
+    internal fun prepareShare(recording: HistoryRecording<WeatherRecordingFrame>): PreparedWeatherShare = PreparedWeatherShare(encodeForExport(projectWeatherForShare(recording)).decodeToString())
+
+    internal fun snapshot(
+        history: WeatherHistory,
+        at: kotlin.time.Instant =
+            kotlin.time.Clock.System
+                .now(),
+    ): HistoryRecording<WeatherRecordingFrame> {
         val entries =
             history.timeline.entries.value.map { entry ->
                 val screen = entry.snapshot.screen
@@ -72,7 +81,7 @@ object WeatherRecording {
                         .mapKeys { it.key.index }
                 HistoryRecord(entry.id, entry.machine, entry.branch, entry.at.toString(), entry.details, WeatherRecordingFrame(screen, active, hits))
             }
-        return encodeForExport(HistoryRecording(codec.schema, entries, history.exportSettings.metadata(at), definitions = definitions))
+        return HistoryRecording(codec.schema, entries, history.exportSettings.metadata(at), definitions = definitions)
     }
 
     internal fun encodeForExport(recording: HistoryRecording<WeatherRecordingFrame>): ByteArray {
@@ -92,6 +101,19 @@ object WeatherRecording {
                 require(entry.snapshot.hits.all { (index, count) -> index in chart.transitions.indices && count > 0 }) { "Invalid transition coverage" }
             }
         }
+
+    internal fun shareFrame(
+        stableId: String,
+        frame: WeatherRecordingFrame,
+    ): WeatherRecordingFrame {
+        val chart = machineCharts.getValue(stableId)
+        val active = chart.states.map { it.id.value }.filter { it in frame.active }
+        val hits =
+            chart.transitions.indices
+                .filter { (frame.hits[it] ?: 0L) > 0L }
+                .associateWith { 1L }
+        return WeatherRecordingFrame(redactWeatherScreen(frame.screen), active, hits)
+    }
 
     fun graph(entry: HistoryEntry<WeatherRecordingFrame>): HistoryGraph =
         HistoryGraph.Machine(

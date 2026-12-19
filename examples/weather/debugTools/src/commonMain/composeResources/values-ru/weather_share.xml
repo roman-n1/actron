@@ -1,0 +1,6 @@
+<resources>
+    <string name="redacted_share">Обезличенная копия диагностики</string>
+    <string name="redacted_share_notice">Только просмотр. Местоположение, данные, тексты ошибок, исходное время и идентификаторы удалены или заменены.</string>
+    <string name="save_redacted_share">Сохранить обезличенную копию</string>
+    <string name="cancel_share">Отмена</string>
+</resources>

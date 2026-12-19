@@ -53,6 +53,8 @@ class RecordingFilesTest {
         enableInspector()
         val name = "actron-e2e-${System.nanoTime()}.json"
         compose.onNodeWithTag("recording-save").performClick()
+        compose.onNodeWithTag("recording-share-preview").assertExists()
+        compose.onNodeWithTag("recording-share-confirm").performClick()
         awaitDocumentsUi()
         downloads()
         checkNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")), timeout)).text = name
@@ -72,6 +74,8 @@ class RecordingFilesTest {
         compose.onNodeWithTag("recording-close").assertExists().performClick()
         compose.onNodeWithTag("history-live").assertExists()
         compose.onNodeWithTag("recording-save").performClick()
+        compose.onNodeWithTag("recording-share-preview").assertExists()
+        compose.onNodeWithTag("recording-share-confirm").performClick()
         awaitDocumentsUi()
         device.pressBack()
         awaitAppNode(tag = "recording-save")

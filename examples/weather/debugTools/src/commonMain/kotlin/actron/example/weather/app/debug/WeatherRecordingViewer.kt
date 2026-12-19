@@ -2,16 +2,22 @@ package actron.example.weather.app.debug
 
 import actron.example.weather.debug.resources.Res
 import actron.example.weather.debug.resources.back_to_session
+import actron.example.weather.debug.resources.cancel_share
 import actron.example.weather.debug.resources.export
 import actron.example.weather.debug.resources.import
 import actron.example.weather.debug.resources.o_k
 import actron.example.weather.debug.resources.recording_error
+import actron.example.weather.debug.resources.redacted_share
+import actron.example.weather.debug.resources.redacted_share_notice
+import actron.example.weather.debug.resources.save_redacted_share
 import actron.example.weather.debug.resources.select_recording
 import actron.example.weather.feature.cities.presentation.*
 import actron.example.weather.feature.weather.presentation.*
 import actron.timetravel.*
 import actron.timetravel.compose.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -33,6 +39,14 @@ class ImportedWeatherRecording(
         }
 }
 
+internal sealed interface WeatherSharePreview {
+    data object Closed : WeatherSharePreview
+
+    data class Open(
+        val prepared: PreparedWeatherShare,
+    ) : WeatherSharePreview
+}
+
 /** A separate view session, never a WeatherHistory or a Decompose component. */
 @Stable
 class WeatherRecordingViewer {
@@ -43,7 +57,10 @@ class WeatherRecordingViewer {
     var busy: Boolean by mutableStateOf(false)
         private set
 
-    val canAccessFiles: Boolean get() = !busy
+    internal var sharePreview: WeatherSharePreview by mutableStateOf(WeatherSharePreview.Closed)
+        private set
+
+    val canAccessFiles: Boolean get() = !busy && sharePreview == WeatherSharePreview.Closed
 
     private var generation = 0
 
@@ -55,6 +72,7 @@ class WeatherRecordingViewer {
         generation++
         busy = false
         imported = emptyList()
+        cancelShare()
         message = ""
     }
 
@@ -62,7 +80,7 @@ class WeatherRecordingViewer {
         files: HistoryFiles,
         onOpened: () -> Unit = {},
     ) {
-        if (busy) return
+        if (!canAccessFiles) return
         busy = true
         message = ""
         val requestGeneration = generation
@@ -89,34 +107,35 @@ class WeatherRecordingViewer {
         }
     }
 
-    fun save(
-        files: HistoryFiles,
-        history: WeatherHistory,
-    ) {
-        if (busy) return
+    fun prepareShare(history: WeatherHistory) {
+        if (!canAccessFiles) return
         message = ""
-        val at =
-            kotlin.time.Clock.System
-                .now()
-        val settings =
-            if (imported.isEmpty()) {
-                history.exportSettings
-            } else {
-                HistoryExportSettings(
-                    imported
-                        .single()
-                        .recording.metadata.projectName,
-                )
-            }
-        val bytes =
-            try {
-                if (imported.isEmpty()) WeatherRecording.export(history, at) else WeatherRecording.encodeForExport(imported.single().recording.copy(metadata = settings.metadata(at)))
-            } catch (error: IllegalArgumentException) {
-                message = error.message.orEmpty()
-                return
-            }
+        try {
+            val source =
+                if (imported.isEmpty()) {
+                    WeatherRecording.snapshot(history)
+                } else {
+                    imported.single().recording
+                }
+            sharePreview = WeatherSharePreview.Open(WeatherRecording.prepareShare(source))
+        } catch (error: IllegalArgumentException) {
+            message = error.message.orEmpty()
+        }
+    }
+
+    fun cancelShare() {
+        sharePreview = WeatherSharePreview.Closed
+    }
+
+    fun save(files: HistoryFiles) {
+        if (busy) return
+        val preview = sharePreview
+        if (preview !is WeatherSharePreview.Open) return
         busy = true
-        files.save(settings.fileName(recordingFileTimestamp(at)), bytes) { result ->
+        cancelShare()
+        val requestGeneration = generation
+        files.save(WEATHER_SHARE_FILENAME, preview.prepared.bytes()) callback@{ result ->
+            if (generation != requestGeneration) return@callback
             busy = false
             if (result is HistoryFileResult.Failed) message = result.message
         }
@@ -158,13 +177,17 @@ internal fun RowScope.RecordingActions(
         Spacer(Modifier.width(4.dp))
         Text(stringResource(resource = Res.string.import))
     }
-    TextButton({ viewer.save(files, history) }, enabled = viewer.canAccessFiles, modifier = Modifier.testTag("recording-save")) {
+    TextButton({ viewer.prepareShare(history) }, enabled = viewer.canAccessFiles, modifier = Modifier.testTag("recording-save")) {
         FileDirectionIcon(importing = false)
         Spacer(Modifier.width(4.dp))
         Text(stringResource(resource = Res.string.export))
     }
     if (viewer.imported.isNotEmpty()) {
         TextButton({ viewer.close() }, modifier = Modifier.testTag("recording-close")) { Text(stringResource(resource = Res.string.back_to_session)) }
+    }
+    when (val preview = viewer.sharePreview) {
+        WeatherSharePreview.Closed -> Unit
+        is WeatherSharePreview.Open -> WeatherSharePreviewDialog(preview.prepared, files, viewer)
     }
     if (viewer.message.isNotEmpty()) {
         AlertDialog(
@@ -197,4 +220,39 @@ private fun FileDirectionIcon(importing: Boolean) {
         drawLine(color, point(0.15f, 0.85f), point(0.85f, 0.85f), stroke)
         drawLine(color, point(0.85f, 0.85f), point(0.85f, 0.65f), stroke)
     }
+}
+
+@Composable
+private fun WeatherSharePreviewDialog(
+    prepared: PreparedWeatherShare,
+    files: HistoryFiles,
+    viewer: WeatherRecordingViewer,
+) {
+    val lines =
+        remember(prepared) {
+            prepared.text
+                .lineSequence()
+                .flatMap { if (it.isEmpty()) sequenceOf("") else it.chunked(512).asSequence() }
+                .toList()
+        }
+    AlertDialog(
+        onDismissRequest = viewer::cancelShare,
+        title = { Text(stringResource(Res.string.redacted_share)) },
+        text = {
+            Column {
+                Text(stringResource(Res.string.redacted_share_notice))
+                LazyColumn(Modifier.heightIn(max = 300.dp).testTag("recording-share-preview")) {
+                    items(lines) { line -> Text(line, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ viewer.save(files) }, modifier = Modifier.testTag("recording-share-confirm")) {
+                Text(stringResource(Res.string.save_redacted_share))
+            }
+        },
+        dismissButton = {
+            TextButton(viewer::cancelShare) { Text(stringResource(Res.string.cancel_share)) }
+        },
+    )
 }

@@ -37,6 +37,7 @@ internal class RecordingTestFiles(
     var next: HistoryFileResult,
 ) : HistoryFiles {
     var saved = byteArrayOf()
+    var savedName = ""
 
     override fun open(result: (HistoryFileResult) -> Unit) = result(next)
 
@@ -45,6 +46,7 @@ internal class RecordingTestFiles(
         bytes: ByteArray,
         result: (HistoryFileResult) -> Unit,
     ) {
+        savedName = name
         saved = bytes
         result(next)
     }
@@ -89,7 +91,8 @@ class WeatherRecordingTest {
         files.next = HistoryFileResult.Cancelled
         viewer.open(files)
         assertSame(selected, viewer.imported.single())
-        viewer.save(files, history)
+        viewer.prepareShare(history)
+        viewer.save(files)
         assertEquals(2, WeatherRecording.import(files.saved).entries.size)
         assertFalse(viewer.busy)
         files.next = HistoryFileResult.Failed("Read failed")
