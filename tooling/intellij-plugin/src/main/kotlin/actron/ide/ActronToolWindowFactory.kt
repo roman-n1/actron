@@ -51,59 +51,70 @@ class ActronToolWindowFactory : ToolWindowFactory {
                 }
             }
         }
+
+        fun load(file: JsonFile) {
+            ActronModel.withModel(file) { model ->
+                selection = RenderedModel.capture(file)
+                if (selection == RenderedModel.Awaiting) {
+                    status.text = "Refresh again after the model changes are committed by the IDE."
+                    return@withModel
+                }
+                val nodes =
+                    buildList<String> {
+                        for (entry in ActronModel.objects(model, "states")) ActronModel.text(entry, "id") { add(it) }
+                    }
+                val edges =
+                    buildList<DiagramEdge> {
+                        for (entry in ActronModel.objects(model, "transitions")) {
+                            ActronModel.text(entry, "id") { id ->
+                                ActronModel.text(entry, "source") { source ->
+                                    ActronModel.text(entry, "target") { target ->
+                                        var label = ""
+                                        ActronModel.text(entry, "trigger") { label = it }
+                                        add(DiagramEdge(id, source, target, label))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                val active =
+                    buildSet<String> {
+                        ActronModel.withRoot(file) { root ->
+                            val array = root.findProperty("active")?.value as? JsonArray ?: return@withRoot
+                            addAll(array.valueList.filterIsInstance<JsonStringLiteral>().map { it.value })
+                        }
+                    }
+                diagram.load(nodes, edges, active, ::navigate)
+                rows.clear()
+                edges.forEach { rows.addElement("${it.id}: ${it.source} —${it.label}→ ${it.target}") }
+                keys = edges.map { it.id }
+                status.text = "${nodes.size} states, ${edges.size} transitions; double-click a node or an unambiguous edge to navigate."
+            }
+        }
+
         val refresh =
             JButton("Refresh").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     ReadAction.run<RuntimeException> {
                         selection = RenderedModel.Awaiting
-                        status.text = "Select a format-1 .actron.json export."
+                        status.text = "Select a format-1 .actron.json export or the Weather CitySearchMachine.kt example."
                         diagram.load(emptyList(), emptyList(), emptySet(), ::navigate)
                         rows.clear()
                         keys = emptyList()
-                        val virtual =
+                        val selected =
                             FileEditorManager
                                 .getInstance(project)
                                 .selectedFiles
                                 .filterNotNull()
-                                .firstOrNull { it.name.endsWith(".actron.json") } ?: return@run
-                        val file = PsiManager.getInstance(project).findFile(virtual) as? JsonFile ?: return@run
-                        ActronModel.withModel(file) { model ->
-                            selection = RenderedModel.capture(file)
-                            if (selection == RenderedModel.Awaiting) {
-                                status.text = "Refresh again after the model changes are committed by the IDE."
-                                return@withModel
-                            }
-                            val nodes =
-                                buildList<String> {
-                                    for (entry in ActronModel.objects(model, "states")) ActronModel.text(entry, "id") { add(it) }
-                                }
-                            val edges =
-                                buildList<DiagramEdge> {
-                                    for (entry in ActronModel.objects(model, "transitions")) {
-                                        ActronModel.text(entry, "id") { id ->
-                                            ActronModel.text(entry, "source") { source ->
-                                                ActronModel.text(entry, "target") { target ->
-                                                    var label = ""
-                                                    ActronModel.text(entry, "trigger") { label = it }
-                                                    add(DiagramEdge(id, source, target, label))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            val active =
-                                buildSet<String> {
-                                    ActronModel.withRoot(file) { root ->
-                                        val array = root.findProperty("active")?.value as? JsonArray ?: return@withRoot
-                                        addAll(array.valueList.filterIsInstance<JsonStringLiteral>().map { it.value })
-                                    }
-                                }
-                            diagram.load(nodes, edges, active, ::navigate)
-                            rows.clear()
-                            edges.forEach { rows.addElement("${it.id}: ${it.source} —${it.label}→ ${it.target}") }
-                            keys = edges.map { it.id }
-                            status.text = "${nodes.size} states, ${edges.size} transitions; double-click a node or an unambiguous edge to navigate."
+                        val activeFile = selected.firstOrNull() ?: return@run
+                        if (activeFile.name == "CitySearchMachine.kt") {
+                            status.text = "No matching City Search export. Run exportCitySearchPreview, then Refresh."
+                            withCitySearchPreview(project, activeFile, ::load)
+                            return@run
                         }
+                        val virtual = selected.firstOrNull { it.name.endsWith(".actron.json") } ?: return@run
+                        val file = PsiManager.getInstance(project).findFile(virtual) as? JsonFile ?: return@run
+                        load(file)
                     }
                 }
             }
