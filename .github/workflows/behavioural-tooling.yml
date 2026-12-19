@@ -32,6 +32,11 @@ jobs:
           fi
       - name: Execute plans and export review artifacts
         run: ./gradlew :behaviour-review:exportBehaviour -Pactron.behaviour.baseline="$RUNNER_TEMP/actron-before.json"
+      - name: Verify the standalone observation emitter on the same tree
+        run: |
+          ./gradlew :behaviour-review:exportSearchObservations
+          cmp verification/behaviour-review/build/search-observation-export/search-observations.tsv \
+            verification/behaviour-review/build/behaviour-review/search-observations.tsv
       - name: Publish review summary
         run: |
           python3 - <<'PY'
