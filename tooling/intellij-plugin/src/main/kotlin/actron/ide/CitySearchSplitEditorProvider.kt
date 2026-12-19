@@ -58,7 +58,11 @@ private class CitySearchGraphEditor(
         JPanel(BorderLayout()).apply {
             add(
                 JPanel(BorderLayout()).apply {
-                    add(JButton("Refresh").apply { addActionListener { refresh() } }, BorderLayout.WEST)
+                    val refreshButton =
+                        JButton("Refresh").apply {
+                            addActionListener { _: java.awt.event.ActionEvent -> refresh() }
+                        }
+                    add(refreshButton, BorderLayout.WEST)
                     add(status, BorderLayout.CENTER)
                 },
                 BorderLayout.NORTH,
