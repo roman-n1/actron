@@ -90,7 +90,7 @@ class SourceFreshnessTest : BasePlatformTestCase() {
         }
 
     fun testModelMismatchAndDuplicatePathsAreNeverVerified() {
-        val editors = EditorFactory.getInstance()
+        val editors = checkNotNull(EditorFactory.getInstance())
         val model = editors.createDocument(modelText)
         val otherModel = editors.createDocument("$modelText ")
         val source = editors.createDocument(content)
@@ -100,5 +100,5 @@ class SourceFreshnessTest : BasePlatformTestCase() {
 
     private fun sidecar() = "actron-source-map-v1\n${digest(modelText)}\n$path\t${digest(content)}\n"
 
-    private fun digest(value: String) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray()))
+    private fun digest(value: String): String = checkNotNull(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray())))
 }
