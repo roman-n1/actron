@@ -61,7 +61,8 @@ internal class DeveloperWeatherReceiver private constructor(
     private fun readOne(): RemoteWeatherFrame =
         try {
             listener.soTimeout = expires.remainingMilliseconds()
-            listener.accept().use { socket ->
+            val socket: Socket = listener.accept()
+            socket.use {
                 if (!register(socket)) {
                     RemoteWeatherFrame.Rejected.Denied
                 } else {
