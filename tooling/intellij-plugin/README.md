@@ -19,7 +19,10 @@ The default test SDK is IntelliJ IDEA 2025.3.3. For a local SDK:
 ZIPs are under build/distributions. Install one explicitly using the IDE's “Install Plugin from Disk”.
 Open a format-1 .actron.json export, select Actron → Refresh, and double-click a node/transition to navigate.
 Find usages searches references inside that definition/version. A source map uses repository-relative
-paths; missing source locations fall back to the model declaration. The canvas shows at most 200 nodes;
+paths. Keep the generated `model.actron.json.sources.txt` next to the model export. The plugin checks
+that the model and the current Kotlin editor text still match the export before using the stored line.
+Legacy exports, unsaved source changes, or invalid locations fall back to the exact model declaration.
+The sidecar checks freshness, not authenticity. The canvas shows at most 200 nodes;
 the transition list stays complete.
 
 Generate the repository's executable demo with `./gradlew :behaviour-review:exportBehaviour`.
