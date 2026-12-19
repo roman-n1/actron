@@ -59,36 +59,12 @@ class ActronToolWindowFactory : ToolWindowFactory {
                     status.text = "Refresh again after the model changes are committed by the IDE."
                     return@withModel
                 }
-                val nodes =
-                    buildList<String> {
-                        for (entry in ActronModel.objects(model, "states")) ActronModel.text(entry, "id") { add(it) }
-                    }
-                val edges =
-                    buildList<DiagramEdge> {
-                        for (entry in ActronModel.objects(model, "transitions")) {
-                            ActronModel.text(entry, "id") { id ->
-                                ActronModel.text(entry, "source") { source ->
-                                    ActronModel.text(entry, "target") { target ->
-                                        var label = ""
-                                        ActronModel.text(entry, "trigger") { label = it }
-                                        add(DiagramEdge(id, source, target, label))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                val active =
-                    buildSet<String> {
-                        ActronModel.withRoot(file) { root ->
-                            val array = root.findProperty("active")?.value as? JsonArray ?: return@withRoot
-                            addAll(array.valueList.filterIsInstance<JsonStringLiteral>().map { it.value })
-                        }
-                    }
-                diagram.load(nodes, edges, active, ::navigate)
+                val graph = readDiagram(file, model)
+                diagram.load(graph.nodes, graph.edges, graph.active, ::navigate)
                 rows.clear()
-                edges.forEach { rows.addElement("${it.id}: ${it.source} —${it.label}→ ${it.target}") }
-                keys = edges.map { it.id }
-                status.text = "${nodes.size} states, ${edges.size} transitions; double-click a node or an unambiguous edge to navigate."
+                graph.edges.forEach { rows.addElement("${it.id}: ${it.source} —${it.label}→ ${it.target}") }
+                keys = graph.edges.map { it.id }
+                status.text = "${graph.nodes.size} states, ${graph.edges.size} transitions; double-click a node or an unambiguous edge to navigate."
             }
         }
 

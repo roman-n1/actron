@@ -1,0 +1,92 @@
+package actron.ide
+
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.LogicalPosition
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.fileEditor.TextEditorWithPreview
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.awt.Point
+import java.awt.Rectangle
+import java.awt.event.MouseEvent
+import java.io.File
+import java.security.MessageDigest
+import java.util.HexFormat
+import javax.swing.JButton
+import javax.swing.JPanel
+
+class CitySearchSplitNavigationTest : BasePlatformTestCase() {
+    fun testNativeSplitMovesTheSameKotlinCaretForBothParallelEdgesAndRejectsAnUnsavedEdit() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        writeModel(content)
+        val manager = checkNotNull(FileEditorManager.getInstance(project))
+        val editors = manager.openFile(source, true).filterNotNull()
+        val split = editors.filterIsInstance<TextEditorWithPreview>().single { it.previewEditor.name == "City Search graph" }
+        assertTrue(editors.any { it is TextEditor && it !is TextEditorWithPreview })
+        manager.setSelectedEditor(source, "actron.weather.city-search")
+        assertSame(split, manager.getSelectedEditor(source))
+        assertEquals(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW, split.layout)
+
+        val preview = split.previewEditor
+        val header = (preview.component as JPanel).components.filterIsInstance<JPanel>().single()
+        header.components
+            .filterIsInstance<JButton>()
+            .single { it.text == "Refresh" }
+            .doClick(0)
+        val diagram = preview.preferredFocusedComponent as DiagramPanel
+        val editor = split.editor
+        val routes = parallelMidpoints()
+        click(diagram, routes[0])
+        assertEquals(2, editor.caretModel.logicalPosition.line)
+        click(diagram, routes[1])
+        assertEquals(5, editor.caretModel.logicalPosition.line)
+
+        WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "// unsaved\n") }
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(0, 0))
+        click(diagram, routes[1])
+        assertEquals(0, editor.caretModel.logicalPosition.line)
+    }
+
+    private fun writeModel(content: String) {
+        val export = "examples/weather/debugTools/build/city-search-preview/city-search.actron.json"
+        val model =
+            """
+            {"format":1,"definition":"city-search","version":"19","model":{
+              "states":[{"id":"Error"},{"id":"QueryChanged"}],"transitions":[
+               {"id":"transition:9","source":"Error","target":"QueryChanged","trigger":"action:ChangeQuery"},
+               {"id":"transition:10","source":"Error","target":"QueryChanged","trigger":"action:Retry"}]},
+              "sources":{"transition:9":{"path":"$CITY_SEARCH_SOURCE","line":3},"transition:10":{"path":"$CITY_SEARCH_SOURCE","line":6}}}
+            """.trimIndent()
+        projectFile(export, model)
+        projectFile("$export.sources.txt", "actron-source-map-v1\n${digest(model)}\n$CITY_SEARCH_SOURCE\t${digest(content)}\n")
+    }
+
+    private fun parallelMidpoints(): List<Point> {
+        val nodes = listOf("Error", "QueryChanged")
+        val edges = listOf(DiagramEdge("transition:9", nodes[0], nodes[1], "action:ChangeQuery"), DiagramEdge("transition:10", nodes[0], nodes[1], "action:Retry"))
+        val bounds = listOf(Rectangle(30, 40, 160, 50), Rectangle(250, 40, 160, 50))
+        return diagramRoutes(nodes, edges) { bounds[it] }.map { it.midpoint() }
+    }
+
+    private fun click(
+        panel: DiagramPanel,
+        point: Point,
+    ) {
+        panel.dispatchEvent(MouseEvent(panel, MouseEvent.MOUSE_CLICKED, 1, 0, point.x, point.y, 2, false, MouseEvent.BUTTON1))
+    }
+
+    private fun projectFile(
+        relative: String,
+        content: String,
+    ): VirtualFile {
+        val file = File(checkNotNull(project.basePath), relative)
+        checkNotNull(file.parentFile).mkdirs()
+        file.writeText(content)
+        return checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file))
+    }
+
+    private fun digest(value: String): String = checkNotNull(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray())))
+}
