@@ -1,0 +1,41 @@
+# Actron Aurora OS smoke host
+
+This sample exercises the existing C export `int32_t actron_native_smoke(void)`
+from a native Qt/Silica application. It runs one check at a time off the UI
+thread. Zero means success; a nonzero result is shown unmodified. It is not a
+Compose port and needs no app permissions.
+
+## Package and validate on Aurora OS
+
+1. Use Aurora SDK 5.2.1 / build 5.2.1.200, and select the target that matches the
+   actual guest (check the emulator/device architecture). Stage Actron's
+   architecture-matched Kotlin/Native library as `native/libactron_smoke.so`
+   in this sample. Its ELF architecture must match the SDK target; its SONAME,
+   if present, must match the installed filename. Do not copy a
+   Harmony/OpenHarmony or JVM artifact.
+2. Open `io.github.romann1.ActronSmoke.pro` in Aurora IDE and build the RPM,
+   or use `sfdk` with that SDK target. Use the SDK's documented signing
+   and RPM validation for your development device/emulator.
+3. Deploy the validated RPM with `adt device deploy <package.rpm>` and run
+   `adt device app start io.github.romann1.ActronSmoke` in the normal
+   sandbox. Press **Run state-machine check** and verify **Actron check
+   passed**, then run it again. Keep emulator and device evidence separate.
+
+Docs: [SDK targets and sfdk](https://developer.auroraos.ru/doc/sdk/app_development/build/build_engine/sfdk),
+[ADT](https://developer.auroraos.ru/doc/5.2.1/sdk/tools/adt),
+[Libauroraapp](https://developer.auroraos.ru/doc/software_development/reference/interface_and_interaction/libauroraapp).
+
+## Host-only controller regression test
+
+On a host with Qt 5 development tools, shadow-build and execute `tests/desktop.pro`
+(e.g. `qmake ../tests/desktop.pro && make && ./smoke-controller-test` from
+`build/`). It deliberately links a synthetic C function, not Actron.
+It verifies a background call, duplicate click rejection, propagation of a
+controlled failure code, and a subsequent successful run on the GUI thread.
+These checks do not substitute for an Aurora RPM/emulator test.
+
+To exercise the real Linux Kotlin/Native library through this controller, use
+`qmake ../tests/real-library.pro ACTRON_NATIVE_LIB=/absolute/path/libactron_smoke.so`
+from a different shadow-build directory, then run `make` and
+`./smoke-controller-real-library-test`. This verifies the actual native
+state transitions on Linux, not an installed Aurora package.
