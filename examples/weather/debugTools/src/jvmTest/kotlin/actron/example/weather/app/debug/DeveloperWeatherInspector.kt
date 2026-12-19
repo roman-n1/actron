@@ -39,6 +39,10 @@ private sealed interface InspectorView {
         val imported: ImportedWeatherRecording,
     ) : InspectorView
 
+    data class Rejected(
+        val reason: RemoteWeatherFrame.Rejected,
+    ) : InspectorView
+
     data object Unavailable : InspectorView
 }
 
@@ -71,7 +75,7 @@ private class InspectorControls {
             view =
                 when (val frame = current.receiver.take()) {
                     is RemoteWeatherFrame.Accepted -> InspectorView.Opened(ImportedWeatherRecording("USB snapshot", frame.recording))
-                    is RemoteWeatherFrame.Rejected -> InspectorView.Unavailable
+                    is RemoteWeatherFrame.Rejected -> InspectorView.Rejected(frame)
                 }
         } finally {
             current.receiver.close()
@@ -100,6 +104,11 @@ internal fun DeveloperWeatherWindow(onOpened: (ImportedWeatherRecording) -> Unit
 
             InspectorView.Unavailable -> {
                 Text("No redacted recording received.")
+                ReceiveButton(controls)
+            }
+
+            is InspectorView.Rejected -> {
+                Text("No redacted recording received.", Modifier.testTag("developer-weather-rejected-${view.reason.name}"))
                 ReceiveButton(controls)
             }
 

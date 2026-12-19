@@ -10,15 +10,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.io.encoding.Base64
@@ -58,8 +62,7 @@ class DeveloperWeatherAndroidHandoffTest {
                     .config[SemanticsProperties.Text]
                     .single()
                     .text
-            driveEmulator(serial, pairing, fixture)
-            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("history-panel").fetchSemanticsNodes().isNotEmpty() }
+            receiveFromEmulator(serial, pairing, fixture)
             runOnIdle { assertEquals(expected, presented.single().recording) }
             onNodeWithTag("history-live").assertDoesNotExist()
             onNodeWithTag("history-continue").assertDoesNotExist()
@@ -85,43 +88,59 @@ class DeveloperWeatherAndroidHandoffTest {
         println("Weather emulator handoff opened the exact redacted Retry graph")
     }
 
+    private suspend fun ComposeUiTest.receiveFromEmulator(
+        serial: String,
+        pairing: String,
+        fixture: String,
+    ) {
+        val tunnel = "tcp:${pairing.split(':')[1].toInt()}"
+        adb("-s", serial, "reverse", "--no-rebind", tunnel, tunnel)
+        try {
+            withContext(Dispatchers.IO) { driveEmulator(serial, pairing, fixture) }
+            waitUntil(timeoutMillis = 10_000) {
+                onAllNodesWithTag("history-panel").fetchSemanticsNodes().isNotEmpty() ||
+                    onAllNodesWithText("No redacted recording received.").fetchSemanticsNodes().isNotEmpty()
+            }
+            for (reason in RemoteWeatherFrame.Rejected.entries) {
+                onNodeWithTag("developer-weather-rejected-${reason.name}").assertDoesNotExist()
+            }
+            onNodeWithText("No redacted recording received.").assertDoesNotExist()
+        } finally {
+            // A local write is not receipt. Keep the emulator mapping through the viewer's observation.
+            adb("-s", serial, "reverse", "--remove", tunnel)
+        }
+    }
+
     private fun driveEmulator(
         serial: String,
         pairing: String,
         fixture: String,
     ) {
-        val port = pairing.split(':')[1].toInt()
-        val tunnel = "tcp:$port"
-        adb("-s", serial, "reverse", "--no-rebind", tunnel, tunnel)
-        try {
-            val result =
-                adb(
-                    "-s",
-                    serial,
-                    "shell",
-                    "am",
-                    "instrument",
-                    "-w",
-                    "-r",
-                    "-e",
-                    "class",
-                    "actron.example.weather.android.RecordingFilesTest#sendsImportedRedactedCopyToThePairedDesktop",
-                    "-e",
-                    "actronUsbE2e",
-                    "true",
-                    "-e",
-                    "actronUsbPairing",
-                    pairing,
-                    "-e",
-                    "actronUsbFixture",
-                    fixture,
-                    "actron.example.weather.test/androidx.test.runner.AndroidJUnitRunner",
-                )
-            check("actronUsbResult=confirmed-write" in result && "INSTRUMENTATION_CODE: -1" in result && "FAILURES!!!" !in result) {
-                "Android instrumentation did not confirm the real picker and explicit write"
-            }
-        } finally {
-            adb("-s", serial, "reverse", "--remove", tunnel)
+        val result =
+            adb(
+                "-s",
+                serial,
+                "shell",
+                "am",
+                "instrument",
+                "-w",
+                "-r",
+                "-e",
+                "class",
+                "actron.example.weather.android.RecordingFilesTest#sendsImportedRedactedCopyToThePairedDesktop",
+                "-e",
+                "actronUsbE2e",
+                "true",
+                "-e",
+                "actronUsbPairing",
+                pairing,
+                "-e",
+                "actronUsbFixture",
+                fixture,
+                "actron.example.weather.test/androidx.test.runner.AndroidJUnitRunner",
+            )
+        check("actronUsbResult=confirmed-write" in result && "INSTRUMENTATION_CODE: -1" in result && "FAILURES!!!" !in result) {
+            "Android instrumentation did not confirm the real picker and explicit write"
         }
     }
 
