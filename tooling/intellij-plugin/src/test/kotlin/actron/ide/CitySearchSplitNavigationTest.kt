@@ -13,6 +13,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.HexFormat
 import javax.swing.JButton
+import javax.swing.JLabel
 import javax.swing.JPanel
 
 class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
@@ -26,10 +27,10 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         val editors = checkNotNull(editorsWithProviders.first)
         val providers = checkNotNull(editorsWithProviders.second)
         val ids = providers.map { checkNotNull(checkNotNull(it).editorTypeId) }
-        val ordinary = ids.indexOf("text-editor")
+        val ordinary = ids.indexOfFirst { it == "text-editor" || it == "android-source-code" }
         val splitIndex = ids.indexOf("actron.weather.city-search")
         assertTrue("The normal text provider must precede Actron: $ids", ordinary in 0 until splitIndex)
-        editorManager.setSelectedEditor(source, "text-editor")
+        editorManager.setSelectedEditor(source, ids[ordinary])
         assertSame(editors[ordinary], editorManager.getSelectedEditor(source))
         val split = editors[splitIndex] as TextEditorWithPreview
         assertEquals("City Search graph", split.previewEditor.name)
@@ -48,14 +49,16 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         val diagram = preview.preferredFocusedComponent as DiagramPanel
         val editor = split.editor
         val routes = parallelMidpoints()
-        click(diagram, routes[0])
-        assertEquals(2, editor.caretModel.logicalPosition.line)
-        click(diagram, routes[1])
-        assertEquals(5, editor.caretModel.logicalPosition.line)
+        val status = header.components.filterIsInstance<JLabel>().single()
+        click(diagram, routes.getValue("transition:9"))
+        assertEquals(status.text, 2, editor.caretModel.logicalPosition.line)
+        click(diagram, routes.getValue("transition:10"))
+        assertEquals(status.text, 5, editor.caretModel.logicalPosition.line)
 
         WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "// unsaved\n") }
         editor.caretModel.moveToLogicalPosition(LogicalPosition(0, 0))
-        click(diagram, routes[1])
+        click(diagram, routes.getValue("transition:10"))
+        assertEquals("The Kotlin text no longer matches the export.", status.text)
         assertEquals(0, editor.caretModel.logicalPosition.line)
     }
 
@@ -73,11 +76,11 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         projectFile("$export.sources.txt", "actron-source-map-v1\n${digest(model)}\n$CITY_SEARCH_SOURCE\t${digest(content)}\n")
     }
 
-    private fun parallelMidpoints(): List<Point> {
+    private fun parallelMidpoints(): Map<String, Point> {
         val nodes = listOf("Error", "QueryChanged")
         val edges = listOf(DiagramEdge("transition:9", nodes[0], nodes[1], "action:ChangeQuery"), DiagramEdge("transition:10", nodes[0], nodes[1], "action:Retry"))
         val bounds = listOf(Rectangle(30, 40, 160, 50), Rectangle(250, 40, 160, 50))
-        return diagramRoutes(nodes, edges) { bounds[it] }.map { it.midpoint() }
+        return diagramRoutes(nodes, edges) { bounds[it] }.associate { it.id to it.midpoint() }
     }
 
     private fun click(
