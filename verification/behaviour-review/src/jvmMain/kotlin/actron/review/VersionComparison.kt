@@ -214,14 +214,44 @@ private fun currentSearchDefinition() =
         state.revision == (action as CurrentFound).revision
     }
 
+private const val SEARCH_REVISION = 2
+private val staleSearchReply = ReplyScript(1, MachineTime(350.milliseconds))
+private val currentSearchReply = staleSearchReply.copy(revision = SEARCH_REVISION)
+
+private data class CurrentSearchRun(
+    val stale: List<VersionFrame>,
+    val fresh: List<VersionFrame>,
+) {
+    fun encode(): String {
+        val rows =
+            listOf(
+                "actron-search-observations/v1",
+                "scenario\tstep\ttime-ms\tinput\tactive\tdomain-revision\toutcome\tcommands\tpending-timers-ms\tguards",
+            ) + observedRows("stale-reply", staleSearchReply, stale) + observedRows("current-reply", currentSearchReply, fresh)
+        return rows.joinToString("\n", postfix = "\n")
+    }
+}
+
+private fun runCurrentSearchFixture(): CurrentSearchRun {
+    val machine = currentSearchDefinition()
+    val initial = CurrentSearch(SEARCH_REVISION.toLong())
+
+    fun run(script: ReplyScript): List<VersionFrame> = machine.executeVersion(initial, { it.revision.toInt() }, listOf(script)) { CurrentFound(it.revision.toLong()) }
+
+    return CurrentSearchRun(run(staleSearchReply), run(currentSearchReply))
+}
+
+/** Reports observed decisions even when the calibration's expected outcomes no longer hold. */
+internal fun standaloneSearchObservations(): String = runCurrentSearchFixture().encode()
+
 /** A checked version adapter and observation policy, separate from same-version strict replay. */
 internal fun versionComparisonFixture(): VersionFixtureReport {
     val old = legacySearchDefinition()
-    val current = currentSearchDefinition()
-    val initialRevision = 2
-    val stale = ReplyScript(1, MachineTime(350.milliseconds))
+    val current = runCurrentSearchFixture()
+    val initialRevision = SEARCH_REVISION
+    val stale = staleSearchReply
     val before = old.executeVersion(LegacySearch(initialRevision), LegacySearch::generation, listOf(stale)) { LegacyFound(it.revision) }
-    val after = current.executeVersion(CurrentSearch(initialRevision.toLong()), { it.revision.toInt() }, listOf(stale)) { CurrentFound(it.revision.toLong()) }
+    val after = current.stale
     val expectedStart =
         VersionObservation(
             setOf(pendingVersionState),
@@ -257,20 +287,15 @@ internal fun versionComparisonFixture(): VersionFixtureReport {
     check(approved.unexpected.isEmpty() && approved.approved == listOf(change) && approved.missing.isEmpty())
     check(compareVersions(2, before, after, setOf(change.copy(step = 0))).unexpected == listOf(change))
 
-    val fresh = stale.copy(revision = initialRevision)
+    val fresh = currentSearchReply
     val freshBefore = old.executeVersion(LegacySearch(initialRevision), LegacySearch::generation, listOf(fresh)) { LegacyFound(it.revision) }
-    val freshAfter = current.executeVersion(CurrentSearch(initialRevision.toLong()), { it.revision.toInt() }, listOf(fresh)) { CurrentFound(it.revision.toLong()) }
+    val freshAfter = current.fresh
     check(freshBefore.last() == VersionFrame.Observed(accepted))
     check(freshAfter.last() == VersionFrame.Observed(accepted))
     check(compareVersions(2, freshBefore, freshAfter, setOf(change)) == VersionComparison(emptyList(), emptyList(), emptyList()))
     verifyIncompleteTraces(before, after, change)
-    val candidateObservations =
-        listOf(
-            "actron-search-observations/v1",
-            "scenario\tstep\ttime-ms\tinput\tactive\tdomain-revision\toutcome\tcommands\tpending-timers-ms\tguards",
-        ) + observedRows("stale-reply", stale, after) + observedRows("current-reply", fresh, freshAfter)
     return VersionFixtureReport(
         "Definition 1 → 2: Found(revision=1) at ${stale.at} is the first difference; missing replies remain incomplete.\n",
-        candidateObservations.joinToString("\n", postfix = "\n"),
+        current.encode(),
     )
 }

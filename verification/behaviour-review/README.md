@@ -30,3 +30,10 @@ control. This is a fixed fixture, not a generic diff of application releases.
 a versioned, fixed synthetic schema, separate from application recordings.
 A future cross-revision comparison must run both trees and retain each build's
 Git provenance separately. An absent emitter is not equivalent to the candidate.
+
+To emit actual candidate observations without the calibration's hard-coded
+guard expectations, use `./gradlew :behaviour-review:exportSearchObservations`.
+It writes `build/search-observation-export/search-observations.tsv` within this
+module. The PR workflow compares these bytes against the checked report when
+both are built from the same tree. This endpoint remains fixture-only and does
+not fetch a baseline or infer equality against another commit.
