@@ -58,6 +58,11 @@ jobs:
             "SYMROOT=$RUNNER_TEMP/weather-ios-build"
           )
           xcodebuild "${args[@]}" -showBuildSettings -json > "$RUNNER_TEMP/weather-ios-build-settings.json"
+          if [[ "$CONFIGURATION_NAME" == Release ]]; then
+            # The optimized native linker exhausted the default 2 GiB Gradle daemon.
+            # Give this job more compiler heap while limiting simultaneous work.
+            export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false"
+          fi
           xcodebuild "${args[@]}" build | tee "$evidence/build.txt"
           python3 - "$RUNNER_TEMP/weather-ios-build-settings.json" <<'PY' | tee "$evidence/package.json"
           import json, os, plistlib, subprocess, sys
