@@ -101,6 +101,9 @@ class DeveloperWeatherAndroidHandoffTest {
                 onAllNodesWithTag("history-panel").fetchSemanticsNodes().isNotEmpty() ||
                     onAllNodesWithText("No redacted recording received.").fetchSemanticsNodes().isNotEmpty()
             }
+            for (reason in RemoteWeatherFrame.Rejected.entries) {
+                onNodeWithTag("developer-weather-rejected-${reason.name}").assertDoesNotExist()
+            }
             onNodeWithText("No redacted recording received.").assertDoesNotExist()
         } finally {
             // A local write is not receipt. Keep the emulator mapping through the viewer's observation.
