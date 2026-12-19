@@ -86,7 +86,7 @@ class RecordingFilesTest {
     /** Enabled only by the Desktop-driven emulator check, not by ordinary device runs. */
     @Test
     fun sendsImportedRedactedCopyToThePairedDesktop() {
-        val args = InstrumentationRegistry.getArguments()
+        val args: android.os.Bundle = InstrumentationRegistry.getArguments()
         assumeTrue(args.getString("actronUsbE2e") == "true")
         val code = requireNotNull(args.getString("actronUsbPairing"))
         val encoded = requireNotNull(args.getString("actronUsbFixture"))
