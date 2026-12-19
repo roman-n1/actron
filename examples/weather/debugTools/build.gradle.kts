@@ -102,3 +102,26 @@ tasks.register<JavaExec>("simulateCitySearch") {
     mainClass.set("actron.example.weather.app.debug.CitySearchSimulationCliKt")
     standardInput = System.`in`
 }
+
+// The OS-specific receiver and its launcher are in jvmTest, never jvmJar.
+val usbInspectorTestClasses = tasks.named<Test>("jvmTest")
+tasks.register<JavaExec>("runUsbWeatherInspector") {
+    group = "application"
+    description = "Open the separate developer-only Weather USB Inspector window"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.DeveloperWeatherInspectorKt")
+}
+
+val weatherDebugJar = tasks.named<Jar>("jvmJar")
+usbInspectorTestClasses.configure {
+    dependsOn(weatherDebugJar)
+    inputs.file(weatherDebugJar.flatMap { it.archiveFile })
+    systemProperty(
+        "actron.weather.debugJar",
+        weatherDebugJar
+            .flatMap { it.archiveFile }
+            .get()
+            .asFile.absolutePath,
+    )
+}
