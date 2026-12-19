@@ -7,7 +7,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiManager
 import java.io.File
 
-private const val CITY_SEARCH_SOURCE =
+internal const val CITY_SEARCH_SOURCE =
     "examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt"
 private const val CITY_SEARCH_EXPORT = "examples/weather/debugTools/build/city-search-preview/city-search.actron.json"
 

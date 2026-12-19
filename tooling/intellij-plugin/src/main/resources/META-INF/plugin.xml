@@ -11,6 +11,7 @@
         <codeInsight.lineMarkerProvider language="kotlin" implementationClass="actron.ide.ActronLineMarkerProvider"/>
         <psi.referenceContributor language="JSON" implementation="actron.ide.ActronReferenceContributor"/>
         <findUsagesHandlerFactory implementation="actron.ide.ActronFindUsagesHandlerFactory"/>
+        <fileEditorProvider implementation="actron.ide.CitySearchSplitEditorProvider"/>
         <toolWindow id="Actron" anchor="right" factoryClass="actron.ide.ActronToolWindowFactory"/>
     </extensions>
     <extensions defaultExtensionNs="org.jetbrains.kotlin">
