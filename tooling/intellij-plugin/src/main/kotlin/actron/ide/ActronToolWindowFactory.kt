@@ -111,10 +111,10 @@ class ActronToolWindowFactory : ToolWindowFactory {
             JButton("Find usages").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     val key = keys.getOrNull(list.selectedIndex) ?: return@addActionListener
-                    val declarations =
-                        ReadAction.compute<List<JsonStringLiteral>, RuntimeException> {
-                            buildList { withCurrentModel { addAll(ActronModel.declarations(it, key)) } }
-                        }
+                    val declarations = mutableListOf<JsonStringLiteral>()
+                    ReadAction.run<RuntimeException> {
+                        withCurrentModel { declarations.addAll(ActronModel.declarations(it, key)) }
+                    }
                     val declaration = declarations.singleOrNull() ?: return@addActionListener
                     FindManager.getInstance(project).findUsages(declaration)
                 }
