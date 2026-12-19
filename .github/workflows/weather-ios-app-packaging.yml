@@ -1,0 +1,98 @@
+name: Weather iOS app packaging
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/weather-ios-app-packaging.yml'
+      - 'examples/weather/iosApp/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weather-ios-app-packaging-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  weather-ios-app:
+    name: Weather iOS Simulator app (${{ matrix.configuration }})
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    env:
+      CONFIGURATION_NAME: ${{ matrix.configuration }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Build unsigned Weather app for the simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          evidence="$RUNNER_TEMP/weather-ios-evidence"
+          mkdir -p "$evidence"
+          xcodebuild -version | tee "$evidence/xcode.txt"
+          args=(
+            -project examples/weather/iosApp/iosApp.xcodeproj
+            -target iosApp
+            -sdk iphonesimulator
+            -configuration "$CONFIGURATION_NAME"
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
+            "SYMROOT=$RUNNER_TEMP/weather-ios-build"
+          )
+          xcodebuild "${args[@]}" -showBuildSettings -json > "$RUNNER_TEMP/weather-ios-build-settings.json"
+          xcodebuild "${args[@]}" build | tee "$evidence/build.txt"
+          python3 - "$RUNNER_TEMP/weather-ios-build-settings.json" <<'PY' | tee "$evidence/package.json"
+          import json, os, plistlib, subprocess, sys
+          from pathlib import Path
+
+          settings = [t["buildSettings"] for t in json.loads(Path(sys.argv[1]).read_text())
+                      if t.get("target") == "iosApp"]
+          assert len(settings) == 1, settings
+          settings = settings[0]
+          configuration = os.environ["CONFIGURATION_NAME"]
+          assert settings["CONFIGURATION"] == configuration
+          assert settings["SDK_NAME"].startswith("iphonesimulator"), settings["SDK_NAME"]
+          conditions = settings.get("SWIFT_ACTIVE_COMPILATION_CONDITIONS", "").split()
+          assert ("DEBUG" in conditions) == (configuration == "Debug"), conditions
+          bundle = Path(settings["TARGET_BUILD_DIR"]) / settings["FULL_PRODUCT_NAME"]
+          metadata = plistlib.loads((bundle / "Info.plist").read_bytes())
+          identifier = metadata["CFBundleIdentifier"]
+          assert identifier == "actron.example.weather", identifier
+          executable = bundle / metadata["CFBundleExecutable"]
+          binary = subprocess.check_output(["file", "-b", str(executable)], text=True).strip()
+          assert "Mach-O" in binary and "arm64" in binary and "executable" in binary, binary
+          print(json.dumps({
+              "commit": os.environ["GITHUB_SHA"],
+              "configuration": configuration,
+              "sdk": settings["SDK_NAME"],
+              "swift_debug": "DEBUG" in conditions,
+              "bundle": bundle.name,
+              "identifier": identifier,
+              "executable": executable.name,
+              "binary": binary,
+          }, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weather-ios-app-${{ matrix.configuration }}
+          path: ${{ runner.temp }}/weather-ios-evidence/
+          if-no-files-found: warn
