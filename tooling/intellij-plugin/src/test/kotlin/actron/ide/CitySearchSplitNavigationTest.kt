@@ -28,7 +28,7 @@ class CitySearchSplitNavigationTest : BasePlatformTestCase() {
         assertTrue(editors.any { it is TextEditor && it !is TextEditorWithPreview })
         manager.setSelectedEditor(source, "actron.weather.city-search")
         assertSame(split, manager.getSelectedEditor(source))
-        assertEquals(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW, split.layout)
+        assertEquals(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW, split.getLayout())
 
         val preview = split.previewEditor
         val header = (preview.component as JPanel).components.filterIsInstance<JPanel>().single()
