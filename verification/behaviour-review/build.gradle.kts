@@ -19,3 +19,13 @@ tasks.register<JavaExec>("exportBehaviour") {
     inputs.files(provider { if (baseline.isFile) listOf(baseline) else emptyList() })
     args(directory.absolutePath, baseline.absolutePath)
 }
+
+tasks.register<JavaExec>("exportSearchObservations") {
+    group = "verification"
+    dependsOn(jar)
+    classpath(runtime, jar)
+    mainClass.set("actron.review.SearchObservationExport")
+    val output = layout.buildDirectory.file("search-observation-export/search-observations.tsv")
+    outputs.file(output)
+    args(output.get().asFile.absolutePath)
+}
