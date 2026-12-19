@@ -144,7 +144,24 @@ jobs:
             read -r x y <<< "$point"
             xdotool mousemove "$x" "$y" click 1
           }
-          click_word 02-weather-editor Actron 690
+          # Studio's startup log reported this provider was deferred during indexing.
+          # Reopen the ordinary file after the initial analysis rather than changing the provider.
+          for i in {1..18}; do
+            capture 02-weather-editor
+            if ! grep -qiE 'Analyzing project|Indexing|Resolving' "$work/screens/02-weather-editor.txt"; then break; fi
+            sleep 3
+          done
+          if grep -qiE 'Analyzing project|Indexing|Resolving' "$work/screens/02-weather-editor.txt"; then
+            echo 'Project analysis did not finish in the observation window.'
+            exit 1
+          fi
+          # The CLI opened and focused the exact Kotlin file in this dedicated IDE.
+          grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"
+          xdotool key --clearmodifiers ctrl+w
+          timeout 25s "$work/android-studio/bin/studio.sh" --line 151 "$work/project/$ACTRON_SMOKE_SOURCE" >>"$work/screens/open-file.log" 2>&1
+          sleep 3
+          capture 02-editor-after-indexing
+          click_word 02-editor-after-indexing Actron 590
           sleep 2
           capture 03-actron-split
           click_word 03-actron-split Refresh 0
