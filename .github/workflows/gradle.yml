@@ -114,7 +114,7 @@ jobs:
         if: matrix.target == 'testAndroidHostTest'
         shell: bash
         run: |
-          ./gradlew :weather:androidApp:testDebugUnitTest --tests '*ForecastFaultLabTest' --console=plain
+          ./gradlew :weather:androidApp:testDebugUnitTest --tests '*ForecastFaultLabTest' --tests '*UsbWeatherSenderTest' --console=plain
           ./gradlew :weather:androidApp:dependencies --configuration debugRuntimeClasspath --console=plain > "$RUNNER_TEMP/weather-debug-deps.txt"
           ./gradlew :weather:androidApp:dependencies --configuration releaseRuntimeClasspath --console=plain > "$RUNNER_TEMP/weather-release-deps.txt"
           grep -F ':weather:debugTools' "$RUNNER_TEMP/weather-debug-deps.txt"
