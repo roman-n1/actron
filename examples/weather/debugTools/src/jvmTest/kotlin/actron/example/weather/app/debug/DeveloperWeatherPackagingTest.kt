@@ -10,9 +10,15 @@ import kotlin.test.assertTrue
 class DeveloperWeatherPackagingTest {
     @Test
     fun developerClassesAreLoadableButAbsentFromTheRegularDebugToolsJar() {
-        val listener: Class<*> = DeveloperWeatherReceiver::class.java
-        val launcher: Class<*> = Class.forName("actron.example.weather.app.debug.DeveloperWeatherInspectorKt")
-        val classes = listOf(listener, launcher).map(::classEntry)
+        val namesToCheck =
+            listOf(
+                "actron.example.weather.app.debug.DeveloperWeatherReceiver",
+                "actron.example.weather.app.debug.DeveloperWeatherInspectorKt",
+            )
+        for (name in namesToCheck) {
+            Class.forName(name)
+        }
+        val classes = namesToCheck.map { it.replace('.', '/') + ".class" }
         val artifact = requireNotNull(System.getProperty("actron.weather.debugJar"))
         JarFile(artifact).use { jar ->
             val entries: Enumeration<JarEntry> = jar.entries()
@@ -25,10 +31,5 @@ class DeveloperWeatherPackagingTest {
             assertTrue("actron/example/weather/app/debug/RemoteWeatherFrame.class" in names)
             assertFalse(classes.any { it in names })
         }
-    }
-
-    private fun classEntry(type: Class<*>): String {
-        val name: String = type.name
-        return name.replace('.', '/') + ".class"
     }
 }
