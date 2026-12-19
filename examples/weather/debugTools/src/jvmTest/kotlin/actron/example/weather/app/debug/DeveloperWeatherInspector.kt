@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -86,7 +87,7 @@ fun main() =
     }
 
 @Composable
-private fun DeveloperWeatherWindow() {
+internal fun DeveloperWeatherWindow() {
     val controls = remember { InspectorControls() }
     DisposableEffect(controls) {
         onDispose(controls::close)
@@ -105,7 +106,7 @@ private fun DeveloperWeatherWindow() {
             is InspectorView.Receiving -> {
                 LaunchedEffect(view) { controls.receive(view) }
                 Text("One redacted snapshot · IPv4 loopback · expires in 90 seconds")
-                SelectionContainer { Text(view.pairingCode) }
+                SelectionContainer { Text(view.pairingCode, Modifier.testTag("developer-weather-pairing")) }
                 Button(onClick = controls::close) { Text("Cancel receive") }
             }
 
