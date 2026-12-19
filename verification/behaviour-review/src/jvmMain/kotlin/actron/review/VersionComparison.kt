@@ -196,14 +196,28 @@ internal data class VersionFixtureReport(
     val candidateObservations: String,
 )
 
+private fun verifyIncompleteTraces(
+    before: List<VersionFrame>,
+    after: List<VersionFrame>,
+    change: VersionDrift,
+) {
+    for ((oldTrace, newTrace) in listOf(before.take(1) to after, before to after.take(1), before.take(1) to after.take(1))) {
+        val incomplete = compareVersions(2, oldTrace, newTrace, setOf(change))
+        check(incomplete.missing == listOf(1) && incomplete.approved.isEmpty() && incomplete.unexpected.isEmpty())
+    }
+}
+
+private fun legacySearchDefinition() = comparisonDefinition("1", ActionMatcher.of<LegacyFound>("found"), { state: LegacySearch -> Lookup(state.generation) }) { _, _ -> true }
+
+private fun currentSearchDefinition() =
+    comparisonDefinition("2", ActionMatcher.of<CurrentFound>("found"), { state: CurrentSearch -> Lookup(state.revision.toInt()) }) { state, action ->
+        state.revision == (action as CurrentFound).revision
+    }
+
 /** A checked version adapter and observation policy, separate from same-version strict replay. */
 internal fun versionComparisonFixture(): VersionFixtureReport {
-    val old =
-        comparisonDefinition("1", ActionMatcher.of<LegacyFound>("found"), { state: LegacySearch -> Lookup(state.generation) }) { _, _ -> true }
-    val current =
-        comparisonDefinition("2", ActionMatcher.of<CurrentFound>("found"), { state: CurrentSearch -> Lookup(state.revision.toInt()) }) { state, action ->
-            state.revision == (action as CurrentFound).revision
-        }
+    val old = legacySearchDefinition()
+    val current = currentSearchDefinition()
     val initialRevision = 2
     val stale = ReplyScript(1, MachineTime(350.milliseconds))
     val before = old.executeVersion(LegacySearch(initialRevision), LegacySearch::generation, listOf(stale)) { LegacyFound(it.revision) }
@@ -249,10 +263,7 @@ internal fun versionComparisonFixture(): VersionFixtureReport {
     check(freshBefore.last() == VersionFrame.Observed(accepted))
     check(freshAfter.last() == VersionFrame.Observed(accepted))
     check(compareVersions(2, freshBefore, freshAfter, setOf(change)) == VersionComparison(emptyList(), emptyList(), emptyList()))
-    for ((oldTrace, newTrace) in listOf(before.take(1) to after, before to after.take(1), before.take(1) to after.take(1))) {
-        val incomplete = compareVersions(2, oldTrace, newTrace, setOf(change))
-        check(incomplete.missing == listOf(1) && incomplete.approved.isEmpty() && incomplete.unexpected.isEmpty())
-    }
+    verifyIncompleteTraces(before, after, change)
     val candidateObservations =
         listOf(
             "actron-search-observations/v1",
