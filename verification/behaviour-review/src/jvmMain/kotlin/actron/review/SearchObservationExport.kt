@@ -6,7 +6,7 @@ import java.io.File
 internal object SearchObservationExport {
     @JvmStatic
     fun main(args: Array<String>) {
-        val output = File(args.single()).absoluteFile
+        val output: File = checkNotNull(File(args.single()).absoluteFile)
         checkNotNull(output.parentFile).mkdirs()
         output.writeText(standaloneSearchObservations())
     }

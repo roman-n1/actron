@@ -221,7 +221,16 @@ private val currentSearchReply = staleSearchReply.copy(revision = SEARCH_REVISIO
 private data class CurrentSearchRun(
     val stale: List<VersionFrame>,
     val fresh: List<VersionFrame>,
-)
+) {
+    fun encode(): String {
+        val rows =
+            listOf(
+                "actron-search-observations/v1",
+                "scenario\tstep\ttime-ms\tinput\tactive\tdomain-revision\toutcome\tcommands\tpending-timers-ms\tguards",
+            ) + observedRows("stale-reply", staleSearchReply, stale) + observedRows("current-reply", currentSearchReply, fresh)
+        return rows.joinToString("\n", postfix = "\n")
+    }
+}
 
 private fun runCurrentSearchFixture(): CurrentSearchRun {
     val machine = currentSearchDefinition()
@@ -232,17 +241,8 @@ private fun runCurrentSearchFixture(): CurrentSearchRun {
     return CurrentSearchRun(run(staleSearchReply), run(currentSearchReply))
 }
 
-private fun encodeCurrentSearchObservations(run: CurrentSearchRun): String {
-    val rows =
-        listOf(
-            "actron-search-observations/v1",
-            "scenario\tstep\ttime-ms\tinput\tactive\tdomain-revision\toutcome\tcommands\tpending-timers-ms\tguards",
-        ) + observedRows("stale-reply", staleSearchReply, run.stale) + observedRows("current-reply", currentSearchReply, run.fresh)
-    return rows.joinToString("\n", postfix = "\n")
-}
-
 /** Reports observed decisions even when the calibration's expected outcomes no longer hold. */
-internal fun standaloneSearchObservations(): String = encodeCurrentSearchObservations(runCurrentSearchFixture())
+internal fun standaloneSearchObservations(): String = runCurrentSearchFixture().encode()
 
 /** A checked version adapter and observation policy, separate from same-version strict replay. */
 internal fun versionComparisonFixture(): VersionFixtureReport {
@@ -296,6 +296,6 @@ internal fun versionComparisonFixture(): VersionFixtureReport {
     verifyIncompleteTraces(before, after, change)
     return VersionFixtureReport(
         "Definition 1 → 2: Found(revision=1) at ${stale.at} is the first difference; missing replies remain incomplete.\n",
-        encodeCurrentSearchObservations(current),
+        current.encode(),
     )
 }
