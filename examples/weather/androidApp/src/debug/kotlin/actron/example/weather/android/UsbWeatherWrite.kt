@@ -1,15 +1,13 @@
 package actron.example.weather.android
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.DataOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.Socket
-import kotlin.coroutines.resume
+import java.nio.ByteBuffer
+import java.nio.channels.SocketChannel
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
@@ -45,33 +43,28 @@ internal suspend fun writeUsbWeather(
         }
     if (proof.size != PROOF_BYTES || Base64.UrlSafe.encode(proof).trimEnd('=') != encoded) return UsbWeatherWrite.InvalidCode
     return withTimeoutOrNull(8.seconds) {
-        withContext(Dispatchers.IO) { writeOnce(port, proof, frozenRecording) }
+        runInterruptible(Dispatchers.IO) { writeOnce(port, proof, frozenRecording) }
     } ?: UsbWeatherWrite.Unavailable
 }
 
-private suspend fun writeOnce(
+private fun writeOnce(
     port: Int,
     proof: ByteArray,
     bytes: ByteArray,
 ): UsbWeatherWrite =
-    suspendCancellableCoroutine { continuation ->
-        val socket = Socket()
-        continuation.invokeOnCancellation { runCatching { socket.close() } }
-        val result =
-            try {
-                socket.use {
-                    val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
-                    socket.connect(InetSocketAddress(loopback, port), 2_000)
-                    val output = DataOutputStream(socket.getOutputStream())
-                    output.write(proof)
-                    output.writeInt(bytes.size)
-                    output.write(bytes)
-                    output.flush()
-                    socket.shutdownOutput()
-                }
-                UsbWeatherWrite.Written
-            } catch (_: IOException) {
-                UsbWeatherWrite.Unavailable
-            }
-        continuation.resume(result)
+    try {
+        val socket: SocketChannel = SocketChannel.open()
+        socket.use {
+            val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+            socket.connect(InetSocketAddress(loopback, port))
+            val frame: ByteBuffer = ByteBuffer.allocate(proof.size + Int.SIZE_BYTES + bytes.size)
+            frame.put(proof)
+            frame.putInt(bytes.size)
+            frame.put(bytes)
+            frame.flip()
+            while (frame.hasRemaining()) socket.write(frame)
+        }
+        UsbWeatherWrite.Written
+    } catch (_: IOException) {
+        UsbWeatherWrite.Unavailable
     }
