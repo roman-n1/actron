@@ -22,6 +22,7 @@ class CitySearchSplitEditorProviderTest : BasePlatformTestCase() {
             assertEquals(source, editor.textEditor.file)
             assertEquals("fun sample() = Unit", editor.editor.document.text)
             assertEquals("City Search graph", editor.previewEditor.name)
+            assertNotNull(editor.component)
             assertEquals(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW, editor.getLayout())
         } finally {
             provider.disposeEditor(editor)

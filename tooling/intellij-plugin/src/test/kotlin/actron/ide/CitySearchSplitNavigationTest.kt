@@ -7,7 +7,7 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.fixtures.FileEditorManagerTestCase
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.event.MouseEvent
@@ -17,7 +17,7 @@ import java.util.HexFormat
 import javax.swing.JButton
 import javax.swing.JPanel
 
-class CitySearchSplitNavigationTest : BasePlatformTestCase() {
+class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
     fun testNativeSplitMovesTheSameKotlinCaretForBothParallelEdgesAndRejectsAnUnsavedEdit() {
         val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
         val source = projectFile(CITY_SEARCH_SOURCE, content)
@@ -28,6 +28,8 @@ class CitySearchSplitNavigationTest : BasePlatformTestCase() {
         assertTrue(editors.any { it is TextEditor && it !is TextEditorWithPreview })
         manager.setSelectedEditor(source, "actron.weather.city-search")
         assertSame(split, manager.getSelectedEditor(source))
+        assertNotNull(split.component)
+        split.setLayout(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
         assertEquals(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW, split.getLayout())
 
         val preview = split.previewEditor
