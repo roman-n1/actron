@@ -1,0 +1,56 @@
+name: Aurora emulator boot probe
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/aurora-emulator-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  aurora-emulator-x64:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-aurora-qt-smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Boot the official Aurora emulator and verify the guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/aurora-emulator-5.2.1.200"
+          mkdir -p "$work/dist"
+          cd "$work"
+          df -h .
+          free -m
+          test "$(uname -m)" = x86_64
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          archive='standalone-emulator-5.2.1.200-linux-x86_64.7z'
+          curl -fL --connect-timeout 15 --max-time 480 --retry 1 \
+            -o "$archive" "https://sdk-repo.omprussia.ru/sdk/installers/5.2.1/5.2.1.200-release/AuroraEmulator/$archive"
+          printf '%s  %s\n' 33c55d3d40488b246f9ac07a184548ad "$archive" | md5sum -c
+          7z x -bd -bb0 -o"$work/dist" "$archive" >/dev/null
+          find "$work/dist" -maxdepth 4 -type d | head -80
+          mapfile -t adts < <(find "$work/dist" -type f -name adt -perm -u=x)
+          mapfile -t guests < <(find "$work/dist" -type d -name DefaultEmulator)
+          test "${#adts[@]}" -eq 1
+          test "${#guests[@]}" -eq 1
+          adt="${adts[0]}"
+          guest="${guests[0]}"
+          export HOME="$work/home"
+          mkdir -p "$HOME"
+          timeout 25 "$adt" emulator add actron-boot-probe "$guest"
+          trap 'timeout 25 "$adt" emulator stop --device actron-boot-probe || true' EXIT
+          timeout 90 "$adt" emulator start --device actron-boot-probe --headless
+          for i in {1..20}; do
+            if timeout 8 "$adt" device exec --device actron-boot-probe -- uname -m >guest-arch.txt 2>guest-error.txt; then
+              cat guest-arch.txt
+              grep -Fx x86_64 guest-arch.txt
+              timeout 8 "$adt" device exec --device actron-boot-probe -- cat /etc/os-release
+              exit 0
+            fi
+            sleep 5
+          done
+          cat guest-error.txt >&2
+          exit 1
