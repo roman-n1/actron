@@ -91,6 +91,7 @@ jobs:
             tesseract "$work/screens/$name.png" stdout --psm 11 >"$work/screens/$name.txt" 2>/dev/null
           }
           declined=false
+          safe_preview=false
           for i in {1..17}; do
             kill -0 "$ide"
             capture 01-project
@@ -100,24 +101,56 @@ jobs:
               # This is the observed negative button in the pinned 1600x1000 VM.
               xdotool mousemove 826 632 click 1
               declined=true
+            elif ! $safe_preview && grep -qi 'open project.*project' "$work/screens/01-project.txt" &&
+                grep -qi 'project in the safe mode' "$work/screens/01-project.txt"; then
+              cp "$work/screens/01-project.png" "$work/screens/00-project-safe-preview.png"
+              # Open only this disposable source in the IDE's observed Safe Mode.
+              xdotool mousemove 906 568 click 1
+              safe_preview=true
             elif xdotool search --onlyvisible --name 'project' >"$work/screens/windows.txt" 2>/dev/null; then
               break
             fi
             sleep 3
           done
           capture 01-project
-          if grep -qiE 'Welcome to Android Studio|Trust.*project|license agreement|Setup Wizard|Data Sharing' "$work/screens/01-project.txt"; then
+          if grep -qiE 'Welcome to Android Studio|[Tt].st.*[Oo]pen [Pp]roject|license agreement|Setup Wizard|Data Sharing' "$work/screens/01-project.txt"; then
             echo 'Android Studio did not open the project. See window evidence.'
             exit 1
           fi
           timeout 25s "$work/android-studio/bin/studio.sh" --line 151 "$work/project/$ACTRON_SMOKE_SOURCE" >"$work/screens/open-file.log" 2>&1
-          for i in {1..5}; do
+          file_open=false
+          for i in {1..7}; do
             sleep 2
             capture 02-weather-editor
-            if grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"; then exit 0; fi
+            if grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"; then file_open=true; break; fi
           done
-          echo 'The actual Weather source was not visible. See window evidence.'
-          exit 1
+          $file_open || { echo 'The actual Weather source was not visible. See window evidence.'; exit 1; }
+          click_word() {
+            local name="$1" word="$2" minimum_y="$3"
+            tesseract "$work/screens/$name.png" stdout --psm 11 tsv 2>/dev/null >"$work/screens/$name.tsv"
+            local point
+            point=$(python3 - "$work/screens/$name.tsv" "$word" "$minimum_y" <<'PY'
+          import csv, sys
+          path, token, minimum_y = sys.argv[1:]
+          with open(path, newline="") as stream:
+              matches = [r for r in csv.DictReader(stream, delimiter="\t")
+                         if r.get("text") == token and int(r["top"]) >= int(minimum_y)]
+          if len(matches) != 1:
+              sys.exit(f"Expected one visible {token!r} button or tab, found {len(matches)}")
+          row = matches[0]
+          print(int(row["left"]) + int(row["width"]) // 2, int(row["top"]) + int(row["height"]) // 2)
+          PY
+            ) || return 1
+            read -r x y <<< "$point"
+            xdotool mousemove "$x" "$y" click 1
+          }
+          click_word 02-weather-editor Actron 690
+          sleep 2
+          capture 03-actron-split
+          click_word 03-actron-split Refresh 0
+          sleep 2
+          capture 04-city-search-graph
+          grep -qi 'Double-click an unambiguous transition' "$work/screens/04-city-search-graph.txt"
           BASH
       - name: Upload ordinary Android Studio window evidence
         if: always()
