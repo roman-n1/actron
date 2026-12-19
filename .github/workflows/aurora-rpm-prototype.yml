@@ -66,7 +66,8 @@ jobs:
           COROUTINES_KLIB="$deps/coroutines.klib" \
           ATOMICFU_KLIB="$deps/atomicfu.klib" \
           bash verification/native-host/compile.sh linux_arm64
-      - name: Package with Aurora Build Tools
+      # Use only the vendor's public development signing pair bundled with the SDK.
+      - name: Package and sign for the emulator with Aurora Build Tools
         shell: bash
         run: |
           set -euo pipefail
@@ -78,10 +79,10 @@ jobs:
           docker pull --platform linux/amd64 "$image"
           docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -v "$sample:/sources" -w /sources "$image" \
-            /usr/bin/bash -euc 'apptool build --arm64 --nosign --noval; shopt -s nullglob; pkgs=(RPMS/io.github.romann1.ActronSmoke-[0-9]*.aarch64.rpm); test "${#pkgs[@]}" -eq 1; apptool validate -p regular "${pkgs[0]}"'
+            /usr/bin/bash -euc 'apptool build --arm64 --noval; shopt -s nullglob; pkgs=(RPMS/io.github.romann1.ActronSmoke-[0-9]*.aarch64.rpm); test "${#pkgs[@]}" -eq 1; apptool validate -p regular "${pkgs[0]}"'
       - uses: actions/upload-artifact@v4
         with:
-          name: aurora-actron-arm64-unsigned-rpm
+          name: aurora-actron-arm64-emulator-rpm
           path: ${{ runner.temp }}/aurora-smoke-package/RPMS/io.github.romann1.ActronSmoke-[0-9]*.aarch64.rpm
           if-no-files-found: error
           retention-days: 7
