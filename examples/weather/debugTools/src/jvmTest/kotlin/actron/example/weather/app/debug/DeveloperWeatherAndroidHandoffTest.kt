@@ -127,7 +127,7 @@ class DeveloperWeatherAndroidHandoffTest {
 
     /** Do not echo test arguments, ephemeral pairing material, or device hierarchies. */
     private fun adb(vararg args: String): String {
-        val log = File.createTempFile("weather-usb-adb", ".log")
+        val log: File = File.createTempFile("weather-usb-adb", ".log")
         try {
             val process: Process = ProcessBuilder(listOf("adb") + args).redirectErrorStream(true).redirectOutput(log).start()
             if (!process.waitFor(75, TimeUnit.SECONDS)) {
