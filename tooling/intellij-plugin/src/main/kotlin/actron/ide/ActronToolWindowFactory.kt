@@ -15,14 +15,6 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.*
 
-private sealed interface ExportSelection {
-    data object AwaitingExport : ExportSelection
-
-    data class Opened(
-        val file: JsonFile,
-    ) : ExportSelection
-}
-
 class ActronToolWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(
         project: Project,
@@ -33,16 +25,28 @@ class ActronToolWindowFactory : ToolWindowFactory {
         val diagram = DiagramPanel()
         val rows = DefaultListModel<String>()
         val list: JList<String> = JList(rows)
-        var selection: ExportSelection = ExportSelection.AwaitingExport
+        var selection: RenderedModel = RenderedModel.Awaiting
         var keys = emptyList<String>()
+
+        fun withCurrentModel(accept: (JsonFile) -> Unit) {
+            val opened = selection as? RenderedModel.Open ?: return
+            if (!opened.withCurrent(accept)) status.text = "The exported model changed. Refresh before navigating or finding usages."
+        }
 
         fun navigate(key: String) {
             ReadAction.run<RuntimeException> {
-                val opened = selection as? ExportSelection.Opened ?: return@run
-                if (!ActronModel.source(project, opened.file, key) { it.navigate(true) }) {
-                    for (declaration in ActronModel.declarations(opened.file, key)) {
+                withCurrentModel { opened ->
+                    val outcome = ActronModel.source(project, opened, key) { it.navigate(true) }
+                    status.text =
+                        when (outcome) {
+                            SourceNavigation.Opened -> "Opened the verified source location."
+                            SourceNavigation.Unmapped -> "No source location recorded; showing the model declaration."
+                            SourceNavigation.Unverified -> "Source location is unverified; showing the model declaration."
+                            SourceNavigation.Stale -> "Source location is stale or invalid; showing the model declaration."
+                        }
+                    if (outcome != SourceNavigation.Opened) {
+                        val declaration = ActronModel.declarations(opened, key).singleOrNull() ?: return@withCurrentModel
                         OpenFileDescriptor(project, declaration.containingFile.virtualFile, declaration.textOffset).navigate(true)
-                        break
                     }
                 }
             }
@@ -51,7 +55,7 @@ class ActronToolWindowFactory : ToolWindowFactory {
             JButton("Refresh").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     ReadAction.run<RuntimeException> {
-                        selection = ExportSelection.AwaitingExport
+                        selection = RenderedModel.Awaiting
                         status.text = "Select a format-1 .actron.json export."
                         diagram.load(emptyList(), emptyList(), emptySet(), ::navigate)
                         rows.clear()
@@ -64,7 +68,11 @@ class ActronToolWindowFactory : ToolWindowFactory {
                                 .firstOrNull { it.name.endsWith(".actron.json") } ?: return@run
                         val file = PsiManager.getInstance(project).findFile(virtual) as? JsonFile ?: return@run
                         ActronModel.withModel(file) { model ->
-                            selection = ExportSelection.Opened(file)
+                            selection = RenderedModel.capture(file)
+                            if (selection == RenderedModel.Awaiting) {
+                                status.text = "Refresh again after the model changes are committed by the IDE."
+                                return@withModel
+                            }
                             val nodes =
                                 buildList<String> {
                                     for (entry in ActronModel.objects(model, "states")) ActronModel.text(entry, "id") { add(it) }
@@ -103,11 +111,12 @@ class ActronToolWindowFactory : ToolWindowFactory {
             JButton("Find usages").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     val key = keys.getOrNull(list.selectedIndex) ?: return@addActionListener
-                    val opened = selection as? ExportSelection.Opened ?: return@addActionListener
-                    for (declaration in ActronModel.declarations(opened.file, key)) {
-                        FindManager.getInstance(project).findUsages(declaration)
-                        break
+                    val declarations = mutableListOf<JsonStringLiteral>()
+                    ReadAction.run<RuntimeException> {
+                        withCurrentModel { declarations.addAll(ActronModel.declarations(it, key)) }
                     }
+                    val declaration = declarations.singleOrNull() ?: return@addActionListener
+                    FindManager.getInstance(project).findUsages(declaration)
                 }
             }
         list.addMouseListener(
