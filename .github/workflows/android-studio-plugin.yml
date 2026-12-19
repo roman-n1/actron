@@ -46,7 +46,9 @@ jobs:
           print(product["name"], product["buildNumber"])
           PY
       - name: Build and test against Android Studio
-        run: ./gradlew -p tooling/intellij-plugin "-Pactron.ide.path=$RUNNER_TEMP/android-studio" buildPlugin test --console=plain
+        run: |
+          ./gradlew -p tooling/intellij-plugin "-Pactron.ide.path=$RUNNER_TEMP/android-studio" \
+            "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8" --max-workers=2 buildPlugin test --console=plain
       - name: Upload Android Studio plugin test results
         if: always()
         uses: actions/upload-artifact@v4
