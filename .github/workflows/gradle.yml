@@ -110,6 +110,18 @@ jobs:
       - name: Build with Gradle
         shell: bash
         run: ./gradlew ${{ matrix.target }} ${{ matrix.gradle-options }}
+      - name: Exercise the Android-only forecast fault lab
+        if: matrix.target == 'testAndroidHostTest'
+        shell: bash
+        run: |
+          ./gradlew :weather:androidApp:testDebugUnitTest --tests '*ForecastFaultLabTest' --console=plain
+          ./gradlew :weather:androidApp:dependencies --configuration debugRuntimeClasspath --console=plain > "$RUNNER_TEMP/weather-debug-deps.txt"
+          ./gradlew :weather:androidApp:dependencies --configuration releaseRuntimeClasspath --console=plain > "$RUNNER_TEMP/weather-release-deps.txt"
+          grep -F ':weather:debugTools' "$RUNNER_TEMP/weather-debug-deps.txt"
+          if grep -F ':weather:debugTools' "$RUNNER_TEMP/weather-release-deps.txt"; then
+            echo "Weather release contains debug tools" >&2
+            exit 1
+          fi
       - name: Smoke-test the offline Weather simulator
         if: matrix.target == 'jvmTest'
         shell: bash
