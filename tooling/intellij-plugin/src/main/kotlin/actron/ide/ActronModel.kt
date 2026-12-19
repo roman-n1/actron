@@ -99,7 +99,7 @@ internal object ActronModel {
             val model = documents.getDocument(modelVirtual) ?: return@withRoot
             if (!PsiDocumentManager.getInstance(project).isCommitted(model)) return@withRoot
             val stamp = documents.getDocument(stampVirtual) ?: return@withRoot
-            val freshness = SourceFreshness.read(stamp, model) ?: return@withRoot
+            val freshness = SourceFreshness.read(stamp, model)
             text(source, "path") path@{ path ->
                 val line =
                     source
@@ -125,24 +125,29 @@ internal object ActronModel {
 }
 
 /** The canvas and its action IDs belong to one committed model document revision. */
-internal class RenderedModel private constructor(
-    private val file: JsonFile,
-    private val document: Document,
-    private val revision: Long,
-) {
-    fun current(): JsonFile? {
-        if (!file.isValid || document.modificationStamp != revision) return null
-        val documents = PsiDocumentManager.getInstance(file.project)
-        if (documents.getDocument(file) !== document || !documents.isCommitted(document)) return null
-        return file
+internal sealed interface RenderedModel {
+    data object Awaiting : RenderedModel
+
+    class Open(
+        private val file: JsonFile,
+        private val document: Document,
+        private val revision: Long,
+    ) : RenderedModel {
+        fun withCurrent(accept: (JsonFile) -> Unit): Boolean {
+            if (!file.isValid || document.modificationStamp != revision) return false
+            val documents = checkNotNull(PsiDocumentManager.getInstance(file.project))
+            if (documents.getDocument(file) !== document || !documents.isCommitted(document)) return false
+            accept(file)
+            return true
+        }
     }
 
     companion object {
-        fun capture(file: JsonFile): RenderedModel? {
-            val documents = PsiDocumentManager.getInstance(file.project)
-            val document = documents.getDocument(file) ?: return null
-            if (!documents.isCommitted(document)) return null
-            return RenderedModel(file, document, document.modificationStamp)
+        fun capture(file: JsonFile): RenderedModel {
+            val documents = checkNotNull(PsiDocumentManager.getInstance(file.project))
+            val document = documents.getDocument(file) ?: return Awaiting
+            if (!documents.isCommitted(document)) return Awaiting
+            return Open(file, document, document.modificationStamp)
         }
     }
 }

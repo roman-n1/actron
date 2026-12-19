@@ -25,31 +25,29 @@ class ActronToolWindowFactory : ToolWindowFactory {
         val diagram = DiagramPanel()
         val rows = DefaultListModel<String>()
         val list: JList<String> = JList(rows)
-        var selection: RenderedModel? = null
+        var selection: RenderedModel = RenderedModel.Awaiting
         var keys = emptyList<String>()
 
-        fun currentModel(): JsonFile? {
-            val opened = selection ?: return null
-            return opened.current() ?: run {
-                status.text = "The exported model changed. Refresh before navigating or finding usages."
-                null
-            }
+        fun withCurrentModel(accept: (JsonFile) -> Unit) {
+            val opened = selection as? RenderedModel.Open ?: return
+            if (!opened.withCurrent(accept)) status.text = "The exported model changed. Refresh before navigating or finding usages."
         }
 
         fun navigate(key: String) {
             ReadAction.run<RuntimeException> {
-                val opened = currentModel() ?: return@run
-                val outcome = ActronModel.source(project, opened, key) { it.navigate(true) }
-                status.text =
-                    when (outcome) {
-                        SourceNavigation.Opened -> "Opened the verified source location."
-                        SourceNavigation.Unmapped -> "No source location recorded; showing the model declaration."
-                        SourceNavigation.Unverified -> "Source location is unverified; showing the model declaration."
-                        SourceNavigation.Stale -> "Source location is stale or invalid; showing the model declaration."
+                withCurrentModel { opened ->
+                    val outcome = ActronModel.source(project, opened, key) { it.navigate(true) }
+                    status.text =
+                        when (outcome) {
+                            SourceNavigation.Opened -> "Opened the verified source location."
+                            SourceNavigation.Unmapped -> "No source location recorded; showing the model declaration."
+                            SourceNavigation.Unverified -> "Source location is unverified; showing the model declaration."
+                            SourceNavigation.Stale -> "Source location is stale or invalid; showing the model declaration."
+                        }
+                    if (outcome != SourceNavigation.Opened) {
+                        val declaration = ActronModel.declarations(opened, key).singleOrNull() ?: return@withCurrentModel
+                        OpenFileDescriptor(project, declaration.containingFile.virtualFile, declaration.textOffset).navigate(true)
                     }
-                if (outcome != SourceNavigation.Opened) {
-                    val declaration = ActronModel.declarations(opened, key).singleOrNull() ?: return@run
-                    OpenFileDescriptor(project, declaration.containingFile.virtualFile, declaration.textOffset).navigate(true)
                 }
             }
         }
@@ -57,7 +55,7 @@ class ActronToolWindowFactory : ToolWindowFactory {
             JButton("Refresh").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     ReadAction.run<RuntimeException> {
-                        selection = null
+                        selection = RenderedModel.Awaiting
                         status.text = "Select a format-1 .actron.json export."
                         diagram.load(emptyList(), emptyList(), emptySet(), ::navigate)
                         rows.clear()
@@ -70,7 +68,8 @@ class ActronToolWindowFactory : ToolWindowFactory {
                                 .firstOrNull { it.name.endsWith(".actron.json") } ?: return@run
                         val file = PsiManager.getInstance(project).findFile(virtual) as? JsonFile ?: return@run
                         ActronModel.withModel(file) { model ->
-                            selection = RenderedModel.capture(file) ?: run {
+                            selection = RenderedModel.capture(file)
+                            if (selection == RenderedModel.Awaiting) {
                                 status.text = "Refresh again after the model changes are committed by the IDE."
                                 return@withModel
                             }
@@ -112,10 +111,11 @@ class ActronToolWindowFactory : ToolWindowFactory {
             JButton("Find usages").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     val key = keys.getOrNull(list.selectedIndex) ?: return@addActionListener
-                    val declaration =
-                        ReadAction.compute<JsonStringLiteral?, RuntimeException> {
-                            currentModel()?.let { ActronModel.declarations(it, key).singleOrNull() }
-                        } ?: return@addActionListener
+                    val declarations =
+                        ReadAction.compute<List<JsonStringLiteral>, RuntimeException> {
+                            buildList { withCurrentModel { addAll(ActronModel.declarations(it, key)) } }
+                        }
+                    val declaration = declarations.singleOrNull() ?: return@addActionListener
                     FindManager.getInstance(project).findUsages(declaration)
                 }
             }

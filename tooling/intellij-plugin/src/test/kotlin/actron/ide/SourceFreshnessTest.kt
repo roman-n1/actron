@@ -19,7 +19,7 @@ class SourceFreshnessTest : BasePlatformTestCase() {
         val document = myFixture.editor.document
         val model = EditorFactory.getInstance().createDocument(modelText)
         val stamp = EditorFactory.getInstance().createDocument(sidecar())
-        val freshness = checkNotNull(SourceFreshness.read(stamp, model))
+        val freshness = SourceFreshness.read(stamp, model)
         assertTrue(freshness.contains(path, document, 1))
         assertTrue(freshness.contains(path, document, 2))
 
@@ -65,18 +65,18 @@ class SourceFreshnessTest : BasePlatformTestCase() {
               {"id":"transition:1","source":"idle","target":"loading","trigger":"ChangeQuery"}]}}
             """.trimIndent()
         val file = myFixture.configureByText("parallel.actron.json", original) as JsonFile
-        val context = checkNotNull(RenderedModel.capture(file))
+        val context = RenderedModel.capture(file) as RenderedModel.Open
         val document = myFixture.editor.document
-        assertEquals(listOf("Retry", "ChangeQuery"), displayedTriggers(checkNotNull(context.current())))
+        assertTrue(context.withCurrent { assertEquals(listOf("Retry", "ChangeQuery"), displayedTriggers(it)) })
 
         val reordered = original.replace("Retry", "TemporaryName").replace("ChangeQuery", "Retry").replace("TemporaryName", "ChangeQuery")
         WriteCommandAction.runWriteCommandAction(project) { document.setText(reordered) }
-        assertNull(context.current())
+        assertFalse(context.withCurrent { error("Old transition IDs are stale") })
         PsiDocumentManager.getInstance(project).commitDocument(document)
-        assertNull(context.current())
+        assertFalse(context.withCurrent { error("Old transition IDs are stale") })
 
-        val refreshed = checkNotNull(RenderedModel.capture(file))
-        assertEquals(listOf("ChangeQuery", "Retry"), displayedTriggers(checkNotNull(refreshed.current())))
+        val refreshed = RenderedModel.capture(file) as RenderedModel.Open
+        assertTrue(refreshed.withCurrent { assertEquals(listOf("ChangeQuery", "Retry"), displayedTriggers(it)) })
         assertEquals("transition:1", ActronModel.declarations(file, "transition:1").single().value)
     }
 
@@ -93,8 +93,9 @@ class SourceFreshnessTest : BasePlatformTestCase() {
         val editors = EditorFactory.getInstance()
         val model = editors.createDocument(modelText)
         val otherModel = editors.createDocument("$modelText ")
-        assertNull(SourceFreshness.read(editors.createDocument(sidecar()), otherModel))
-        assertNull(SourceFreshness.read(editors.createDocument(sidecar() + "$path\t${digest(content)}\n"), model))
+        val source = editors.createDocument(content)
+        assertFalse(SourceFreshness.read(editors.createDocument(sidecar()), otherModel).contains(path, source, 1))
+        assertFalse(SourceFreshness.read(editors.createDocument(sidecar() + "$path\t${digest(content)}\n"), model).contains(path, source, 1))
     }
 
     private fun sidecar() = "actron-source-map-v1\n${digest(modelText)}\n$path\t${digest(content)}\n"

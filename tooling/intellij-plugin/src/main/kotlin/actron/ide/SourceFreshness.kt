@@ -25,26 +25,28 @@ internal class SourceFreshness private constructor(
     ): Boolean =
         line in 1..document.lineCount &&
             document.textLength <= MAX_TEXT_LENGTH &&
-            sourceDigests[path] == digest(document.immutableCharSequence.toString())
+            path in sourceDigests &&
+            sourceDigests.getValue(path) == digest(document.immutableCharSequence.toString())
 
     companion object {
+        private val invalid = SourceFreshness(emptyMap())
         private val hexDigest = Regex("[0-9a-f]{64}")
 
         fun read(
             stamp: Document,
             model: Document,
-        ): SourceFreshness? {
-            if (stamp.textLength > MAX_STAMP_LENGTH || model.textLength > MAX_TEXT_LENGTH) return null
+        ): SourceFreshness {
+            if (stamp.textLength > MAX_STAMP_LENGTH || model.textLength > MAX_TEXT_LENGTH) return invalid
             val lines =
                 stamp.immutableCharSequence
                     .lineSequence()
                     .toList()
                     .dropLastWhile(String::isEmpty)
-            if (lines.size < 3 || lines[0] != "actron-source-map-v1" || lines[1] != digest(model.immutableCharSequence.toString())) return null
+            if (lines.size < 3 || lines[0] != "actron-source-map-v1" || lines[1] != digest(model.immutableCharSequence.toString())) return invalid
             val sources = mutableMapOf<String, String>()
             for (record in lines.drop(2)) {
                 val parts = record.split('\t')
-                if (parts.size != 2 || parts[0].isBlank() || !hexDigest.matches(parts[1]) || sources.put(parts[0], parts[1]) != null) return null
+                if (parts.size != 2 || parts[0].isBlank() || !hexDigest.matches(parts[1]) || sources.put(parts[0], parts[1]) != null) return invalid
             }
             return SourceFreshness(sources)
         }
