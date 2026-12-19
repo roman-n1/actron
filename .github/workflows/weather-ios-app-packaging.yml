@@ -17,7 +17,8 @@ concurrency:
 jobs:
   weather-ios-app:
     name: Weather iOS Simulator app (${{ matrix.configuration }})
-    runs-on: macos-26
+    # Only compiling a simulator package, not running it on this host.
+    runs-on: ${{ matrix.configuration == 'Release' && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -37,7 +38,7 @@ jobs:
       - uses: actions/cache/restore@v5
         with:
           path: ~/.konan
-          key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
       - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true
@@ -59,9 +60,9 @@ jobs:
           )
           xcodebuild "${args[@]}" -showBuildSettings -json > "$RUNNER_TEMP/weather-ios-build-settings.json"
           if [[ "$CONFIGURATION_NAME" == Release ]]; then
-            # The optimized native linker exhausted the default 2 GiB Gradle daemon.
-            # Give this job more compiler heap while limiting simultaneous work.
-            export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false"
+            # The optimized native linker exhausted the 4 GiB daemon on the 7 GiB runner.
+            # This host has 14 GiB and still cross-builds the exact arm64 simulator target.
+            export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.jvmargs=-Xmx8g -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false"
           fi
           xcodebuild "${args[@]}" build | tee "$evidence/build.txt"
           python3 - "$RUNNER_TEMP/weather-ios-build-settings.json" <<'PY' | tee "$evidence/package.json"
