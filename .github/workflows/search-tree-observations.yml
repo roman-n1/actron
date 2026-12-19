@@ -1,0 +1,109 @@
+name: Search fixture across Git trees
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/search-tree-observations.yml'
+      - 'scripts/compare_search_observations.py'
+      - 'scripts/test_compare_search_observations.py'
+      - 'verification/behaviour-review/**'
+      - 'actron-statechart/**'
+      - 'actron-test/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    name: Build search observations (${{ matrix.side }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [before, after]
+    env:
+      OBSERVATION_SHA: ${{ matrix.side == 'before' && github.event.pull_request.base.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.OBSERVATION_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Record actual checkout and execute the fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$OBSERVATION_SHA"
+          tree=$(git show --no-patch --format=%T HEAD)
+          directory="$RUNNER_TEMP/actron-observations"
+          mkdir -p "$directory"
+          printf '%s\n%s\n' "$actual" "$tree" > "$directory/provenance"
+          emitter=verification/behaviour-review/src/jvmMain/kotlin/actron/review/SearchObservationExport.kt
+          if [[ -f "$emitter" ]]; then
+            ./gradlew :behaviour-review:exportSearchObservations
+            cp verification/behaviour-review/build/search-observation-export/search-observations.tsv "$directory/"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-observations-${{ matrix.side }}
+          path: ${{ runner.temp }}/actron-observations
+          if-no-files-found: error
+  compare:
+    name: Compare exact built trees
+    needs: observe
+    runs-on: ubuntu-latest
+    env:
+      BEFORE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+      AFTER_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.AFTER_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: search-observations-*
+          path: ${{ runner.temp }}/actron-compare
+      - name: Verify comparator conditions
+        run: python3 -m unittest discover -s scripts -p 'test_compare_search_observations.py'
+      - name: Verify provenance and publish stable differences
+        shell: bash
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/actron-compare"
+          before="$directory/search-observations-before"
+          after="$directory/search-observations-after"
+          test "$(git rev-parse HEAD)" = "$AFTER_SHA"
+          for side in before after; do
+            if [[ "$side" = before ]]; then
+              expected="$BEFORE_SHA"
+            else
+              expected="$AFTER_SHA"
+            fi
+            tree=$(git show --no-patch --format=%T "$expected")
+            printf '%s\n%s\n' "$expected" "$tree" | cmp - "$directory/search-observations-$side/provenance"
+          done
+          status=0
+          python3 scripts/compare_search_observations.py "$before/search-observations.tsv" "$after/search-observations.tsv" > "$directory/report.json" || status=$?
+          if [[ "$status" != 0 && "$status" != 2 ]]; then
+            exit "$status"
+          fi
+          {
+            printf '### Actron fixture on two checked Git trees\n\n'
+            printf 'Base: `%s`\n\nCandidate: `%s`\n\n' "$BEFORE_SHA" "$AFTER_SHA"
+            printf '```json\n'
+            cat "$directory/report.json"
+            printf '\n```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-observations-comparison
+          path: ${{ runner.temp }}/actron-compare
+          if-no-files-found: error
