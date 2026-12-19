@@ -59,6 +59,9 @@ with open(sys.argv[1], "rb") as apk:
         digest.update(block)
 print(digest.hexdigest())
 PY
+  if [[ "$mode" == plain && "$fixture" == off ]]; then
+    bash scripts/verify-weather-usb-packaging.sh "$app/build/outputs/apk/debug/androidApp-debug.apk" "$apk"
+  fi
   if [[ "$mode" == minified ]]; then
     cp "$mapping" "$evidence/mapping.txt"
     python3 - "$evidence/mapping.txt" "$fixture" <<'PY' | tee "$evidence/renamed-classes.txt"
