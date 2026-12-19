@@ -9,8 +9,11 @@ import actron.example.weather.debug.resources.o_k
 import actron.example.weather.debug.resources.recording_error
 import actron.example.weather.debug.resources.redacted_share
 import actron.example.weather.debug.resources.redacted_share_notice
+import actron.example.weather.debug.resources.redacted_share_status
 import actron.example.weather.debug.resources.save_redacted_share
 import actron.example.weather.debug.resources.select_recording
+import actron.example.weather.debug.resources.usb_share_unavailable
+import actron.example.weather.debug.resources.usb_share_written
 import actron.example.weather.feature.cities.presentation.*
 import actron.example.weather.feature.weather.presentation.*
 import actron.timetravel.*
@@ -23,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 class ImportedWeatherRecording(
@@ -37,6 +41,14 @@ class ImportedWeatherRecording(
                 .firstOrNull()
                 ?.let(::select)
         }
+}
+
+internal sealed interface WeatherShareNotice {
+    data object Hidden : WeatherShareNotice
+
+    data class Finished(
+        val result: WeatherShareDelivery,
+    ) : WeatherShareNotice
 }
 
 internal sealed interface WeatherSharePreview {
@@ -57,6 +69,9 @@ class WeatherRecordingViewer {
     var busy: Boolean by mutableStateOf(false)
         private set
 
+    internal var shareNotice: WeatherShareNotice by mutableStateOf(WeatherShareNotice.Hidden)
+        private set
+
     internal var sharePreview: WeatherSharePreview by mutableStateOf(WeatherSharePreview.Closed)
         private set
 
@@ -68,7 +83,12 @@ class WeatherRecordingViewer {
         message = ""
     }
 
+    internal fun dismissShareNotice() {
+        shareNotice = WeatherShareNotice.Hidden
+    }
+
     fun close() {
+        dismissShareNotice()
         generation++
         busy = false
         imported = emptyList()
@@ -127,6 +147,23 @@ class WeatherRecordingViewer {
         sharePreview = WeatherSharePreview.Closed
     }
 
+    internal suspend fun sendPrepared(
+        expected: PreparedWeatherShare,
+        sender: WeatherShareSender,
+    ) {
+        val preview = sharePreview
+        if (busy || preview !is WeatherSharePreview.Open || preview.prepared !== expected) return
+        busy = true
+        cancelShare()
+        val requestGeneration = generation
+        try {
+            val result = sender.write(expected.bytes())
+            if (generation == requestGeneration) shareNotice = WeatherShareNotice.Finished(result)
+        } finally {
+            if (generation == requestGeneration) busy = false
+        }
+    }
+
     fun save(files: HistoryFiles) {
         if (busy) return
         val preview = sharePreview
@@ -171,7 +208,9 @@ internal fun RowScope.RecordingActions(
     viewer: WeatherRecordingViewer,
     files: HistoryFiles,
     history: WeatherHistory,
+    shareExtra: WeatherShareExtra,
 ) {
+    val scope = rememberCoroutineScope()
     TextButton({ viewer.open(files) }, enabled = viewer.canAccessFiles, modifier = Modifier.testTag("recording-open")) {
         FileDirectionIcon(importing = true)
         Spacer(Modifier.width(4.dp))
@@ -186,8 +225,19 @@ internal fun RowScope.RecordingActions(
         TextButton({ viewer.close() }, modifier = Modifier.testTag("recording-close")) { Text(stringResource(resource = Res.string.back_to_session)) }
     }
     when (val preview = viewer.sharePreview) {
-        WeatherSharePreview.Closed -> Unit
-        is WeatherSharePreview.Open -> WeatherSharePreviewDialog(preview.prepared, files, viewer)
+        WeatherSharePreview.Closed -> {
+            Unit
+        }
+
+        is WeatherSharePreview.Open -> {
+            WeatherSharePreviewDialog(preview.prepared, files, viewer) {
+                shareExtra { sender -> scope.launch { viewer.sendPrepared(preview.prepared, sender) } }
+            }
+        }
+    }
+    when (val notice = viewer.shareNotice) {
+        WeatherShareNotice.Hidden -> Unit
+        is WeatherShareNotice.Finished -> WeatherShareNoticeDialog(notice.result, viewer::dismissShareNotice)
     }
     if (viewer.message.isNotEmpty()) {
         AlertDialog(
@@ -197,6 +247,24 @@ internal fun RowScope.RecordingActions(
             confirmButton = { TextButton(viewer::dismissMessage) { Text(stringResource(resource = Res.string.o_k)) } },
         )
     }
+}
+
+@Composable
+private fun WeatherShareNoticeDialog(
+    result: WeatherShareDelivery,
+    dismiss: () -> Unit,
+) {
+    val text =
+        when (result) {
+            WeatherShareDelivery.Written -> Res.string.usb_share_written
+            WeatherShareDelivery.Unavailable -> Res.string.usb_share_unavailable
+        }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(Res.string.redacted_share_status)) },
+        text = { Text(stringResource(text)) },
+        confirmButton = { TextButton(dismiss) { Text(stringResource(Res.string.o_k)) } },
+    )
 }
 
 @Composable
@@ -227,6 +295,7 @@ private fun WeatherSharePreviewDialog(
     prepared: PreparedWeatherShare,
     files: HistoryFiles,
     viewer: WeatherRecordingViewer,
+    shareExtra: @Composable () -> Unit,
 ) {
     val lines =
         remember(prepared) {
@@ -244,6 +313,7 @@ private fun WeatherSharePreviewDialog(
                 LazyColumn(Modifier.heightIn(max = 300.dp).testTag("recording-share-preview")) {
                     items(lines) { line -> Text(line, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
                 }
+                shareExtra()
             }
         },
         confirmButton = {

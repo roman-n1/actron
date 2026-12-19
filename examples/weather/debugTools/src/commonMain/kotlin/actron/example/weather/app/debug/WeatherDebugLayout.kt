@@ -26,6 +26,7 @@ fun WeatherDebugLayout(
     settings: WeatherSettings = remember { WeatherSettings() },
     viewer: WeatherRecordingViewer = remember { WeatherRecordingViewer() },
     settingsExtras: @Composable () -> Unit = {},
+    shareExtra: WeatherShareExtra = {},
     content: @Composable () -> Unit,
 ) {
     val visible by history.panelVisible.collectAsState()
@@ -54,7 +55,7 @@ fun WeatherDebugLayout(
                                     is SessionContinuation.Unavailable -> HistoryContinuation.Unavailable(point.reason)
                                 }
                             }, graph = { history.graph(it) }, actions = {
-                                RecordingActions(viewer, files, history)
+                                RecordingActions(viewer, files, history, shareExtra)
                                 WeatherCausalAction(history)
                             })
                         } else {
@@ -64,7 +65,7 @@ fun WeatherDebugLayout(
                                 Modifier.testTag("weather-causal-import-unavailable"),
                             )
                             // Display-only records have no executor checkpoint or continuation callback.
-                            key(imported) { HistoryRecordingPanel(imported.recording, imported.panel, Modifier.weight(1f), WeatherRecording::graph, actions = { RecordingActions(viewer, files, history) }) }
+                            key(imported) { HistoryRecordingPanel(imported.recording, imported.panel, Modifier.weight(1f), WeatherRecording::graph, actions = { RecordingActions(viewer, files, history, shareExtra) }) }
                         }
                     }
                 },

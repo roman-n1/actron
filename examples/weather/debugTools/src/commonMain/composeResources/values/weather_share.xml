@@ -3,4 +3,7 @@
     <string name="redacted_share_notice">Display only. Locations, payloads, errors, original timestamps, and identifiers have been removed or replaced.</string>
     <string name="save_redacted_share">Save redacted copy</string>
     <string name="cancel_share">Cancel</string>
+    <string name="redacted_share_status">Desktop transfer</string>
+    <string name="usb_share_written">Bytes written locally. Check the Desktop viewer to confirm receipt.</string>
+    <string name="usb_share_unavailable">Could not write the snapshot. Check the pairing code and USB connection.</string>
 </resources>

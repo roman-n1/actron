@@ -3,4 +3,7 @@
     <string name="redacted_share_notice">Только просмотр. Местоположение, данные, тексты ошибок, исходное время и идентификаторы удалены или заменены.</string>
     <string name="save_redacted_share">Сохранить обезличенную копию</string>
     <string name="cancel_share">Отмена</string>
+    <string name="redacted_share_status">Передача в Desktop</string>
+    <string name="usb_share_written">Байты записаны в локальное соединение. Проверьте получение в Desktop Inspector.</string>
+    <string name="usb_share_unavailable">Не удалось записать копию. Проверьте код сопряжения и USB-подключение.</string>
 </resources>

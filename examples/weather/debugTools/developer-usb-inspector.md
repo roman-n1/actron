@@ -10,7 +10,14 @@ displayed pairing code on the trusted developer workstation. Cancel or
 close the window to stop the session. A received recording opens in the
 detached, read-only viewer; it cannot resume a running Weather machine.
 
-This slice does not yet include the Android sender or an Android-to-Desktop
-demonstration. The launcher and listener are in JVM test output. The JVM
-packaging test loads those classes and checks that the regular debugTools
-JAR contains the passive frame parser but not the launcher or listener.
+For a trusted USB-connected Android device or emulator, use the displayed
+port in `adb -s DEVICE_SERIAL reverse tcp:PORT tcp:PORT`. In a **debug**
+Android build, open **Export** in Inspector, review the redacted preview,
+enter the pairing code, and explicitly choose **Send redacted snapshot via
+USB**. The Android status only confirms a local write; check the Desktop
+viewer for receipt. Use only a trusted workstation. Remove the owned mapping
+with `adb -s DEVICE_SERIAL reverse --remove tcp:PORT` when done.
+
+The launcher and listener are in JVM test output. The JVM packaging test
+loads both classes and checks that the regular debugTools JAR contains the
+passive frame parser but not the launcher or listener.
