@@ -43,6 +43,20 @@ class BoundedExplorationOracleTest {
         assertEquals(31, bounded.decisions, "Start plus 2 + 4 + 8 + 16 branches")
         assertEquals(1, bounded.coverage.transitions.covered.size)
 
+        val initial = machine.initialSnapshot(Unit)
+        val full = machine.probeExactExpansion(initial, generator, 4, 100, 1, ExplorationFrontierMode.Exhaustive) { Unit }
+        val reduced = machine.probeExactExpansion(initial, generator, 4, 100, 1, ExplorationFrontierMode.ExactSnapshotExpansion) { Unit }
+        full.result.assertSuccess()
+        reduced.result.assertSuccess()
+        assertEquals(bounded, full.result)
+        assertEquals(full.result.coverage, reduced.result.coverage)
+        assertEquals(full.result.scenarios, reduced.result.scenarios)
+        assertEquals(9, reduced.result.decisions)
+        assertEquals(ExplorationFrontierMetrics(16, 0), full.frontier)
+        assertEquals(ExplorationFrontierMetrics(1, 5), reduced.frontier)
+        val replay = machine.scenarios(Unit) {}
+        for (scenario in reduced.result.scenarios) replay.record(scenario).assertSuccess()
+
         val capped = machine.explore(machine.initialSnapshot(Unit), generator, maxDepth = 4, maxDecisions = 30)
         assertTrue(capped.truncated)
         assertEquals(30, capped.decisions)
