@@ -15,12 +15,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import kotlin.time.Duration.Companion.seconds
 
+/** Leaving the live Inspector disposes this slot, including its optional sandbox. */
 @Composable
-internal fun ForecastFaultLabDialog(
+internal fun ForecastFaultLabAction(repository: WeatherRepository) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, modifier = Modifier.testTag("forecast-fault-open")) {
+        Text("Forecast fault lab")
+    }
+    if (open) ForecastFaultLabDialog(repository) { open = false }
+}
+
+@Composable
+private fun ForecastFaultLabDialog(
     repository: WeatherRepository,
     onClose: () -> Unit,
 ) {
@@ -39,18 +53,18 @@ internal fun ForecastFaultLabDialog(
     val snapshot by store.state.collectAsState()
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Forecast fault lab") },
+        title = { Text("Forecast fault lab (sandbox)") },
         text = {
             Column {
                 Text("Debug only • Paris • 2 s timeout")
-                Text("Rule: ${faultLabel(rule)}")
+                Text("Rule: ${faultLabel(rule)}", Modifier.testTag("forecast-fault-rule"))
                 Text("State: ${forecastLabel(snapshot.context)}")
                 TextButton(onClick = { lab.select(ForecastFault.Offline) }) { Text("Simulate offline") }
                 TextButton(onClick = { lab.select(ForecastFault.Delayed(3.seconds)) }) { Text("Delay 3 s") }
                 TextButton(onClick = {
                     lab.select(ForecastFault.Prepared(WeatherReading(city, 18.0, 17.0, 2.0, 0, "12:00")))
                 }) { Text("Use sample reply") }
-                TextButton(onClick = lab::reset) { Text("Reset rule") }
+                TextButton(onClick = lab::reset) { Text("Reset rule for next load") }
             }
         },
         confirmButton = {
