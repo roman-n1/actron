@@ -72,6 +72,8 @@ jobs:
             echo "idea.plugins.path=$work/plugins"
             echo "idea.log.path=$work/log"
             echo "idea.initially.ask.config=never"
+            # No Android SDK installation is needed for this isolated editor test.
+            echo "disable.android.first.run=true"
             echo "idea.trust.all.projects=false"
           } > "$STUDIO_PROPERTIES"
           export ACTRON_SMOKE_ROOT="$work" ACTRON_SMOKE_SOURCE="$src"
@@ -83,20 +85,39 @@ jobs:
           "$work/android-studio/bin/studio.sh" "$work/project" >"$work/screens/startup.log" 2>&1 &
           ide=$!
           trap 'kill "$ide" "$wm" 2>/dev/null || true' EXIT
-          for i in {1..30}; do
+          capture() {
+            local name="$1"
+            import -window root "$work/screens/$name.png"
+            tesseract "$work/screens/$name.png" stdout --psm 11 >"$work/screens/$name.txt" 2>/dev/null
+          }
+          declined=false
+          for i in {1..17}; do
             kill -0 "$ide"
-            if xdotool search --onlyvisible --name 'project' >"$work/screens/windows.txt" 2>/dev/null; then break; fi
-            sleep 2
+            capture 01-project
+            if ! $declined && grep -q 'Help improve Android Studio' "$work/screens/01-project.txt" &&
+                grep -q "Don't send" "$work/screens/01-project.txt"; then
+              cp "$work/screens/01-project.png" "$work/screens/00-optional-telemetry.png"
+              # This is the observed negative button in the pinned 1600x1000 VM.
+              xdotool mousemove 826 632 click 1
+              declined=true
+            elif xdotool search --onlyvisible --name 'project' >"$work/screens/windows.txt" 2>/dev/null; then
+              break
+            fi
+            sleep 3
           done
-          import -window root "$work/screens/01-project.png"
-          tesseract "$work/screens/01-project.png" stdout --psm 11 >"$work/screens/01-project.txt" 2>/dev/null
-          if ! grep -qiE 'Welcome|Trust|license|Customize|Setup Wizard|Data Sharing' "$work/screens/01-project.txt"; then
-            "$work/android-studio/bin/studio.sh" --line 151 "$work/project/$ACTRON_SMOKE_SOURCE" >"$work/screens/open-file.log" 2>&1
-            sleep 4
-            import -window root "$work/screens/02-weather-editor.png"
-            tesseract "$work/screens/02-weather-editor.png" stdout --psm 11 >"$work/screens/02-weather-editor.txt" 2>/dev/null
+          capture 01-project
+          if grep -qiE 'Welcome to Android Studio|Trust.*project|license agreement|Setup Wizard|Data Sharing' "$work/screens/01-project.txt"; then
+            echo 'Android Studio did not open the project. See window evidence.'
+            exit 1
           fi
-          grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"
+          timeout 25s "$work/android-studio/bin/studio.sh" --line 151 "$work/project/$ACTRON_SMOKE_SOURCE" >"$work/screens/open-file.log" 2>&1
+          for i in {1..5}; do
+            sleep 2
+            capture 02-weather-editor
+            if grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"; then exit 0; fi
+          done
+          echo 'The actual Weather source was not visible. See window evidence.'
+          exit 1
           BASH
       - name: Upload ordinary Android Studio window evidence
         if: always()
