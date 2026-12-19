@@ -45,6 +45,7 @@ class DeveloperWeatherReceiverTest {
             val worker = FutureTask<Unit> { receiver.receive() }.also { Thread(it).start() }
             send(receiver, raw)
             worker.get(5, TimeUnit.SECONDS)
+            assertEquals(RemoteWeatherFrame.Rejected.NotRedacted, receiver.take())
             assertEquals(RemoteWeatherFrame.Rejected.Denied, receiver.take())
         }
     }
