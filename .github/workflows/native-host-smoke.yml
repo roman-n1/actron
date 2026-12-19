@@ -1,0 +1,73 @@
+name: Native host smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/native-host-smoke.yml'
+      - 'actron-statechart/src/**'
+      - 'gradle/libs.versions.toml'
+      - 'verification/native-host/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-host-smoke.yml'
+      - 'actron-statechart/src/**'
+      - 'gradle/libs.versions.toml'
+      - 'verification/native-host/**'
+
+permissions:
+  contents: read
+
+jobs:
+  native-c-host-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run Actron through its C smoke entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://repo.maven.apache.org/maven2
+          deps="$RUNNER_TEMP/actron-native-deps"
+          mkdir -p "$deps"
+          readarray -t versions < <(python3 - <<'PY'
+          import tomllib
+          with open("gradle/libs.versions.toml", "rb") as f:
+              versions = tomllib.load(f)["versions"]
+          print(versions["kotlin"])
+          print(versions["coroutines"])
+          PY
+          )
+          kotlin_version="${versions[0]}"
+          coroutines_version="${versions[1]}"
+          fetch() {
+            local url="$1" file="$2" digest
+            curl -fsSL --retry 3 "$url" -o "$file"
+            digest=$(curl -fsSL --retry 3 "$url.sha1")
+            printf '%s  %s\n' "$digest" "$file" | sha1sum -c
+          }
+          coroutine_url="$base/org/jetbrains/kotlinx/kotlinx-coroutines-core-linuxx64/$coroutines_version/kotlinx-coroutines-core-linuxx64-$coroutines_version"
+          fetch "$coroutine_url.pom" "$deps/coroutines.pom"
+          atomicfu_version=$(python3 - "$deps/coroutines.pom" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          deps = root.findall("{*}dependencies/{*}dependency")
+          version, = [d.findtext("{*}version") for d in deps
+                      if d.findtext("{*}artifactId") == "atomicfu-linuxx64"]
+          print(version)
+          PY
+          )
+          fetch "$base/org/jetbrains/kotlin/kotlin-native-prebuilt/$kotlin_version/kotlin-native-prebuilt-$kotlin_version-linux-x86_64.tar.gz" "$deps/kotlin-native.tar.gz"
+          fetch "$coroutine_url.klib" "$deps/coroutines.klib"
+          fetch "$base/org/jetbrains/kotlinx/atomicfu-linuxx64/$atomicfu_version/atomicfu-linuxx64-$atomicfu_version.klib" "$deps/atomicfu.klib"
+          tar -xzf "$deps/kotlin-native.tar.gz" -C "$deps"
+          KONANC="$deps/kotlin-native-prebuilt-linux-x86_64-$kotlin_version/bin/konanc" \
+          COROUTINES_KLIB="$deps/coroutines.klib" \
+          ATOMICFU_KLIB="$deps/atomicfu.klib" \
+          bash verification/native-host/compile.sh linux_x64
