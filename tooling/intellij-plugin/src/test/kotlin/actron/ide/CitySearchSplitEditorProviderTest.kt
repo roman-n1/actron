@@ -6,7 +6,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 class CitySearchSplitEditorProviderTest : BasePlatformTestCase() {
     fun testProviderKeepsTheDefaultEditorAndRejectsAnUnrelatedSource() {
-        val unrelated = myFixture.configureByText("CitySearchMachine.kt", "fun unrelated() = Unit")
+        val unrelated = checkNotNull(myFixture.configureByText("CitySearchMachine.kt", "fun unrelated() = Unit"))
         val provider = CitySearchSplitEditorProvider()
 
         assertEquals(FileEditorPolicy.PLACE_AFTER_DEFAULT_EDITOR, provider.policy)
@@ -14,7 +14,7 @@ class CitySearchSplitEditorProviderTest : BasePlatformTestCase() {
     }
 
     fun testNativeCompositeUsesTheRealKotlinEditorAndShowsTheTwoPaneLayout() {
-        val file = myFixture.configureByText("CitySearchMachine.kt", "fun sample() = Unit")
+        val file = checkNotNull(myFixture.configureByText("CitySearchMachine.kt", "fun sample() = Unit"))
         val source = checkNotNull(file.virtualFile)
         val provider = CitySearchSplitEditorProvider()
         val editor = provider.createEditor(project, source) as TextEditorWithPreview
