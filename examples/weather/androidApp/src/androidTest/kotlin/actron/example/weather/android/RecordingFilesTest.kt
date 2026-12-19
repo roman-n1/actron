@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.regex.Pattern
@@ -80,6 +81,45 @@ class RecordingFilesTest {
         device.pressBack()
         awaitAppNode(tag = "recording-save")
         compose.onNodeWithTag("recording-save").assertIsEnabled()
+    }
+
+    /** Enabled only by the Desktop-driven emulator check, not by ordinary device runs. */
+    @Test
+    fun sendsImportedRedactedCopyToThePairedDesktop() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("actronUsbE2e") == "true")
+        val code = requireNotNull(args.getString("actronUsbPairing"))
+        val encoded = requireNotNull(args.getString("actronUsbFixture"))
+        check(encoded.length in 1..32_000)
+        val raw: ByteArray = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+        val resolver: android.content.ContentResolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        val name = "actron-usb-${System.nanoTime()}.json"
+        val values =
+            android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download")
+            }
+        val uri = checkNotNull(resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+        try {
+            checkNotNull(resolver.openOutputStream(uri)).use { stream: java.io.OutputStream -> stream.write(raw) }
+            enableInspector()
+            compose.onNodeWithTag("recording-open").performClick()
+            awaitDocumentsUi()
+            downloads()
+            checkNotNull(device.wait(Until.findObject(By.text(name)), timeout)).click()
+            awaitAppNode(tag = "recording-close")
+            compose.onNodeWithTag("recording-save").performClick()
+            compose.onNodeWithTag("recording-share-preview").assertExists()
+            compose.onNodeWithTag("usb-share-pairing").performTextInput(code)
+            compose.onNodeWithTag("usb-share-send").assertIsEnabled().performClick()
+            val written = "Bytes written locally. Check the Desktop viewer to confirm receipt."
+            compose.waitUntil(timeoutMillis = timeout) { compose.onAllNodesWithText(written).fetchSemanticsNodes().isNotEmpty() }
+            val evidence = android.os.Bundle().apply { putString("actronUsbResult", "confirmed-write") }
+            InstrumentationRegistry.getInstrumentation().sendStatus(0, evidence)
+        } finally {
+            resolver.delete(uri, "", emptyArray())
+        }
     }
 
     @Test fun incompatibleFileIsRejectedThroughTheSystemPicker() {

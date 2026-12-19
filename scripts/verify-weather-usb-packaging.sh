@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK is required}}
+analyzer="$sdk/cmdline-tools/latest/bin/apkanalyzer"
+if [[ ! -x "$analyzer" ]]; then
+  analyzer=$(command -v apkanalyzer)
+fi
+debug=$("$analyzer" dex packages --defined-only "$1")
+plain=$("$analyzer" dex packages --defined-only "$2")
+for class in actron.example.weather.android.UsbWeatherWriteKt actron.example.weather.android.UsbWeatherShareActionKt; do
+  grep -Fq "$class" <<< "$debug"
+  if grep -Fq "$class" <<< "$plain"; then
+    echo "USB debug sender leaked into the plain release APK: $class" >&2
+    exit 1
+  fi
+done
+echo "Weather debug APK contains the USB action and sender; the plain release APK does not"
