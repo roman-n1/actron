@@ -44,6 +44,35 @@ class WeatherRecordingUiTest {
         }
 
     @Test
+    fun liveOnlyActionIsNotComposedForImportedOrHistoricalPreviews() =
+        runComposeUiTest {
+            val history = recordingHistory()
+            history.panelVisible.value = true
+            val viewer = WeatherRecordingViewer()
+            val files = RecordingTestFiles(HistoryFileResult.Opened("sample.json", WeatherRecording.export(history)))
+            viewer.open(files)
+            setContent {
+                WeatherTheme {
+                    Box(Modifier.size(1300.dp, 1000.dp)) {
+                        WeatherDebugLayout(history, files = files, viewer = viewer, liveInspectorActions = { Text("LIVE LAB ACTION") }) { Text("LIVE SESSION") }
+                    }
+                }
+            }
+            onNodeWithText("LIVE LAB ACTION").assertDoesNotExist()
+            onNodeWithTag("recording-close").performClick()
+            onNodeWithText("LIVE LAB ACTION").assertExists()
+            runOnIdle {
+                history.panel.select(
+                    history.timeline.entries.value
+                        .first(),
+                )
+            }
+            onNodeWithText("LIVE LAB ACTION").assertDoesNotExist()
+            onNodeWithTag("history-live").performClick()
+            onNodeWithText("LIVE LAB ACTION").assertExists()
+        }
+
+    @Test
     fun exportShowsRedactedPreviewBeforeOpeningTheFilePicker() =
         runComposeUiTest {
             val history = recordingHistory()

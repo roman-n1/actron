@@ -43,6 +43,7 @@ jobs:
             ./gradlew :actron-persistence:connectedAndroidDeviceTest --max-workers=2 --no-parallel
             ./gradlew :actron-compose:connectedAndroidDeviceTest :weather:androidApp:connectedDebugAndroidTest --max-workers=2 --no-parallel
             adb install -r examples/weather/androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            bash scripts/verify-weather-usb-handoff.sh
             bash scripts/verify-weather-process-restore.sh
             bash scripts/verify-weather-r8.sh
             bash scripts/verify-weather-r8.sh examples/weather/androidApp/build/reports/r8-parity/retry retry

@@ -87,7 +87,7 @@ fun main() =
     }
 
 @Composable
-internal fun DeveloperWeatherWindow() {
+internal fun DeveloperWeatherWindow(onOpened: (ImportedWeatherRecording) -> Unit = {}) {
     val controls = remember { InspectorControls() }
     DisposableEffect(controls) {
         onDispose(controls::close)
@@ -115,6 +115,7 @@ internal fun DeveloperWeatherWindow() {
                     Button(onClick = controls::close) { Text("Close recording") }
                     ReceiveButton(controls)
                 }
+                LaunchedEffect(view.imported) { onOpened(view.imported) }
                 key(view.imported) {
                     HistoryRecordingPanel(view.imported.recording, view.imported.panel, Modifier.weight(1f), WeatherRecording::graph)
                 }
