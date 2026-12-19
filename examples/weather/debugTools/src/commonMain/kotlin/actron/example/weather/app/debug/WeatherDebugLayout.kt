@@ -27,6 +27,7 @@ fun WeatherDebugLayout(
     viewer: WeatherRecordingViewer = remember { WeatherRecordingViewer() },
     settingsExtras: @Composable () -> Unit = {},
     shareExtra: WeatherShareExtra = {},
+    liveInspectorActions: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val visible by history.panelVisible.collectAsState()
@@ -57,6 +58,7 @@ fun WeatherDebugLayout(
                             }, graph = { history.graph(it) }, actions = {
                                 RecordingActions(viewer, files, history, shareExtra)
                                 WeatherCausalAction(history)
+                                if (history.panel.preview.isEmpty()) liveInspectorActions()
                             })
                         } else {
                             val imported = viewer.imported.single()

@@ -78,4 +78,39 @@ class ForecastFaultLabTest {
                 store.closeAndJoin()
             }
         }
+
+    @Test
+    fun leavingTheLabCancelsAnInFlightDelayedRead() =
+        runTest {
+            val city = City("Paris", 48.8566, 2.3522)
+            val actual = WeatherReading(city, 9.0, 7.0, 2.0, 0, "11:00")
+            val calls = mutableListOf<City>()
+            val lab =
+                ForecastFaultLab { request ->
+                    calls += request
+                    actual
+                }
+            val store =
+                MachineStore(
+                    lab.machine,
+                    CurrentWeatherState.Ready(city),
+                    lab.handler,
+                    backgroundScope,
+                    VirtualMachineClock.startingNow(testScheduler),
+                    StandardTestDispatcher(testScheduler),
+                )
+            try {
+                store.startAndAwait()
+                lab.select(ForecastFault.Delayed(1.seconds))
+                store.dispatch(CurrentWeatherAction.Refresh)
+                runCurrent()
+                assertEquals(CurrentWeatherState.Loading(city), store.currentState.context)
+                store.closeAndJoin()
+                advanceTimeBy(3.seconds)
+                runCurrent()
+                assertEquals(emptyList<City>(), calls)
+            } finally {
+                store.closeAndJoin()
+            }
+        }
 }
