@@ -50,7 +50,7 @@ private class InspectorControls {
         close()
         try {
             val receiver = DeveloperWeatherReceiver.open()
-            val proof = Base64.getUrlEncoder().withoutPadding().encodeToString(receiver.copyProof())
+            val proof: String = Base64.getUrlEncoder().withoutPadding().encodeToString(receiver.copyProof())
             view = InspectorView.Receiving(receiver, "aw1:${receiver.port}:$proof")
         } catch (_: IOException) {
             view = InspectorView.Unavailable
