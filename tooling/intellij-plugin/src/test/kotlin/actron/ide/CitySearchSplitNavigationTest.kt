@@ -22,8 +22,10 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         writeModel(content)
         val editorManager = checkNotNull(manager)
         editorManager.openFile(source, true)
-        val (editors, providers) = editorManager.getEditorsWithProviders(source)
-        val ids = providers.map { it.editorTypeId }
+        val editorsWithProviders = editorManager.getEditorsWithProviders(source)
+        val editors = checkNotNull(editorsWithProviders.first)
+        val providers = checkNotNull(editorsWithProviders.second)
+        val ids = providers.map { checkNotNull(checkNotNull(it).editorTypeId) }
         val ordinary = ids.indexOf("text-editor")
         val splitIndex = ids.indexOf("actron.weather.city-search")
         assertTrue("The normal text provider must precede Actron: $ids", ordinary in 0 until splitIndex)
