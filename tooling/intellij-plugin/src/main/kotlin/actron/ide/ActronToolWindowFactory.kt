@@ -94,7 +94,7 @@ class ActronToolWindowFactory : ToolWindowFactory {
                             rows.clear()
                             edges.forEach { rows.addElement("${it.id}: ${it.source} —${it.label}→ ${it.target}") }
                             keys = edges.map { it.id }
-                            status.text = "${nodes.size} states, ${edges.size} transitions; double-click to navigate."
+                            status.text = "${nodes.size} states, ${edges.size} transitions; double-click a node or an unambiguous edge to navigate."
                         }
                     }
                 }
@@ -139,7 +139,7 @@ internal data class DiagramEdge(
 /** Native drawing only: model labels are text, no HTML/JavaScript or external renderer is executed. */
 internal class DiagramPanel : JPanel() {
     private var nodes = emptyList<String>()
-    private var edges = emptyList<DiagramEdge>()
+    private var routes = emptyList<DiagramRoute>()
     private var active = emptySet<String>()
     private var onNavigate: (String) -> Unit = {}
 
@@ -150,7 +150,13 @@ internal class DiagramPanel : JPanel() {
         addMouseListener(
             object : MouseAdapter() {
                 override fun mouseClicked(e: MouseEvent) {
-                    if (e.clickCount == 2) nodes.indexOfFirst { bounds(nodes.indexOf(it)).contains(e.point) }.takeIf { it >= 0 }?.let { onNavigate("state:${nodes[it]}") }
+                    if (e.clickCount != 2 || !SwingUtilities.isLeftMouseButton(e)) return
+                    val node = nodes.indices.firstOrNull { bounds(it).contains(e.point) } ?: -1
+                    if (node >= 0) {
+                        onNavigate("state:${nodes[node]}")
+                        return
+                    }
+                    routes.singleOrNull { it.contains(e.point) }?.let { onNavigate(it.id) }
                 }
             },
         )
@@ -163,7 +169,7 @@ internal class DiagramPanel : JPanel() {
         navigate: (String) -> Unit,
     ) {
         this.nodes = nodes.take(200)
-        this.edges = edges
+        this.routes = diagramRoutes(this.nodes, edges, ::bounds)
         this.active = active
         this.onNavigate = navigate
         preferredSize = Dimension(920, maxOf(200, ((this.nodes.size + 3) / 4) * 140 + 80))
@@ -175,16 +181,8 @@ internal class DiagramPanel : JPanel() {
         super.paintComponent(g)
         val graphics = g as Graphics2D
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        for (edge in edges) {
-            val from = nodes.indexOf(edge.source)
-            val to = nodes.indexOf(edge.target)
-            if (from < 0 || to < 0) continue
-            val a = bounds(from)
-            val b = bounds(to)
-            graphics.color = Color.GRAY
-            graphics.drawLine(a.x + a.width / 2, a.y + a.height, b.x + b.width / 2, b.y)
-            graphics.fillPolygon(intArrayOf(b.x + b.width / 2 - 4, b.x + b.width / 2 + 4, b.x + b.width / 2), intArrayOf(b.y - 8, b.y - 8, b.y), 3)
-        }
+        graphics.color = Color.GRAY
+        routes.forEach { it.draw(graphics) }
         nodes.forEachIndexed { index, label ->
             val box = bounds(index)
             graphics.color = if (label in active) Color(201, 236, 212) else Color(235, 242, 250)
