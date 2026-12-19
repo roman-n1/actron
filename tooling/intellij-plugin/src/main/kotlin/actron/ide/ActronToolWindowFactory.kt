@@ -150,7 +150,7 @@ internal class DiagramPanel : JPanel() {
         addMouseListener(
             object : MouseAdapter() {
                 override fun mouseClicked(e: MouseEvent) {
-                    if (e.clickCount != 2 || !SwingUtilities.isLeftMouseButton(e)) return
+                    if (e.clickCount != 2) return
                     val node = nodes.indices.firstOrNull { bounds(it).contains(e.point) } ?: -1
                     if (node >= 0) {
                         onNavigate("state:${nodes[node]}")
