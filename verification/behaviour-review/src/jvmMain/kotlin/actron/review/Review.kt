@@ -76,5 +76,8 @@ fun main(args: Array<String>) {
     check(!artifacts.getValue("coverage.diff").contains("REGRESSED")) { "Behavioural coverage regressed" }
     File(output, "coverage.txt").writeText(result.result.coverage.describe(current.chart) + "\n" + result.result.coverage.describeGuards(current.chart))
     File(output, "scenario-calibration.txt").writeText(guardComparisonCalibration())
+    val versionFixture = versionComparisonFixture()
+    File(output, "version-comparison.txt").writeText(versionFixture.summary)
+    File(output, "search-observations.tsv").writeText(versionFixture.candidateObservations)
     println("Behavioural review exported to $output; ${plan.plan.scenarios.size} executable scenarios")
 }
