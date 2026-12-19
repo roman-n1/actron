@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=io.github.romann1.ActronSmoke
+Exec=/usr/bin/io.github.romann1.ActronSmoke
+Name=Actron verification
+Name[ru]=Проверка Actron
+
+[X-Application]
+Permissions=
+OrganizationName=io.github.romann1
+ApplicationName=ActronSmoke
+ExecDBus=/usr/bin/io.github.romann1.ActronSmoke

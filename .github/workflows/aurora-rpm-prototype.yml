@@ -1,0 +1,88 @@
+name: Aurora RPM prototype
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/aurora-rpm-prototype.yml'
+      - 'verification/native-host/aurora/**'
+
+permissions:
+  contents: read
+
+jobs:
+  aurora-rpm-arm64:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-aurora-qt-smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Cross-compile the Actron fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://repo.maven.apache.org/maven2
+          deps="$RUNNER_TEMP/actron-native-deps"
+          mkdir -p "$deps"
+          readarray -t versions < <(python3 - <<'PY'
+          import tomllib
+          with open("gradle/libs.versions.toml", "rb") as f:
+              versions = tomllib.load(f)["versions"]
+          print(versions["kotlin"])
+          print(versions["coroutines"])
+          PY
+          )
+          kotlin_version="${versions[0]}"
+          coroutines_version="${versions[1]}"
+          fetch() {
+            local url="$1" file="$2" digest
+            curl -fsSL --retry 3 "$url" -o "$file"
+            digest=$(curl -fsSL --retry 3 "$url.sha1")
+            printf '%s  %s\n' "$digest" "$file" | sha1sum -c
+          }
+          coroutine_url="$base/org/jetbrains/kotlinx/kotlinx-coroutines-core-linuxarm64/$coroutines_version/kotlinx-coroutines-core-linuxarm64-$coroutines_version"
+          fetch "$coroutine_url.pom" "$deps/coroutines.pom"
+          atomicfu_version=$(python3 - "$deps/coroutines.pom" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          deps = root.findall("{*}dependencies/{*}dependency")
+          version, = [d.findtext("{*}version") for d in deps
+                      if d.findtext("{*}artifactId") == "atomicfu-linuxarm64"]
+          print(version)
+          PY
+          )
+          fetch "$base/org/jetbrains/kotlin/kotlin-native-prebuilt/$kotlin_version/kotlin-native-prebuilt-$kotlin_version-linux-x86_64.tar.gz" "$deps/kotlin-native.tar.gz"
+          fetch "$coroutine_url.klib" "$deps/coroutines.klib"
+          fetch "$base/org/jetbrains/kotlinx/atomicfu-linuxarm64/$atomicfu_version/atomicfu-linuxarm64-$atomicfu_version.klib" "$deps/atomicfu.klib"
+          tar -xzf "$deps/kotlin-native.tar.gz" -C "$deps"
+          ACTRON_NATIVE_KIND=static \
+          KONANC="$deps/kotlin-native-prebuilt-linux-x86_64-$kotlin_version/bin/konanc" \
+          COROUTINES_KLIB="$deps/coroutines.klib" \
+          ATOMICFU_KLIB="$deps/atomicfu.klib" \
+          bash verification/native-host/compile.sh linux_arm64
+      # Use only the vendor's public development signing pair bundled with the SDK.
+      - name: Package and sign for the emulator with Aurora Build Tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=hub.omp.ru/public/sdk-build-tools@sha256:eaa0b8a79550c31c706dc100a2f7635a360cfcfc126ce83ff8a8f1fce19d4f4c
+          sample=$RUNNER_TEMP/aurora-smoke-package
+          mkdir -p "$sample"
+          cp -a verification/native-host/aurora/. "$sample/"
+          install -Dm644 build/native-host/linux_arm64/libactron_smoke.a "$sample/native/libactron_smoke.a"
+          docker pull --platform linux/amd64 "$image"
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$sample:/sources" -w /sources "$image" \
+            /usr/bin/bash -euc 'apptool build --arm64 --noval; shopt -s nullglob; pkgs=(RPMS/io.github.romann1.ActronSmoke-[0-9]*.aarch64.rpm); test "${#pkgs[@]}" -eq 1; apptool validate -p regular "${pkgs[0]}"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurora-actron-arm64-emulator-rpm
+          path: ${{ runner.temp }}/aurora-smoke-package/RPMS/io.github.romann1.ActronSmoke-[0-9]*.aarch64.rpm
+          if-no-files-found: error
+          retention-days: 7
