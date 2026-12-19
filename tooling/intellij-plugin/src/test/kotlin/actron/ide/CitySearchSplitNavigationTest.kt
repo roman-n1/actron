@@ -7,7 +7,7 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.fixtures.FileEditorManagerTestCase
+import com.intellij.testFramework.FileEditorManagerTestCase
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.event.MouseEvent
