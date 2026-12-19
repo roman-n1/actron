@@ -75,5 +75,6 @@ fun main(args: Array<String>) {
     check(!artifacts.getValue("behaviour.diff").contains("VERSION BUMP REQUIRED")) { "Version unchanged after structural behaviour change" }
     check(!artifacts.getValue("coverage.diff").contains("REGRESSED")) { "Behavioural coverage regressed" }
     File(output, "coverage.txt").writeText(result.result.coverage.describe(current.chart) + "\n" + result.result.coverage.describeGuards(current.chart))
+    File(output, "scenario-calibration.txt").writeText(guardComparisonCalibration())
     println("Behavioural review exported to $output; ${plan.plan.scenarios.size} executable scenarios")
 }
