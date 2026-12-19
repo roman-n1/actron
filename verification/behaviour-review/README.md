@@ -37,3 +37,11 @@ It writes `build/search-observation-export/search-observations.tsv` within this
 module. The PR workflow compares these bytes against the checked report when
 both are built from the same tree. This endpoint remains fixture-only and does
 not fetch a baseline or infer equality against another commit.
+
+Run `bash scripts/verify-search-guard-drift.sh` from the repository to prove the
+cross-build comparison detects a guard-only change. The script creates two
+detached worktrees from the current commit, makes a one-line synthetic change to
+the test fixture in one, builds both and compares their actual observations.
+Only the stale reply at 350 ms should differ; the real guard isn't edited and no
+branch is pushed. This is separate from the normal comparison of the two PR
+revisions.
