@@ -40,7 +40,7 @@ jobs:
           folder = Path('verification/behaviour-review/build/behaviour-review')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('## Actron behavioural review\n\n')
-              for name in ('behaviour.diff', 'coverage.diff', 'coverage.txt', 'scenario-calibration.txt'):
+              for name in ('behaviour.diff', 'coverage.diff', 'coverage.txt', 'scenario-calibration.txt', 'version-comparison.txt'):
                   text = (folder / name).read_text().replace('```', "'''" )
                   summary.write(f'### {name}\n\n```text\n{text}\n```\n\n')
           PY
