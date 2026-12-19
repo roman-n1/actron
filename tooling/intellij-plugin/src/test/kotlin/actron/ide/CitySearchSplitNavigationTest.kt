@@ -2,8 +2,6 @@ package actron.ide
 
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.LogicalPosition
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -22,12 +20,19 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
         val source = projectFile(CITY_SEARCH_SOURCE, content)
         writeModel(content)
-        val manager = checkNotNull(FileEditorManager.getInstance(project))
-        val editors = manager.openFile(source, true).filterNotNull()
-        val split = editors.filterIsInstance<TextEditorWithPreview>().single { it.previewEditor.name == "City Search graph" }
-        assertTrue(editors.any { it is TextEditor && it !is TextEditorWithPreview })
-        manager.setSelectedEditor(source, "actron.weather.city-search")
-        assertSame(split, manager.getSelectedEditor(source))
+        val editorManager = checkNotNull(manager)
+        editorManager.openFile(source, true)
+        val (editors, providers) = editorManager.getEditorsWithProviders(source)
+        val ids = providers.map { it.editorTypeId }
+        val ordinary = ids.indexOf("text-editor")
+        val splitIndex = ids.indexOf("actron.weather.city-search")
+        assertTrue("The normal text provider must precede Actron: $ids", ordinary in 0 until splitIndex)
+        editorManager.setSelectedEditor(source, "text-editor")
+        assertSame(editors[ordinary], editorManager.getSelectedEditor(source))
+        val split = editors[splitIndex] as TextEditorWithPreview
+        assertEquals("City Search graph", split.previewEditor.name)
+        editorManager.setSelectedEditor(source, "actron.weather.city-search")
+        assertSame(split, editorManager.getSelectedEditor(source))
         assertNotNull(split.component)
         split.setLayout(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
         assertEquals(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW, split.getLayout())
