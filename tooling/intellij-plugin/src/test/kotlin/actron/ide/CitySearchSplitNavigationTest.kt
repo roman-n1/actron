@@ -107,7 +107,14 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
             .filterIsInstance<JButton>()
             .single { it.text == "Refresh" }
             .doClick(0)
-        return split to preview.preferredFocusedComponent as DiagramPanel
+        assertEquals(
+            "Double-click an unambiguous transition to locate its Kotlin declaration.",
+            header.components
+                .filterIsInstance<JLabel>()
+                .single()
+                .text,
+        )
+        return split to (preview.preferredFocusedComponent as DiagramPanel)
     }
 
     fun testOneNamedSplitRemainsAvailableWhileIndexesAreBeingBuilt() {

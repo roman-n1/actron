@@ -1,6 +1,7 @@
 package actron.ide
 
 import com.intellij.json.psi.JsonFile
+import com.intellij.json.psi.JsonObject
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Editor
@@ -46,15 +47,41 @@ internal class CitySearchCaretHighlight(
     ) {
         if (edges.size > 200) return
         val document = PsiDocumentManager.getInstance(project).getDocument(file) ?: return
-        val locations = linkedMapOf<Int, MutableList<String>>()
-        for (edge in edges) {
-            ActronModel.source(project, file, edge.id) { descriptor ->
-                if (descriptor.file == source) locations.getOrPut(descriptor.line) { mutableListOf() }.add(edge.id)
+        val locations = linkedMapOf<Int, String>()
+        for ((line, declarations) in declaredLines(file, edges)) {
+            val id = declarations.singleOrNull() ?: continue
+            ActronModel.source(project, file, id) { descriptor ->
+                if (descriptor.file == source) locations[line] = id
             }
         }
         binding = Binding.Fresh(model, editor.document.modificationStamp, locations)
         document.addDocumentListener(clearOnEdit(), modelListeners)
         update()
+    }
+
+    /** Count conflicting declarations before resolving or normalizing their editor descriptors. */
+    private fun declaredLines(
+        file: JsonFile,
+        edges: List<DiagramEdge>,
+    ): Map<Int, List<String>> {
+        val locations = linkedMapOf<Int, MutableList<String>>()
+        ActronModel.withRoot(file) { root ->
+            val declared = root.findProperty("sources")?.value as? JsonObject ?: return@withRoot
+            for (edge in edges) {
+                val entry = declared.findProperty(edge.id)?.value as? JsonObject ?: continue
+                var sameSource = false
+                ActronModel.text(entry, "path") { sameSource = it == CITY_SEARCH_SOURCE }
+                if (!sameSource) continue
+                val line =
+                    entry
+                        .findProperty("line")
+                        ?.value
+                        ?.text
+                        ?.toIntOrNull() ?: continue
+                if (line > 0) locations.getOrPut(line - 1) { mutableListOf() }.add(edge.id)
+            }
+        }
+        return locations
     }
 
     fun clear() {
@@ -83,11 +110,7 @@ internal class CitySearchCaretHighlight(
             if (fresh is Binding.Fresh && editor.caretModel.caretCount == 1 && editor.document.modificationStamp == fresh.sourceStamp) {
                 fresh.model.withCurrent {
                     val line = checkNotNull(editor.caretModel.logicalPosition).line
-                    id =
-                        fresh.locations[line]
-                            .orEmpty()
-                            .singleOrNull()
-                            .orEmpty()
+                    id = fresh.locations[line].orEmpty()
                 }
             }
             diagram.highlightTransition(id)
@@ -100,7 +123,7 @@ internal class CitySearchCaretHighlight(
         data class Fresh(
             val model: RenderedModel.Open,
             val sourceStamp: Long,
-            val locations: Map<Int, List<String>>,
+            val locations: Map<Int, String>,
         ) : Binding
     }
 }
