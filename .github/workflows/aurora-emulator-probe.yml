@@ -31,28 +31,22 @@ jobs:
             -o "$archive" "https://sdk-repo.omprussia.ru/sdk/installers/5.2.1/5.2.1.200-release/AuroraEmulator/$archive"
           printf '%s  %s\n' 33c55d3d40488b246f9ac07a184548ad "$archive" | md5sum -c
           7z x -bd -bb0 -o"$work/dist" "$archive" >/dev/null
-          find "$work/dist" -maxdepth 4 -type d | head -80
-          mapfile -t adts < <(find "$work/dist" -type f -name adt -perm -u=x)
-          mapfile -t guests < <(find "$work/dist" -type d -name DefaultEmulator)
-          test "${#adts[@]}" -eq 1
-          test "${#guests[@]}" -eq 1
-          adt="${adts[0]}"
-          guest="${guests[0]}"
           export HOME="$work/home"
-          mkdir -p "$HOME"
           export XDG_CONFIG_HOME="$HOME/.config"
           export XDG_DATA_HOME="$HOME/.local/share"
-          mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+          mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
           cd "$work/dist"
+          # The standalone installer writes config.toml before registering the image.
+          # Registering the freshly unpacked image directly omits that bootstrap.
+          timeout 45 bash ./install.sh
+          test -s config.toml
+          adt="$PWD/bin/adt"
+          name=emulator-5.2.1.200
           devices=$(timeout 25 "$adt" device list --emulators-only)
-          echo "$devices"
-          name=$(sed -nE 's/^#0[[:space:]]+(.+)$/\1/p' <<<"$devices")
-          if [[ -z "$name" ]]; then
-            printf 'No auto-registered emulator; registering the bundled guest.\n'
-            find "$guest" -maxdepth 1 -printf '%f\n'
-            timeout 25 "$adt" emulator add actron-boot-probe "$guest"
-            name=actron-boot-probe
-          fi
+          printf '%s\n' "$devices"
+          grep -Eq '^#[0-9]+[[:space:]]+emulator-5\.2\.1\.200([[:space:]]|$)' <<<"$devices"
+          timeout 25 "$adt" emulator config --device "$name" set acceleration on
+          timeout 25 "$adt" emulator config --device "$name" get acceleration
           trap 'timeout 25 "$adt" emulator stop --device "$name" || true' EXIT
           timeout 90 "$adt" emulator start --device "$name" --headless
           for i in {1..20}; do
