@@ -43,8 +43,8 @@ out=build/native-host/linux_arm64
 "$QEMU_AARCH64" -L "$ARM64_SYSROOT" "$out/native-host"
 ```
 
-The verification-only C entry point `actron_native_smoke_observe` accepts a
-nullable `void (*observe)(int32_t phase)` callback. Its non-null callback receives
+The verification-only C entry point `actron_native_smoke_observe` requires a
+non-null `void (*observe)(int32_t phase)` callback. It receives
 `0` (Idle), `1` (Loading), and `2` (Done) from observed Actron state, not from
 the UI. The callback is not retained after the blocking call returns. A host
 should invoke this on a worker and marshal UI updates back to the UI thread.
