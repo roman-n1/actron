@@ -186,9 +186,21 @@ jobs:
             xdotool mousemove "$x" "$y" click 1
           }
           # Hide the project and What's New tool windows in this disposable IDE session.
-          exact_window=$(xdotool search --onlyvisible --name '^project - CitySearchMachine.kt$' | head -1)
-          xdotool windowactivate --sync "$exact_window"
+          # The verified screenshot already contains the focused Kotlin editor. The window
+          # title returned by X11 is not stable; work only after the visible source check.
           xdotool key --clearmodifiers ctrl+shift+F12
+          sleep 1
+          capture 02-panes
+          if grep -qi "What's New in Panda" "$work/screens/02-panes.txt"; then
+            # Close the observed active What's New sidebar on the pinned viewport.
+            xdotool mousemove 1482 249 click 1
+          fi
+          capture 02-panes
+          if grep -qi 'External Libraries' "$work/screens/02-panes.txt" &&
+              grep -qi 'Scratches and Consoles' "$work/screens/02-panes.txt"; then
+            # Close the observed active Project sidebar, expanding the preview area.
+            xdotool mousemove 118 89 click 1
+          fi
           tab=false
           for i in {1..18}; do
             sleep 3
