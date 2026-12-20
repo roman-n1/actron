@@ -23,9 +23,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.channels.SeekableByteChannel
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.attribute.FileAttribute
+import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -84,7 +88,11 @@ class DeveloperWeatherIosHandoffTest {
                 onNodeWithTag("history-graph-tab").performClick()
                 onNodeWithTag("machine-graph").assertExists()
                 runOnIdle {
-                    val selected = presented.single().panel.selection.single()
+                    val selected =
+                        presented
+                            .single()
+                            .panel.selection
+                            .single()
                     val graph = assertIs<HistoryGraph.Machine>(WeatherRecording.graph(selected))
                     val coverage = assertIs<HistoryGraphCoverage.Recorded>(graph.coverage)
                     assertEquals(retry.id, selected.id)
@@ -109,9 +117,10 @@ class DeveloperWeatherIosHandoffTest {
         check(port in 1..65535)
         val proof = Base64.UrlSafe.decode("${parts[2]}=")
         check(proof.size == REMOTE_WEATHER_PROOF_BYTES && bytes.size in 1..MAX_REMOTE_WEATHER_BYTES)
-        val path = fixture.toPath()
-        val mode = PosixFilePermissions.asFileAttribute(checkNotNull(PosixFilePermissions.fromString("rw-------")))
-        Files.newByteChannel(path, setOf(CREATE_NEW, WRITE), mode).use { channel ->
+        val path: Path = fixture.toPath()
+        val mode: FileAttribute<Set<PosixFilePermission>> =
+            PosixFilePermissions.asFileAttribute(checkNotNull(PosixFilePermissions.fromString("rw-------")))
+        Files.newByteChannel(path, setOf(CREATE_NEW, WRITE), mode).use { channel: SeekableByteChannel ->
             val input: ByteBuffer = ByteBuffer.wrap(proof + bytes)
             while (input.hasRemaining()) {
                 channel.write(input)
@@ -122,7 +131,7 @@ class DeveloperWeatherIosHandoffTest {
 
     // Only the synthetic fixture file carries the ephemeral proof; simctl args/logs never do.
     private fun simctl(vararg args: String): String {
-        val log = File.createTempFile("weather-ios-simctl", ".log")
+        val log: File = File.createTempFile("weather-ios-simctl", ".log")
         try {
             val command: Process =
                 ProcessBuilder(listOf("xcrun", "simctl") + args)
