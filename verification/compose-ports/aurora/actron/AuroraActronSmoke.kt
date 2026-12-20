@@ -48,59 +48,79 @@ private sealed interface BridgeState {
     data object Unavailable : BridgeState
 }
 
+private enum class RunStatus(
+    val label: String,
+    val canRun: Boolean,
+    val running: Boolean = false,
+) {
+    Unavailable("Actron could not load", canRun = false),
+    Ready("Ready", canRun = true),
+    Running("Running Actron", canRun = false, running = true),
+    Success("Actron verified", canRun = true),
+    StartFailure("Actron could not start", canRun = true),
+    RunFailure("Actron failed", canRun = true),
+}
+
+private data class SmokeScreen(
+    val status: RunStatus,
+    val runs: Int = 0,
+    val phases: List<String> = emptyList(),
+) {
+    val hasPhases: Boolean get() = phases.isNotEmpty()
+}
+
+private class SmokeModel(
+    private val access: BridgeState,
+) {
+    var screen =
+        SmokeScreen(
+            status =
+                when (access) {
+                    is BridgeState.Ready -> RunStatus.Ready
+                    BridgeState.Unavailable -> RunStatus.Unavailable
+                },
+        )
+        private set
+
+    fun start() {
+        if (access !is BridgeState.Ready || !screen.status.canRun) return
+        val status = if (access.bridge.startRun() == 0) RunStatus.Running else RunStatus.StartFailure
+        screen = screen.copy(status = status, phases = emptyList())
+    }
+
+    fun poll() {
+        if (access !is BridgeState.Ready || !screen.status.running) return
+        screen =
+            when (access.bridge.pollOnce()) {
+                -1 -> screen
+                0 -> screen.copy(phases = screen.phases + "Idle")
+                1 -> screen.copy(phases = screen.phases + "Loading")
+                2 -> screen.copy(phases = screen.phases + "Done")
+                3 -> screen.copy(runs = screen.runs + 1, status = RunStatus.Success)
+                else -> screen.copy(status = RunStatus.RunFailure)
+            }
+    }
+}
+
 fun main() =
     application(cover = {}) {
-        val state =
+        val model =
             remember {
-                runCatching(::AuroraActronBridge).fold(
-                    onSuccess = { BridgeState.Ready(it) },
-                    onFailure = { BridgeState.Unavailable },
-                )
+                val access =
+                    runCatching(::AuroraActronBridge).fold(
+                        onSuccess = { BridgeState.Ready(it) },
+                        onFailure = { BridgeState.Unavailable },
+                    )
+                SmokeModel(access)
             }
-        var runs by remember { mutableStateOf(0) }
-        var request by remember { mutableStateOf(false) }
-        var status by remember { mutableStateOf(if (state is BridgeState.Ready) "Ready" else "Actron could not load") }
-        var phases by remember { mutableStateOf(emptyList<String>()) }
+        var screen by remember { mutableStateOf(model.screen) }
 
-        LaunchedEffect(request) {
-            if (!request || state !is BridgeState.Ready) return@LaunchedEffect
-            if (state.bridge.startRun() != 0) {
-                status = "Actron could not start"
-                request = false
-                return@LaunchedEffect
-            }
-
+        LaunchedEffect(screen.status) {
             // Only the Compose owner renders phases. The native worker never touches UI state.
-            while (request) {
-                when (state.bridge.pollOnce()) {
-                    -1 -> {
-                        Unit
-                    }
-
-                    0 -> {
-                        phases = phases + "Idle"
-                    }
-
-                    1 -> {
-                        phases = phases + "Loading"
-                    }
-
-                    2 -> {
-                        phases = phases + "Done"
-                    }
-
-                    3 -> {
-                        runs += 1
-                        status = "Actron verified"
-                        request = false
-                    }
-
-                    else -> {
-                        status = "Actron failed"
-                        request = false
-                    }
-                }
-                if (request) delay(32)
+            while (screen.status.running) {
+                model.poll()
+                screen = model.screen
+                if (screen.status.running) delay(32)
             }
         }
 
@@ -110,15 +130,14 @@ fun main() =
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text("Runs: $runs")
-                Text(status)
-                if (phases.isNotEmpty()) Text(phases.joinToString(" → "))
+                Text("Runs: ${screen.runs}")
+                Text(screen.status.label)
+                if (screen.hasPhases) Text(screen.phases.joinToString(" → "))
                 Button(
-                    enabled = state is BridgeState.Ready && !request,
+                    enabled = screen.status.canRun,
                     onClick = {
-                        phases = emptyList()
-                        status = "Running Actron"
-                        request = true
+                        model.start()
+                        screen = model.screen
                     },
                 ) { Text("Run") }
             }
