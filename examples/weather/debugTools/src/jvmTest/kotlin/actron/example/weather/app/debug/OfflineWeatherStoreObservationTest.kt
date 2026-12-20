@@ -52,12 +52,15 @@ class OfflineWeatherStoreObservationTest {
                     view.accept(session.queue.poll())
                 }
             try {
-                session.store.startAndAwait()
+                session.store.start()
+                runCurrent()
                 started.complete(Unit)
                 entered.await()
                 assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Idle, 0), view.status)
 
-                session.store.dispatchAndAwait(CitySearchAction.ChangeQuery("Synthetic private input"))
+                session.store.dispatch(CitySearchAction.ChangeQuery("Synthetic private input"))
+
+                runCurrent()
                 advanceTimeBy(349.milliseconds)
                 runCurrent()
                 assertIs<CitySearchState.Debouncing>(session.store.state.value.context)
@@ -82,9 +85,11 @@ class OfflineWeatherStoreObservationTest {
         runTest {
             val session = offlineObservationSession { error("Idle must not call the repository") }
             try {
-                session.store.startAndAwait()
+                session.store.start()
+                runCurrent()
                 assertIs<OfflineObservationPoll.Ready>(session.queue.poll())
-                session.store.dispatchAndAwait(CitySearchAction.Retry)
+                session.store.dispatch(CitySearchAction.Retry)
+                runCurrent()
                 assertEquals(OfflineObservationPoll.Drained(1), session.queue.poll())
             } finally {
                 session.close()
@@ -94,7 +99,8 @@ class OfflineWeatherStoreObservationTest {
 
             val fresh = offlineObservationSession { error("Idle must not call the repository") }
             try {
-                fresh.store.startAndAwait()
+                fresh.store.start()
+                runCurrent()
                 assertEquals(
                     OfflineSearchObservation(1, OfflineSearchPhase.Idle),
                     assertIs<OfflineObservationPoll.Ready>(fresh.queue.poll()).observation,
