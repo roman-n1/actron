@@ -17,16 +17,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.application
 
 // This entry point tests the vendor Compose UI independently of the Actron bridge.
-fun main() = application {
-    var runs by remember { mutableStateOf(0) }
-    MaterialTheme {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text("Runs: $runs")
-            Button(onClick = { runs += 1 }) { Text("Run") }
+fun main() =
+    application {
+        var runs by remember { mutableStateOf(0) }
+        MaterialTheme {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text("Runs: $runs")
+                Button(onClick = { runs += 1 }) { Text("Run") }
+            }
         }
     }
-}
