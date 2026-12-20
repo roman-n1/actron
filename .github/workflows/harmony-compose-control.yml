@@ -1,0 +1,47 @@
+name: HarmonyOS ovCompose control
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/harmony-compose-control.yml'
+      - 'verification/compose-ports/harmony/**'
+
+permissions:
+  contents: read
+
+jobs:
+  harmony-compose-control:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-harmony-ovcompose-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the pinned Tencent OHOS Compose counter
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ovcompose"
+          mkdir -p "$work"
+          git clone -q --no-checkout https://github.com/Tencent-TDS/ovCompose-sample.git "$work/vendor"
+          git -C "$work/vendor" checkout -q --detach ee4cb678ebb663cc7b2a79a520ec6a9a5c830c93
+          python3 verification/compose-ports/harmony/prepare_ovcompose.py --vendor "$work/vendor" --output "$work/control" --mode counter --ohos-only
+          curl -fsSL --retry 2 --max-time 180 https://mirrors.tencent.com/gradle/gradle-8.9-bin.zip -o "$work/gradle.zip"
+          printf '%s  %s\n' d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab "$work/gradle.zip" | sha256sum -c
+          unzip -q "$work/gradle.zip" -d "$work"
+          export GRADLE_USER_HOME="$work/gradle-home"
+          "$work/gradle-8.9/bin/gradle" -p "$work/control" :composeApp:publishDebugBinariesToHarmonyApp --no-daemon --console=plain --max-workers=2
+          path="$work/control/harmonyApp/entry/libs/arm64-v8a/libkn.so"
+          test -s "$path"
+          LC_ALL=C readelf --wide --file-header "$path" | grep -Eq 'Machine:[[:space:]]+AArch64'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harmony-ovcompose-control-arm64
+          path: ${{ runner.temp }}/ovcompose/control/harmonyApp/entry/libs/arm64-v8a/libkn.so
+          if-no-files-found: error
+          retention-days: 7
