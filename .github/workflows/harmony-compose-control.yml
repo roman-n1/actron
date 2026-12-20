@@ -1,4 +1,4 @@
-name: HarmonyOS ovCompose control
+name: HarmonyOS ovCompose preparation
 
 on:
   pull_request:
@@ -10,38 +10,31 @@ permissions:
   contents: read
 
 jobs:
-  harmony-compose-control:
+  harmony-compose-prepare:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-harmony-ovcompose-probe'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Build the pinned Tencent OHOS Compose counter
+      - name: Test build preflight and pinned host preparation (no SDK)
         shell: bash
         run: |
           set -euo pipefail
+          fixture=verification/compose-ports/harmony
+          python3 -B -m unittest discover -s "$fixture" -v
           work="$RUNNER_TEMP/ovcompose"
           mkdir -p "$work"
+          if env -u OHOS_SDK_HOME python3 -B "$fixture/build_ovcompose.py" --check-sdk > "$work/preflight.log" 2>&1; then
+            echo "Missing OpenHarmony SDK should fail preflight" >&2
+            exit 1
+          fi
+          grep -F 'set OHOS_SDK_HOME' "$work/preflight.log"
           git clone -q --no-checkout https://github.com/Tencent-TDS/ovCompose-sample.git "$work/vendor"
           git -C "$work/vendor" checkout -q --detach ee4cb678ebb663cc7b2a79a520ec6a9a5c830c93
-          python3 verification/compose-ports/harmony/prepare_ovcompose.py --vendor "$work/vendor" --output "$work/control" --mode counter --ohos-only
-          curl -fsSL --retry 2 --max-time 180 https://mirrors.tencent.com/gradle/gradle-8.9-bin.zip -o "$work/gradle.zip"
-          printf '%s  %s\n' d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab "$work/gradle.zip" | sha256sum -c
-          unzip -q "$work/gradle.zip" -d "$work"
-          export GRADLE_USER_HOME="$work/gradle-home"
-          "$work/gradle-8.9/bin/gradle" -p "$work/control" :composeApp:publishDebugBinariesToHarmonyApp --no-daemon --console=plain --max-workers=2
-          path="$work/control/harmonyApp/entry/libs/arm64-v8a/libkn.so"
-          test -s "$path"
-          LC_ALL=C readelf --wide --file-header "$path" | grep -Eq 'Machine:[[:space:]]+AArch64'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: harmony-ovcompose-control-arm64
-          path: ${{ runner.temp }}/ovcompose/control/harmonyApp/entry/libs/arm64-v8a/libkn.so
-          if-no-files-found: error
-          retention-days: 7
+          python3 -B "$fixture/prepare_ovcompose.py" --vendor "$work/vendor" --output "$work/control" --mode counter --ohos-only
+          test ! -e "$work/control/harmonyApp/entry/libs/arm64-v8a/libkn.so"
+          test -z "$(git -C "$work/vendor" status --porcelain)"
+          git -C "$work/control" diff --check
+          echo 'Preparation verified. No native ELF, HAP, or device run was tested.'

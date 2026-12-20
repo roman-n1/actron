@@ -19,36 +19,41 @@ There are two distinct runs:
   Tap twice and check two successful runs. The counter control is not a fallback
   if Actron fails. No Kotlin objects cross the shared-library boundary.
 
-Use a separate workspace:
+Use a separate workspace with OpenHarmony SDK API 26 or newer. Point
+`OHOS_SDK_HOME` at the SDK root containing `native/` (for example
+`sdk/default/openharmony` in a compatible DevEco installation). This is
+the native compiler prerequisite, not proof that the HAP can run on HarmonyOS NEXT.
 
 ```sh
 git clone https://github.com/Tencent-TDS/ovCompose-sample.git vendor
 git -C vendor checkout --detach ee4cb678ebb663cc7b2a79a520ec6a9a5c830c93
 fixture=/absolute/path/to/this/directory
-python3 "$fixture/prepare_ovcompose.py" --vendor vendor --output counter --mode counter
-python3 "$fixture/prepare_ovcompose.py" --vendor vendor --output probe --mode actron \
+python3 -B "$fixture/build_ovcompose.py" --check-sdk
+python3 -B "$fixture/build_ovcompose.py" --vendor vendor --output counter
+python3 -B "$fixture/build_ovcompose.py" --vendor vendor --output probe --mode actron \
   --actron-library /absolute/path/to/ohos_arm64/libactron_smoke.so
 ```
 
-The second command requires GNU `readelf` (or compatible tool specified with
-`--readelf`). It rejects missing libraries, non-ARM64 ELF files and libraries
-without the observation export. It does not claim that inspection verifies a
-successful link or a safe runtime combination. Both setup commands remove the
-prebuilt vendor `libkn.so` from the generated checkout so it cannot be confused
-with output from the modified source. They leave the source checkout intact.
-The optional `--ohos-only` switch removes Android/iOS configuration in the
-disposable checkout; it does not change the pinned OHOS dependencies.
+The build runner checks the local SDK before cloning or invoking Gradle.
+It uses the pinned sample's Gradle 8.9 wrapper by default. To use an already
+verified distribution, pass `--gradle /absolute/path/to/gradle-8.9/bin/gradle`
+(the [official binary ZIP checksum](https://gradle.org/release-checksums/)
+is `d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab`).
 
-Use the official Gradle 8.9 distribution (binary ZIP SHA-256 `d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab`) and build each checkout via the vendor task:
+The standalone `prepare_ovcompose.py` helper remains available without the
+SDK. Both routes remove the prebuilt vendor `libkn.so` so it cannot be confused
+with output from the modified source. The build route uses the OHOS-only
+configuration to avoid Android/iOS tooling and keeps the vendor OHOS
+dependencies unchanged. The Actron mode refuses a missing or unsuitable
+ARM64 ELF input. Inspection needs GNU `readelf` (or a compatible tool supplied
+via `--readelf`).
 
-```sh
-/absolute/path/to/gradle-8.9/bin/gradle :composeApp:publishDebugBinariesToHarmonyApp --no-daemon
-```
-
-That step must create a new `harmonyApp/entry/libs/arm64-v8a/libkn.so`. In
-Actron mode, the vendor Kotlin linker uses `-lactron_smoke`, so `libkn.so`
-must record `libactron_smoke.so` as `DT_NEEDED`. DevEco packages both from the
-same `entry/libs/arm64-v8a` directory. Do not copy only `libkn.so` or use an
+The vendor's `:composeApp:publishDebugBinariesToHarmonyApp` task must stage a
+new `harmonyApp/entry/libs/arm64-v8a/libkn.so`. The build runner checks for a
+little-endian AArch64 shared library and the exported ArkUI controller. In
+Actron mode it also checks that the result records
+`libactron_smoke.so` as `DT_NEEDED`. DevEco packages both from the same
+`entry/libs/arm64-v8a` directory. Do not copy only `libkn.so` or use an
 absolute build-host path to locate its dependency.
 
 Check `readelf --wide --dynamic` and `--dyn-syms` on both freshly built ELF
@@ -70,5 +75,8 @@ the control uses the changed controller and lacks the old native binary, and
 that Actron setup refuses missing or unsuitable input. The original vendor
 Gradle run reached dependency resolution on the cloud, then stopped at
 `com.android.application:8.5.2`; no modified `libkn.so` or HAP was verified.
-The isolated OHOS configuration separately reached project configuration.
-No DevEco/HAP or target test was completed.
+The isolated OHOS Gradle build reached native interop; in the hosted test the
+pinned compiler reported `OHOS sysroot is not available`. The PR's lightweight
+hosted job only tests fixture preparation and the SDK preflight. Run the full
+build on a host with the required SDK; a green preparation job does not say
+anything about native linking, HAP packaging or the target runtime.
