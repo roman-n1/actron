@@ -1,7 +1,9 @@
 package actron.timetravel.compose
 
 import actron.timetravel.HistoryEntry
+import actron.timetravel.HistorySelection
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +29,9 @@ class HistoryPanelState<S : Any> {
         source = HistorySourceBinding.Bound(next)
     }
 
-    var selection: List<HistoryEntry<S>> by mutableStateOf(emptyList())
-        private set
-    var preview: List<HistoryEntry<S>> by mutableStateOf(emptyList())
-        private set
+    private var selected by mutableStateOf(HistorySelection<S>())
+    val selection: List<HistoryEntry<S>> by derivedStateOf { buildList { selected.withSelection { add(it) } } }
+    val preview: List<HistoryEntry<S>> by derivedStateOf { buildList { selected.withPreview { add(it) } } }
 
     // A navigation request is separate from the selected snapshot: clicking an already
     // visible row must not make the layout align it with the top of the viewport.
@@ -44,13 +45,11 @@ class HistoryPanelState<S : Any> {
 
     internal fun selectInList(entry: HistoryEntry<S>) {
         selection.filter { it.id != entry.id }.forEach { inspection.depart(it.id) }
-        selection = listOf(entry)
-        preview = selection
+        selected = selected.select(entry)
     }
 
     internal fun clearSelection() {
-        selection = emptyList()
-        preview = emptyList()
+        selected = HistorySelection()
         inspection.clearNavigation()
         scrollRequest++
     }
@@ -73,18 +72,17 @@ class HistoryPanelState<S : Any> {
         }
         inspection.restore(destination)
         entries.filter { it.id == destination.id }.forEach {
-            selection = listOf(it)
-            preview = selection
+            selected = selected.select(it)
             scrollRequest++
         }
     }
 
     fun previewSelected() {
-        preview = selection
+        selected = selected.previewSelected()
     }
 
     fun returnToLive() {
-        preview = emptyList()
+        selected = selected.returnToLive()
     }
 }
 
