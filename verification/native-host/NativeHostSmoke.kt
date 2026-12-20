@@ -46,8 +46,7 @@ fun runNativeHostSmoke(): Int = runNativeHostSmokeWithObserver {}
 
 @OptIn(ExperimentalNativeApi::class, ExperimentalForeignApi::class)
 @CName("actron_native_smoke_observe")
-fun runNativeHostSmokeObserved(observe: CPointer<CFunction<(Int) -> Unit>>?): Int =
-    runNativeHostSmokeWithObserver { phase -> observe?.invoke(phase) }
+fun runNativeHostSmokeObserved(observe: CPointer<CFunction<(Int) -> Unit>>?): Int = runNativeHostSmokeWithObserver { phase -> observe?.invoke(phase) }
 
 private fun runNativeHostSmokeWithObserver(observe: (Int) -> Unit): Int =
     try {
