@@ -76,6 +76,32 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
 - Definition IDs, versions and typed-state names participate in persistence. Evaluate version
   compatibility when renaming states, reordering transitions or changing executable rules.
 
+## Design state for an existing screen
+
+Use [actron-migrate](../actron-migrate/SKILL.md) to trace an existing screen,
+plan a machine boundary or implement the first slice. Read the
+[State modeling cookbook](../../doc/guides/state-cookbook.md) for paged chat
+selection and forwarding. Keep the ViewModel or Decompose component as a
+lifecycle adapter until behavior is verified.
+
+- Keep immutable query/filter, selected stable IDs, and operation phase in the
+  machine. Derive counts and checked/enabled flags; don't store them twice.
+  Use typed phases for incompatible behaviors and validate value invariants,
+  for example a Send batch must have at least one recipient.
+- Keep `Flow<PagingData<T>>`, materialized pages, scroll hints, platform
+  lifecycle, and transport/cache internals outside machine state. Expose the
+  external list stream alongside the presentation state; create a new Pager
+  only when its projected input changes, not when a row is selected.
+- Preserve selection by domain ID across refresh and unloaded pages unless the
+  product explicitly specifies clearing it. Dispatch domain actions from UI.
+  Capture recipients when Send is accepted; match outcomes by operation or
+  attempt. Retry confirmed failures only; reconcile uncertain writes.
+- Migrate one user story at a time; don't keep an old ViewModel reducer writing
+  the migrated facts. Check empty selection, off-page selection, duplicate Send,
+  partial failure, and stale responses with `actron-test`. Verify Pager
+  invalidation and lifecycle separately. A type-safe state shape is not proof
+  of graph reachability; test guards and ignored actions.
+
 ## Implement and verify
 
 Follow the module's nearest working example rather than inventing constructors. Weather is
