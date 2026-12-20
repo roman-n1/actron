@@ -71,3 +71,9 @@ assert first["changes"]["guards"] == {
 assert first["changes"]["outcome"] == {"before": "ignored:NoTransition", "after": "handled"}
 assert first["changes"]["active"] == {"before": "pending", "after": "complete"}
 PY
+
+# Independently exercise exact reviewed differences on the two real exports.
+# The strict/default detector and its positive assertion above remain unchanged.
+python3 "$root/scripts/compare_search_observations.py" \
+    "$before/$export_rel" "$after/$export_rel" \
+    --expect "$root/scripts/fixtures/search-guard-drift-expected.json"

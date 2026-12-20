@@ -1,0 +1,18 @@
+{
+  "schema": "actron-expected-search-differences/v1",
+  "differences": [
+    {
+      "scenario": "stale-reply",
+      "step": "1",
+      "time-ms": "350",
+      "input": "Found(1)",
+      "reason": "Synthetic calibration only: a deliberately loosened guard lets the stale reply complete.",
+      "changes": {
+        "active": {"before": "pending", "after": "complete"},
+        "outcome": {"before": "ignored:NoTransition", "after": "handled"},
+        "pending-timers-ms": {"before": "500", "after": ""},
+        "guards": {"before": "reply-is-accepted:false", "after": "reply-is-accepted:true"}
+      }
+    }
+  ]
+}

@@ -96,5 +96,76 @@ class CompareSearchObservationsTest(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout)["status"], "not-comparable")
 
 
+    def test_exact_intent_is_explicit_and_never_changes_default(self):
+        manifest = Path(__file__).parent / "fixtures" / "search-guard-drift-expected.json"
+        expected = observations.read_expectations(manifest)
+        regular = observations.compare(self.current, self.legacy)
+        self.assertEqual(regular["status"], "different")
+        checked = observations.review(self.current, self.legacy, expected)
+        self.assertEqual(checked["status"], "expected")
+        self.assertEqual(checked["first_difference"], regular["first_difference"])
+        self.assertEqual(checked["approved"][0]["input"], "Found(1)")
+        self.assertTrue(checked["approved"][0]["reason"])
+        self.assertEqual(checked["unexpected"], [])
+        self.assertEqual(checked["missing_expected"], [])
+
+        unchanged = observations.review(self.current, self.current, expected)
+        self.assertEqual(unchanged["status"], "mismatch")
+        self.assertEqual(unchanged["missing_expected"][0]["input"], "Found(1)")
+
+    def test_extra_field_or_later_regression_is_not_approved(self):
+        manifest = Path(__file__).parent / "fixtures" / "search-guard-drift-expected.json"
+        expected = observations.read_expectations(manifest)
+        for key in (observations.EXPECTED_STEPS[1], observations.EXPECTED_STEPS[3]):
+            with self.subTest(key=key):
+                altered = dict(self.legacy)
+                altered[key] = dict(altered[key], commands="unexpected")
+                checked = observations.review(self.current, altered, expected)
+                self.assertEqual(checked["status"], "mismatch")
+                self.assertEqual(checked["unexpected"][0]["input"], key[3])
+                self.assertIn("commands", checked["unexpected"][0]["changes"])
+
+    def test_approval_never_hides_an_incomplete_export(self):
+        manifest = Path(__file__).parent / "fixtures" / "search-guard-drift-expected.json"
+        expected = observations.read_expectations(manifest)
+        partial = dict(self.legacy)
+        partial.pop(observations.EXPECTED_STEPS[-1])
+        result = observations.review(self.current, partial, expected)
+        self.assertEqual(result["status"], "incomplete")
+        self.assertEqual(result["missing"][0]["input"], "Found(2)")
+
+    def test_rejects_duplicate_wrong_field_and_empty_reason(self):
+        manifest = Path(__file__).parent / "fixtures" / "search-guard-drift-expected.json"
+        sample = manifest.read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "expected.json"
+            invalid = (
+                sample.replace('"scenario": "stale-reply",', '"scenario": "stale-reply", "scenario": "stale-reply",'),
+                sample.replace('"active":', '"not-a-field":'),
+                sample.replace('Synthetic calibration only: a deliberately loosened guard lets the stale reply complete.', '  '),
+            )
+            for data in invalid:
+                path.write_text(data)
+                with self.assertRaises(ValueError):
+                    observations.read_expectations(path)
+
+    def test_cli_returns_nonzero_if_review_is_stale(self):
+        manifest = Path(__file__).parent / "fixtures" / "search-guard-drift-expected.json"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            base, candidate = root / "base.tsv", root / "candidate.tsv"
+            base.write_bytes(fixture())
+            command = [sys.executable, observations.__file__, str(base), str(candidate), "--expect", str(manifest)]
+            for data, code, status in (
+                (fixture("handled"), 0, "expected"),
+                (fixture(), 1, "mismatch"),
+                (b"partial", 2, "not-comparable"),
+            ):
+                candidate.write_bytes(data)
+                result = subprocess.run(command, capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, code)
+                self.assertEqual(json.loads(result.stdout)["status"], status)
+
+
 if __name__ == "__main__":
     unittest.main()
