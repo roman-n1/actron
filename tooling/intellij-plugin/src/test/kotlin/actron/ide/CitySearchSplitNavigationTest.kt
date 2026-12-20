@@ -74,7 +74,7 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         val split =
             DumbModeTestUtils.computeInDumbModeSynchronously(
                 project,
-                ThrowableComputable<TextEditorWithPreview, RuntimeException> {
+                ThrowableComputable<TextEditorWithPreview, Throwable> {
                     assertTrue(DumbService.isDumb(project))
                     editorManager.openFile(source, true)
                     val editor = uniqueSplit(editorManager, source)
