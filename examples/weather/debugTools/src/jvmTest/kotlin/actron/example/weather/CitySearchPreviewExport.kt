@@ -2,13 +2,14 @@ package actron.example.weather
 
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
-import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.cities.presentation.CitySearchState
 import actron.statechart.Trigger
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.Machine
+import actron.statechart.machine.MachineInput
 import actron.statechart.test.MachineCoverageRecorder
+import actron.statechart.test.MachineScenario
 import actron.statechart.test.ModelSource
 import actron.statechart.test.behaviouralSnapshot
 import java.io.File
@@ -24,12 +25,36 @@ object CitySearchPreviewExport {
     @JvmStatic
     fun main(args: Array<String>) {
         val source = File(args[0], CITY_SEARCH_SOURCE).readText().replace("\r\n", "\n").replace('\r', '\n')
-        val machine = CitySearchMachine.create { error("A graph export must not invoke City Search IO") }
-        val model = machine.behaviouralSnapshot(MachineCoverageRecorder(machine).snapshot(), citySearchPreviewSources(machine, source)).toJson()
+        val inputs =
+            when (val mode = args.getOrElse(2) { "graph" }) {
+                "graph" -> emptyList()
+                "retry" -> generatedCitySearchRetry()
+                else -> error("Unknown City Search preview mode: $mode")
+            }
+        val model = citySearchPreviewSnapshot(source, inputs)
         val output = File(args[1]).apply { mkdirs() }
         File(output, MODEL_NAME).writeText(model)
         File(output, "$MODEL_NAME.sources.txt").writeText("actron-source-map-v1\n${previewStamp(model)}\n$CITY_SEARCH_SOURCE\t${previewStamp(source)}\n")
     }
+}
+
+/** The exported declarations and observations come from the same offline definition. */
+internal fun citySearchPreviewSnapshot(
+    source: String,
+    inputs: List<MachineInput<CitySearchAction>> = emptyList(),
+): String {
+    val scenarioModel = citySearchRetryModel()
+    val machine = scenarioModel.machine
+    val coverage =
+        if (inputs.isEmpty()) {
+            MachineCoverageRecorder(machine).snapshot()
+        } else {
+            scenarioModel
+                .record(MachineScenario("City Search preview", inputs))
+                .also { it.assertSuccess() }
+                .coverage
+        }
+    return machine.behaviouralSnapshot(coverage, citySearchPreviewSources(machine, source)).toJson()
 }
 
 /** Maps two deliberately scoped declarations; other nodes/transitions remain visible but unmapped. */

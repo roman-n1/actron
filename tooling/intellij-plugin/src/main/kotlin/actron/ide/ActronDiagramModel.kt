@@ -2,6 +2,7 @@ package actron.ide
 
 import com.intellij.json.psi.JsonArray
 import com.intellij.json.psi.JsonFile
+import com.intellij.json.psi.JsonNumberLiteral
 import com.intellij.json.psi.JsonObject
 import com.intellij.json.psi.JsonStringLiteral
 
@@ -9,6 +10,7 @@ internal data class ActronDiagramModel(
     val nodes: List<String>,
     val edges: List<DiagramEdge>,
     val active: Set<String>,
+    val observedTransitions: Set<String>,
 )
 
 internal fun readDiagram(
@@ -41,5 +43,28 @@ internal fun readDiagram(
             }
         }
 
-    return ActronDiagramModel(nodes, edges, active)
+    var observedTransitions = emptySet<String>()
+    ActronModel.withRoot(file) { root -> observedTransitions = readObservedTransitions(root, edges) }
+    return ActronDiagramModel(nodes, edges, active, observedTransitions)
+}
+
+/** Only use reports embedded with their own model, never match names or endpoints. */
+private fun readObservedTransitions(
+    root: JsonObject,
+    edges: List<DiagramEdge>,
+): Set<String> {
+    val coverage = root.findProperty("coverage")?.value as? JsonObject ?: return emptySet()
+    val values = coverage.findProperty("coveredTransitions")?.value as? JsonArray ?: return emptySet()
+    if (values.valueList.isEmpty() || values.valueList.size > edges.size) return emptySet()
+    val literals = values.valueList.filterIsInstance<JsonNumberLiteral>()
+    if (literals.size != values.valueList.size) return emptySet()
+
+    val declarations = edges.groupingBy { it.id }.eachCount()
+    val observed = mutableSetOf<String>()
+    for (literal in literals) {
+        val number = literal.text.toIntOrNull()?.takeIf { it >= 0 } ?: return emptySet()
+        val key = "transition:$number"
+        if (declarations[key] != 1 || !observed.add(key)) return emptySet()
+    }
+    return observed
 }
