@@ -87,11 +87,17 @@ mapfile -t rpms < <(find "$source/composeApp/build/rpm/release" -type f -name "i
 test "${#rpms[@]}" -eq 1
 pkg=$(basename -- "${rpms[0]}")
 pack="$work/package"
-mkdir -p "$pack"
-cp "${rpms[0]}" "$pack/$pkg"
+mkdir -p "$pack/RPMS"
+cp "${rpms[0]}" "$pack/RPMS/$pkg"
+# No arguments: use the SDK image's bundled Regular development signer on RPMS/*.
+# Passing a package as an argument forwards it to rpmsign-external, which needs --key.
 docker run --rm --network none --platform linux/amd64 -v "$pack:/sources" -w /sources "$sdk_tag" \
-  /usr/bin/bash -euc 'apptool sign "$1"; apptool validate -p regular "$1"' sign "$pkg"
-cp "$pack/$pkg" "$out/$pkg"
+  /usr/bin/bash -euc 'apptool sign; apptool validate -p regular "RPMS/$1"' sign "$pkg"
+if cmp -s "${rpms[0]}" "$pack/RPMS/$pkg"; then
+  echo "SDK signing did not change the RPM." >&2
+  exit 1
+fi
+cp "$pack/RPMS/$pkg" "$out/$pkg"
 printf 'sample=%s\nmaven=%s\nsdk=%s\narch=%s\nmode=compose-control-no-actron\n' \
   "$src_pin" "$maven_pin" "$sdk_digest" "$arch" >"$out/provenance.txt"
 sha256sum "$out/$pkg"
