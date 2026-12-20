@@ -32,9 +32,9 @@ See the [full contract](../../doc/internal/design/2026-10-06-competitive-roadmap
 
 1. From the repository root, run `./gradlew :weather:debugTools:exportCitySearchPreview`.
 2. Open the Weather example's [CitySearchMachine.kt](../../examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt).
-3. Choose the separate **Actron** editor tab and click **Refresh**. The normal
-   Kotlin editor is still available. If the tab is missing while the IDE is
-   indexing, reopen the file once indexing finishes.
+3. Choose the **Actron Split** editor tab and click **Refresh**. The normal
+   Kotlin editor is still available; you do not need to wait for indexing to
+   open this local preview.
 4. In Split, double-click an unambiguous transition. For example, **ChangeQuery**
    and **Retry** leave the same state but point to different Kotlin declarations.
 
