@@ -14,7 +14,7 @@ class DeveloperWeatherPackagingTest {
             listOf(
                 "actron.example.weather.app.debug.DeveloperWeatherReceiver",
                 "actron.example.weather.app.debug.DeveloperWeatherInspectorKt",
-                "actron.example.weather.app.debug.OfflineWeatherDemoLauncher",
+                "actron.example.weather.app.debug.OfflineWeatherDemoInspector",
                 "actron.example.weather.app.debug.OfflineWeatherDemoSession",
                 "actron.example.weather.app.debug.OfflineWeatherViewerRouter",
             )

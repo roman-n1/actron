@@ -118,7 +118,7 @@ tasks.register<JavaExec>("runOfflineWeatherInspector") {
     description = "Open a local read-only Weather Inspector demo with synthetic data"
     dependsOn("jvmTestClasses")
     classpath(usbInspectorTestClasses.map { it.classpath })
-    mainClass.set("actron.example.weather.app.debug.OfflineWeatherDemoLauncher")
+    mainClass.set("actron.example.weather.app.debug.OfflineWeatherDemoInspector")
 }
 
 val weatherDebugJar = tasks.named<Jar>("jvmJar")
