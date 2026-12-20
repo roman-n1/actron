@@ -43,6 +43,15 @@ out=build/native-host/linux_arm64
 "$QEMU_AARCH64" -L "$ARM64_SYSROOT" "$out/native-host"
 ```
 
+The verification-only C entry point `actron_native_smoke_observe` accepts a
+nullable `void (*observe)(int32_t phase)` callback. Its non-null callback receives
+`0` (Idle), `1` (Loading), and `2` (Done) from observed Actron state, not from
+the UI. The callback is not retained after the blocking call returns. A host
+should invoke this on a worker and marshal UI updates back to the UI thread.
+Use the return code for the entire check: reaching Done does not by itself
+verify the event, cancellation and shutdown. The original C smoke entry point
+is unchanged. This is not a production ABI.
+
 ## Actual platform verification
 
 **Aurora.** Link a Qt/QML host with the
