@@ -14,33 +14,37 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 private val runLock = Mutex()
 
+private val ignorePhase: (Int) -> Unit = {}
+
 @OptIn(ExperimentalAtomicApi::class)
-private val receiver = AtomicReference<Channel<Int>?>(null)
+private val receiver = AtomicReference(ignorePhase)
 
 @OptIn(ExperimentalAtomicApi::class)
 private fun observePhase(phase: Int) {
     // The smoke's callback is synchronous and reports at most three phases.
-    receiver.load()?.trySend(phase)
+    receiver.load()(phase)
 }
 
 @OptIn(ExperimentalAtomicApi::class, ExperimentalForeignApi::class)
-internal suspend fun observeActronSmoke(onPhase: (Int) -> Unit): Int = runLock.withLock {
-    coroutineScope {
-        val phases = Channel<Int>(capacity = 3)
-        receiver.store(phases)
-        try {
-            val result = async(Dispatchers.Default) {
-                try {
-                    actron_native_smoke_observe(staticCFunction(::observePhase))
-                } finally {
-                    phases.close()
-                }
+internal suspend fun observeActronSmoke(onPhase: (Int) -> Unit): Int =
+    runLock.withLock {
+        coroutineScope {
+            val phases = Channel<Int>(capacity = 3)
+            receiver.store { phase -> phases.trySend(phase) }
+            try {
+                val result =
+                    async(Dispatchers.Default) {
+                        try {
+                            actron_native_smoke_observe(staticCFunction(::observePhase))
+                        } finally {
+                            phases.close()
+                        }
+                    }
+                // Runs on the caller's Compose coroutine context, never the C worker thread.
+                for (phase in phases) onPhase(phase)
+                result.await()
+            } finally {
+                receiver.store(ignorePhase)
             }
-            // Runs on the caller's Compose coroutine context, never the C worker thread.
-            for (phase in phases) onPhase(phase)
-            result.await()
-        } finally {
-            receiver.store(null)
         }
     }
-}

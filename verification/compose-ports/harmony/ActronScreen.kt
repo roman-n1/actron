@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 internal fun ActronComposeProbe() {
     val scope = rememberCoroutineScope()
     val runs = remember { mutableStateOf(0) }
-    val running = remember { mutableStateOf(false) }
+    val canRun = remember { mutableStateOf(true) }
     val phases = remember { mutableStateOf(emptyList<Int>()) }
     val outcome = remember { mutableStateOf("Ready") }
     MaterialTheme {
@@ -30,37 +30,41 @@ internal fun ActronComposeProbe() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Runs: ${runs.value}")
-            Text(phases.value.joinToString(" → ") {
-                when (it) {
-                    0 -> "Idle"
-                    1 -> "Loading"
-                    2 -> "Done"
-                    else -> "Unexpected($it)"
-                }
-            })
+            Text(
+                phases.value.joinToString(" → ") {
+                    when (it) {
+                        0 -> "Idle"
+                        1 -> "Loading"
+                        2 -> "Done"
+                        else -> "Unexpected($it)"
+                    }
+                },
+            )
             Text(outcome.value)
             Text(
                 text = "Run Actron",
-                modifier = Modifier.clickable(enabled = !running.value) {
-                    if (!running.value) {
-                        running.value = true
-                        phases.value = emptyList()
-                        outcome.value = "Running"
-                        scope.launch {
-                            try {
-                                val status = observeActronSmoke { phase -> phases.value = phases.value + phase }
-                                if (status == 0 && phases.value == listOf(0, 1, 2)) {
-                                    runs.value++
-                                    outcome.value = "Actron smoke passed"
-                                } else {
-                                    outcome.value = "Actron smoke failed (status $status)"
+                modifier =
+                    Modifier
+                        .clickable(enabled = canRun.value) {
+                            if (canRun.value) {
+                                canRun.value = false
+                                phases.value = emptyList()
+                                outcome.value = "Running"
+                                scope.launch {
+                                    try {
+                                        val status = observeActronSmoke { phase -> phases.value = phases.value + phase }
+                                        if (status == 0 && phases.value == listOf(0, 1, 2)) {
+                                            runs.value++
+                                            outcome.value = "Actron smoke passed"
+                                        } else {
+                                            outcome.value = "Actron smoke failed (status $status)"
+                                        }
+                                    } finally {
+                                        canRun.value = true
+                                    }
                                 }
-                            } finally {
-                                running.value = false
                             }
-                        }
-                    }
-                }.padding(16.dp),
+                        }.padding(16.dp),
             )
         }
     }
