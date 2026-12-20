@@ -15,9 +15,10 @@ class ExplorationAllocationEvidenceTest {
     @Test
     fun measureThreadAllocationsWithoutChangingTheDefaultSearch() {
         if (System.getenv("ACTRON_MEASURE_EXPLORATION").orEmpty() != "1") return
-        val bean = checkNotNull(ManagementFactory.getThreadMXBean() as? ThreadMXBean) {
-            "The evidence job requires a JVM with thread allocation monitoring"
-        }
+        val bean =
+            checkNotNull(ManagementFactory.getThreadMXBean() as? ThreadMXBean) {
+                "The evidence job requires a JVM with thread allocation monitoring"
+            }
         check(bean.isThreadAllocatedMemorySupported)
         bean.isThreadAllocatedMemoryEnabled = true
         val thread = Thread.currentThread().id

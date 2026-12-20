@@ -36,8 +36,7 @@ internal class CyclicExplorationFixture {
         ) {}
     val generator = MachineInputGenerator<Unit, Pulse> { _, now -> listOf(MachineInput.Dispatch(Pulse(1), now), MachineInput.Dispatch(Pulse(2), now)) }
 
-    fun probe(mode: ExplorationFrontierMode): ExplorationProbe<Unit, Pulse> =
-        machine.probeExactExpansion(machine.initialSnapshot(Unit), generator, 4, 100, 1, mode) { Unit }
+    fun probe(mode: ExplorationFrontierMode): ExplorationProbe<Unit, Pulse> = machine.probeExactExpansion(machine.initialSnapshot(Unit), generator, 4, 100, 1, mode) { Unit }
 }
 
 class BoundedExplorationOracleTest {
