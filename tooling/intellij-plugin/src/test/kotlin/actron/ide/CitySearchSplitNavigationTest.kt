@@ -126,19 +126,52 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         assertEquals("", diagram.highlightedTransition)
     }
 
+    fun testObservedRetryIsIndependentOfCaretAndClearsOnUnsavedEdit() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        writeModel(content, observed = "[10]")
+        val (split, diagram) = refreshSplit(source)
+        val editor = split.editor
+
+        assertEquals(setOf("transition:10"), diagram.observedTransitions)
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
+        assertEquals("transition:9", diagram.highlightedTransition)
+        assertEquals(setOf("transition:10"), diagram.observedTransitions)
+
+        withUnsavedChange(editor.document, "// unsaved\n") {
+            assertEquals(emptySet<String>(), diagram.observedTransitions)
+            assertEquals("", diagram.highlightedTransition)
+        }
+    }
+
+    fun testChangingTheExportInvalidatesObservedArrowsBeforeRefresh() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        val export = writeModel(content, observed = "[10]")
+        val (_, diagram) = refreshSplit(source)
+        assertEquals(setOf("transition:10"), diagram.observedTransitions)
+
+        val modelDocument = checkNotNull(FileDocumentManager.getInstance().getDocument(export))
+        withUnsavedChange(modelDocument, " ") {
+            assertEquals(emptySet<String>(), diagram.observedTransitions)
+        }
+    }
+
     fun testEditingOnlyTheStampClearsTheCaretUntilExplicitRefresh() {
         val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
         val source = projectFile(CITY_SEARCH_SOURCE, content)
-        val export = writeModel(content)
+        val export = writeModel(content, observed = "[10]")
         val (split, diagram) = refreshSplit(source)
         val editor = split.editor
         editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
         assertEquals("transition:10", diagram.highlightedTransition)
+        assertEquals(setOf("transition:10"), diagram.observedTransitions)
 
-        val stamp = checkNotNull(checkNotNull(export.parent).findChild("${export.name}.sources.txt"))
+        val stamp = checkNotNull(export.parent.findChild("${export.name}.sources.txt"))
         val document = checkNotNull(FileDocumentManager.getInstance().getDocument(stamp))
         withUnsavedChange(document, "// changed stamp\n") {
             assertEquals("", diagram.highlightedTransition)
+            assertEquals(emptySet<String>(), diagram.observedTransitions)
             editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
             editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
             assertEquals("", diagram.highlightedTransition)
@@ -216,6 +249,7 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
     private fun writeModel(
         content: String,
         retryLine: Int = 6,
+        observed: String = "[]",
     ): VirtualFile {
         val export = "examples/weather/debugTools/build/city-search-preview/city-search.actron.json"
         val model =
@@ -224,6 +258,7 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
               "states":[{"id":"Error"},{"id":"QueryChanged"}],"transitions":[
                {"id":"transition:9","source":"Error","target":"QueryChanged","trigger":"action:ChangeQuery"},
                {"id":"transition:10","source":"Error","target":"QueryChanged","trigger":"action:Retry"}]},
+              "coverage":{"coveredTransitions":$observed},
               "sources":{"transition:9":{"path":"$CITY_SEARCH_SOURCE","line":3},"transition:10":{"path":"$CITY_SEARCH_SOURCE","line":$retryLine}}}
             """.trimIndent()
         val file = projectFile(export, model)

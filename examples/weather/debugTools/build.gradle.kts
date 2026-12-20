@@ -142,6 +142,8 @@ tasks.register<JavaExec>("exportCitySearchPreview") {
     mainClass.set("actron.example.weather.CitySearchPreviewExport")
     val output = layout.buildDirectory.dir("city-search-preview")
     inputs.file(citySearchPreviewSource)
+    val mode = providers.gradleProperty("actronCitySearchPreview").orElse("graph")
+    inputs.property("previewMode", mode)
     outputs.dir(output)
-    args(rootProject.layout.projectDirectory.asFile.absolutePath, output.get().asFile.absolutePath)
+    args(rootProject.layout.projectDirectory.asFile.absolutePath, output.get().asFile.absolutePath, mode.get())
 }
