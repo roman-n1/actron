@@ -2,6 +2,7 @@ package actron.ide
 
 import com.intellij.json.psi.JsonFile
 import com.intellij.json.psi.JsonObject
+import com.intellij.json.psi.JsonProperty
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Editor
@@ -48,8 +49,9 @@ internal class CitySearchCaretHighlight(
         if (edges.size > 200) return
         val document = PsiDocumentManager.getInstance(project).getDocument(file) ?: return
         val locations = linkedMapOf<Int, String>()
-        for ((line, declarations) in declaredLines(file, edges)) {
-            val id = declarations.singleOrNull() ?: continue
+        val graphIds = edges.mapTo(mutableSetOf()) { it.id }
+        for ((line, declarations) in declaredLines(file)) {
+            val id = declarations.singleOrNull()?.takeIf { it in graphIds } ?: continue
             ActronModel.source(project, file, id) { descriptor ->
                 if (descriptor.file == source) locations[line] = id
             }
@@ -60,15 +62,16 @@ internal class CitySearchCaretHighlight(
     }
 
     /** Count conflicting declarations before resolving or normalizing their editor descriptors. */
-    private fun declaredLines(
-        file: JsonFile,
-        edges: List<DiagramEdge>,
-    ): Map<Int, List<String>> {
+    private fun declaredLines(file: JsonFile): Map<Int, List<String>> {
         val locations = linkedMapOf<Int, MutableList<String>>()
         ActronModel.withRoot(file) { root ->
             val declared = root.findProperty("sources")?.value as? JsonObject ?: return@withRoot
-            for (edge in edges) {
-                val entry = declared.findProperty(edge.id)?.value as? JsonObject ?: continue
+            val properties = declared.propertyList.filterIsInstance<JsonProperty>()
+            if (properties.size > 200) return@withRoot
+            for (property in properties) {
+                val id = checkNotNull(property.name)
+                if (!id.startsWith("transition:")) continue
+                val entry = property.value as? JsonObject ?: continue
                 var sameSource = false
                 ActronModel.text(entry, "path") { sameSource = it == CITY_SEARCH_SOURCE }
                 if (!sameSource) continue
@@ -78,7 +81,7 @@ internal class CitySearchCaretHighlight(
                         ?.value
                         ?.text
                         ?.toIntOrNull() ?: continue
-                if (line > 0) locations.getOrPut(line - 1) { mutableListOf() }.add(edge.id)
+                if (line > 0) locations.getOrPut(line - 1) { mutableListOf() }.add(id)
             }
         }
         return locations
