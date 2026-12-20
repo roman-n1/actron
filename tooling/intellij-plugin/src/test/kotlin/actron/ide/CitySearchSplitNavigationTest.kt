@@ -274,7 +274,7 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         val base = checkNotNull(project.basePath)
         val local = LocalFileSystem.getInstance()
         val root = checkNotNull(local.findFileByPath(base) ?: local.refreshAndFindFileByPath(base))
-        val fixture =
+        return checkNotNull(
             WriteCommandAction.writeCommandAction(project).compute<VirtualFile, RuntimeException> {
                 val components = relative.split('/')
                 val parent =
@@ -290,8 +290,8 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
                 PsiDocumentManager.getInstance(project).commitDocument(document)
                 assertEquals("Loaded fixture $relative", content, document.text)
                 virtual
-            }
-        return checkNotNull(fixture)
+            },
+        )
     }
 
     /** Do not leak unsaved edits into the next test's project/VFS refresh. */
