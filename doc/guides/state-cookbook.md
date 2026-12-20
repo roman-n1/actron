@@ -92,6 +92,20 @@ it does **not** prove that every declared phase is reachable. Check the actual
 transitions, their guards and ignored events with scenarios. See the
 [absence policy](absence-policy.md) for Actron's conventions.
 
+### Audit reachability before changing the types
+
+| Finding | Evidence | What to model or test |
+| --- | --- | --- |
+| Reachable phase | In the article's list reducer: Load, Failed, Retry, Loaded. The last event reaches Success. | Preserve this path as a positive test. |
+| Forbidden direct transition | From Error, Loaded alone is ignored. Success can still be reached after Retry and a fresh result. | Test the ignored input; don't remove Success. |
+| Invalid combination | A completed forward cannot also have recipients pending retry. Every terminal transition must account for the original batch. | Separate Sent from NeedsRetry and require a nonempty retry set. Validate old saved data at the boundary. |
+| Not established | A bounded run never exercised a restored state, or an externally supplied outcome is unknown. | Keep the distinction explicit and test that entry path. No coverage gap proves unreachability. |
+
+When calling a phase unreachable, check all legal starting points, including
+restore and incoming actions from other machines. Name the guard or invariant
+that excludes it; if results depend on uninspected Kotlin rules or external
+inputs, report the remaining uncertainty instead of simplifying the graph.
+
 ## Move one feature to Actron
 
 Start by recovering the behavior already implicit in the old code. In

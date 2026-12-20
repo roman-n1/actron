@@ -41,6 +41,27 @@ the Actron Decompose guide for the installed version before using retention
 or restoration helpers. Keep independent child workflows in separate machines
 unless the feature needs one atomic snapshot.
 
+## Audit which states can actually occur
+
+List the initial states and other legal entry paths (restore, deep links, parent
+or external events, as applicable). For a candidate phase or state combination,
+trace incoming edges with guards, data invariants, and any timer/effect results:
+
+- **Reachable:** include one concrete event sequence and its necessary inputs.
+- **Unreachable under the stated model:** explain why every legal entry is
+  excluded, or give the invariant that rules out the combination and show how
+  allowed transitions preserve it. Encode impossible combinations in the types
+  or constructor checks instead of adding a branch to handle them.
+- **Not established:** if the search is bounded or the outcome depends on
+  unknown input, restoration, or an opaque rule, describe the gap and add a
+  case to check. Don't delete a state because one trace or test didn't reach it.
+
+Distinguish a forbidden **direct transition** from an unreachable **phase**.
+When the new model forbids an old shape, check whether persisted versions or
+link entry points can still create it, and plan normalization or migration
+before removal. Include the evidence and assumptions in the plan; when
+implementing, turn a concrete witness and a forbidden input into tests.
+
 ## Plan, then implement the requested slice
 
 - **Plan:** show the starting file paths, one candidate machine boundary, which
