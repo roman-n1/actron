@@ -1,5 +1,6 @@
 package actron.ide
 
+import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.json.psi.JsonFile
 import com.intellij.json.psi.JsonObject
 import com.intellij.openapi.command.WriteCommandAction
@@ -16,9 +17,11 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.FileEditorManagerTestCase
+import com.intellij.testFramework.LightProjectDescriptor
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.event.MouseEvent
+import java.io.File
 import java.security.MessageDigest
 import java.util.HexFormat
 import javax.swing.JButton
@@ -26,6 +29,16 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 
 class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
+    // Real exported files live on the project disk, so these tests cannot recycle a light project.
+    private val isolatedDescriptor by lazy {
+        val options = checkNotNull(super.getProjectDescriptor().openProjectOptions)
+        object : LightProjectDescriptor() {
+            override fun getOpenProjectOptions(): OpenProjectTask = options
+        }
+    }
+
+    override fun getProjectDescriptor(): LightProjectDescriptor = isolatedDescriptor
+
     fun testNativeSplitMovesTheSameKotlinCaretForBothParallelEdgesAndRejectsAnUnsavedEdit() {
         val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
         val source = projectFile(CITY_SEARCH_SOURCE, content)
@@ -271,27 +284,13 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         relative: String,
         content: String,
     ): VirtualFile {
-        val base = checkNotNull(project.basePath)
-        val local = LocalFileSystem.getInstance()
-        val root = checkNotNull(local.findFileByPath(base) ?: local.refreshAndFindFileByPath(base))
-        return checkNotNull(
-            WriteCommandAction.writeCommandAction(project).compute<VirtualFile, RuntimeException> {
-                val components = relative.split('/')
-                val parent =
-                    components.dropLast(1).fold(root) { folder, name ->
-                        folder.findChild(name) ?: folder.createChildDirectory(this, name)
-                    }
-                val name = components.last()
-                val virtual = parent.findChild(name) ?: parent.createChildData(this, name)
-                val documents = FileDocumentManager.getInstance()
-                val document = checkNotNull(documents.getDocument(virtual))
-                if (document.text != content) document.setText(content)
-                documents.saveDocument(document)
-                PsiDocumentManager.getInstance(project).commitDocument(document)
-                assertEquals("Loaded fixture $relative", content, document.text)
-                virtual
-            },
-        )
+        val file = File(checkNotNull(project.basePath), relative)
+        checkNotNull(file.parentFile).mkdirs()
+        file.writeText(content)
+        val virtual = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file))
+        assertTrue("Fixture exists on disk: $relative", file.isFile)
+        assertTrue("Fixture exists in the IDE: $relative", virtual.isValid)
+        return virtual
     }
 
     /** Do not leak unsaved edits into the next test's project/VFS refresh. */
