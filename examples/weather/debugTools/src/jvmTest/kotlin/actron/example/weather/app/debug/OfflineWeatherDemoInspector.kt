@@ -47,19 +47,30 @@ internal fun OfflineWeatherDemoWindow() {
     }
 }
 
+private sealed interface DemoViewer {
+    data object Detached : DemoViewer
+
+    data class Attached(
+        val key: OfflineViewerAttachment,
+        val status: OfflineObservationViewStatus,
+    ) : DemoViewer
+}
+
 @Composable
 private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
     val scope = rememberCoroutineScope()
     val session = remember(scope) { OfflineWeatherDemoSession(scope) }
-    var attachment by remember { mutableStateOf<OfflineViewerAttachment?>(null) }
-    var status by remember { mutableStateOf<OfflineObservationViewStatus>(OfflineObservationViewStatus.Disconnected) }
+    var viewer by remember { mutableStateOf<DemoViewer>(DemoViewer.Detached) }
     var searchStarted by remember { mutableStateOf(false) }
     var responseSent by remember { mutableStateOf(false) }
     val requests by session.requests.collectAsState()
     DisposableEffect(session) { onDispose(session::close) }
     LaunchedEffect(session) {
         session.start()
-        session.watch { attachment?.let { status = session.read(it) } }
+        session.watch {
+            val current = viewer
+            if (current is DemoViewer.Attached) viewer = current.copy(status = session.read(current.key))
+        }
     }
 
     Text("Synthetic scenario")
@@ -83,20 +94,24 @@ private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
     Text("Requests: $requests")
 
     Text("Read-only viewer")
-    val current = attachment
-    if (current == null) {
-        Button(onClick = {
-            val next = session.attach()
-            attachment = next
-            status = session.read(next)
-        }) { Text("Attach viewer") }
-    } else {
-        Button(onClick = {
-            session.detach(current)
-            attachment = null
-            status = OfflineObservationViewStatus.Disconnected
-        }) { Text("Detach viewer") }
-    }
+    val status =
+        when (val current = viewer) {
+            DemoViewer.Detached -> {
+                Button(onClick = {
+                    val key = session.attach()
+                    viewer = DemoViewer.Attached(key, session.read(key))
+                }) { Text("Attach viewer") }
+                OfflineObservationViewStatus.Disconnected
+            }
+
+            is DemoViewer.Attached -> {
+                Button(onClick = {
+                    session.detach(current.key)
+                    viewer = DemoViewer.Detached
+                }) { Text("Detach viewer") }
+                current.status
+            }
+        }
     val display =
         when (val value = status) {
             OfflineObservationViewStatus.Disconnected -> "Disconnected"
