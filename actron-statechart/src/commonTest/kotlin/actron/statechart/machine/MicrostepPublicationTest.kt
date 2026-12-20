@@ -15,10 +15,12 @@ import actron.statechart.StateChartDefinition
 import actron.statechart.StateId
 import actron.statechart.Transition
 import actron.statechart.Trigger
+import actron.test.awaitIdle
 import actron.test.dispatchAndAwait
 import actron.test.startAndAwait
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -105,7 +107,14 @@ class MicrostepPublicationTest {
                 listOf(decisions)
             }
         val store =
-            MachineStore(machine(evaluations, fail), 0, CommandHandler<Nothing, Go> { _, _ -> }, this, observers = observers) {
+            MachineStore(
+                machine(evaluations, fail),
+                0,
+                CommandHandler<Nothing, Go> { _, _ -> },
+                this,
+                coroutineContext = StandardTestDispatcher(testScheduler),
+                observers = observers,
+            ) {
                 exceptionHandler(ExceptionHandler { reported += it })
             }
         try {
@@ -118,6 +127,8 @@ class MicrostepPublicationTest {
             snapshots.clear()
             descriptions.clear()
             store.dispatchAndAwait(Go)
+            // The input can finish before the exception handler is reported to the test.
+            store.awaitIdle()
             collector.cancel()
             assertEquals(if (fail) 0 else 2, store.currentState.context)
             return Result(Outcome(Publication(snapshots, decisions.commits, decisions.failures), evaluations, reported), descriptions)
