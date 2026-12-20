@@ -55,9 +55,7 @@ private fun FixtureShareAction(
     if (preview !is WeatherSharePreview.Open) return
     var advanced by remember(preview) { mutableStateOf(false) }
     LaunchedEffect(preview) {
-        fixture.appendSample("New synthetic input")
-        val fresh = WeatherRecording.prepareShare(WeatherRecording.snapshot(fixture.history)).bytes()
-        advanced = !fresh.contentEquals(preview.prepared.bytes())
+        advanced = fixture.advanceAfterPreview(preview.prepared.bytes())
     }
     if (advanced) {
         Text("History advanced", Modifier.testTag("ios-recording-fixture-advanced"))
@@ -106,7 +104,13 @@ private class RecordingPreviewFixture {
         appendSample("Original synthetic input")
     }
 
-    fun appendSample(query: String) {
+    fun advanceAfterPreview(expected: ByteArray): Boolean {
+        appendSample("New synthetic input")
+        val fresh = WeatherRecording.prepareShare(WeatherRecording.snapshot(history)).bytes()
+        return !fresh.contentEquals(expected)
+    }
+
+    private fun appendSample(query: String) {
         val snapshot = machine.initialSnapshot(CitySearchState.Loading(query, 0))
         history.timeline.append(
             source,
