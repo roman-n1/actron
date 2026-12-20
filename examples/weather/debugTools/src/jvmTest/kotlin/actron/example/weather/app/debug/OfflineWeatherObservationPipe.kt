@@ -21,7 +21,9 @@ internal sealed interface OfflineObservationPoll {
         val observation: OfflineSearchObservation,
     ) : OfflineObservationPoll
 
-    data object Empty : OfflineObservationPoll
+    data class Drained(
+        val through: Long,
+    ) : OfflineObservationPoll
 
     data object Closed : OfflineObservationPoll
 }
@@ -58,7 +60,7 @@ internal class OfflineWeatherObservationPipe(
     fun poll(): OfflineObservationPoll =
         when {
             closed -> OfflineObservationPoll.Closed
-            pending.isEmpty() -> OfflineObservationPoll.Empty
+            pending.isEmpty() -> OfflineObservationPoll.Drained(count)
             else -> OfflineObservationPoll.Ready(pending.removeFirst())
         }
 
