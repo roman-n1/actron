@@ -1,0 +1,80 @@
+package actron.example.weather.app.debug
+
+import actron.example.weather.feature.cities.presentation.CitySearchState
+
+internal enum class OfflineSearchPhase {
+    Idle,
+    QueryChanged,
+    Debouncing,
+    Loading,
+    Success,
+    Error,
+}
+
+internal data class OfflineSearchObservation(
+    val ordinal: Long,
+    val phase: OfflineSearchPhase,
+)
+
+internal sealed interface OfflineObservationPoll {
+    data class Ready(
+        val observation: OfflineSearchObservation,
+    ) : OfflineObservationPoll
+
+    data object Empty : OfflineObservationPoll
+
+    data object Closed : OfflineObservationPoll
+}
+
+/** A local proof for a forward-only simulator. This is not a HistoryTimeline subscriber or a network protocol. */
+internal class OfflineWeatherObservationPipe(
+    private val capacity: Int,
+) : AutoCloseable {
+    init {
+        require(capacity in 1..128)
+    }
+
+    private val pending = ArrayDeque<OfflineSearchObservation>()
+    private var count = 0L
+    private var dropped = 0L
+    private var closed = false
+
+    @get:Synchronized
+    val droppedCount: Long get() = dropped
+
+    /** This critical section never waits for space, calls the viewer or performs I/O. */
+    @Synchronized
+    fun observe(state: CitySearchState) {
+        if (closed) return
+        val ordinal = ++count
+        if (pending.size == capacity) {
+            dropped++
+        } else {
+            pending.addLast(OfflineSearchObservation(ordinal, state.offlinePhase()))
+        }
+    }
+
+    @Synchronized
+    fun poll(): OfflineObservationPoll =
+        when {
+            closed -> OfflineObservationPoll.Closed
+            pending.isEmpty() -> OfflineObservationPoll.Empty
+            else -> OfflineObservationPoll.Ready(pending.removeFirst())
+        }
+
+    @Synchronized
+    override fun close() {
+        closed = true
+        pending.clear()
+    }
+}
+
+private fun CitySearchState.offlinePhase(): OfflineSearchPhase =
+    when (this) {
+        is CitySearchState.Idle -> OfflineSearchPhase.Idle
+        is CitySearchState.QueryChanged -> OfflineSearchPhase.QueryChanged
+        is CitySearchState.Debouncing -> OfflineSearchPhase.Debouncing
+        is CitySearchState.Loading -> OfflineSearchPhase.Loading
+        is CitySearchState.Success -> OfflineSearchPhase.Success
+        is CitySearchState.Error -> OfflineSearchPhase.Error
+    }
