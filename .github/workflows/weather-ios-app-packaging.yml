@@ -19,7 +19,9 @@ jobs:
     name: Weather iOS Simulator app (${{ matrix.configuration }})
     # Release is compile-only on Intel; the Debug app runs on the ARM simulator.
     runs-on: ${{ matrix.configuration == 'Release' && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: 40
+    # A cold Intel Release link reached clang/ld when GitHub cancelled at 40 min.
+    # This is only the hosted job allowance; app and soak limits stay unchanged.
+    timeout-minutes: ${{ matrix.configuration == 'Release' && 65 || 40 }}
     strategy:
       fail-fast: false
       matrix:
