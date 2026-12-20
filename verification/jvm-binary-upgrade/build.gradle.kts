@@ -22,6 +22,7 @@ tasks.register<JavaExec>("runFrozenConsumer") {
     val java11 = providers.gradleProperty("probe.java11")
     val candidateJar = providers.gradleProperty("probe.candidateJar")
     mainClass.set("verification.FrozenConsumerKt")
+    setExecutable(java11.get())
     doFirst {
         val frozen = file(probeJar.get())
         val actualDigest = MessageDigest.getInstance("SHA-256")
@@ -39,7 +40,6 @@ tasks.register<JavaExec>("runFrozenConsumer") {
                 "Resolved candidate differs from the isolated publication"
             }
         }
-        executable = java11.get()
         classpath(files(frozen), runtime.get())
         args(library.canonicalPath, actualDigest)
     }
