@@ -410,6 +410,7 @@ Maven artifacts use the `io.github.roman-n1` group and Kotlin packages use `actr
 - [Kotlin code style](doc/guides/code-style.md): `./gradlew ktlintCheck` to verify, `./scripts/format-kotlin.sh` to format the entire repository.
 
 - [Machine MVI guide](doc/guides/machine-mvi.md): decisions, commands, lifetime and execution policies.
+- [State modeling cookbook](doc/guides/state-cookbook.md): what belongs in state, paged selection, and ViewModel migration.
 - [Absence policy](doc/guides/absence-policy.md): non-null API contracts, platform boundaries and CI enforcement.
 - [Device resource budgets](verification/resource-soak/README.md): required Android/iOS soak runs, resource cleanup, memory plateau and commit latency reports.
 - [Internal documentation](doc/internal/README.md): architecture, decisions, review evidence and roadmap.
