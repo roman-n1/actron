@@ -5,13 +5,16 @@ import com.intellij.json.psi.JsonObject
 import com.intellij.json.psi.JsonProperty
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.CaretEvent
 import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 
@@ -48,6 +51,10 @@ internal class CitySearchCaretHighlight(
     ) {
         if (edges.size > 200) return
         val document = PsiDocumentManager.getInstance(project).getDocument(file) ?: return
+        val virtual = file.virtualFile ?: return
+        val stampFile = virtual.parent?.findChild("${virtual.name}.sources.txt") ?: return
+        if (stampFile.`is`(VFileProperty.SYMLINK)) return
+        val stamp = FileDocumentManager.getInstance().getDocument(stampFile) ?: return
         val locations = linkedMapOf<Int, String>()
         val graphIds = edges.mapTo(mutableSetOf()) { it.id }
         for ((line, declarations) in declaredLines(file)) {
@@ -56,8 +63,9 @@ internal class CitySearchCaretHighlight(
                 if (descriptor.file == source) locations[line] = id
             }
         }
-        binding = Binding.Fresh(model, editor.document.modificationStamp, locations)
+        binding = Binding.Fresh(model, editor.document.modificationStamp, stamp, stamp.modificationStamp, locations)
         document.addDocumentListener(clearOnEdit(), modelListeners)
+        stamp.addDocumentListener(clearOnEdit(), modelListeners)
         update()
     }
 
@@ -102,6 +110,7 @@ internal class CitySearchCaretHighlight(
     private fun clearOnEdit(): DocumentListener =
         object : DocumentListener {
             override fun documentChanged(event: DocumentEvent) {
+                binding = Binding.Empty
                 diagram.highlightTransition("")
             }
         }
@@ -110,7 +119,12 @@ internal class CitySearchCaretHighlight(
         ReadAction.run<RuntimeException> {
             var id = ""
             val fresh = binding
-            if (fresh is Binding.Fresh && editor.caretModel.caretCount == 1 && editor.document.modificationStamp == fresh.sourceStamp) {
+            if (
+                fresh is Binding.Fresh &&
+                editor.caretModel.caretCount == 1 &&
+                editor.document.modificationStamp == fresh.sourceStamp &&
+                fresh.stamp.modificationStamp == fresh.stampRevision
+            ) {
                 fresh.model.withCurrent {
                     val line = checkNotNull(editor.caretModel.logicalPosition).line
                     id = fresh.locations[line].orEmpty()
@@ -126,6 +140,8 @@ internal class CitySearchCaretHighlight(
         data class Fresh(
             val model: RenderedModel.Open,
             val sourceStamp: Long,
+            val stamp: Document,
+            val stampRevision: Long,
             val locations: Map<Int, String>,
         ) : Binding
     }
