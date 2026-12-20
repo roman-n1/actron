@@ -1,5 +1,7 @@
 package actron.ide
 
+import com.intellij.json.psi.JsonFile
+import com.intellij.json.psi.JsonObject
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -9,6 +11,8 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiManager
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.FileEditorManagerTestCase
 import java.awt.Point
@@ -91,7 +95,17 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
     fun testCaretDoesNotGuessBetweenTransitionsOnTheSameLine() {
         val content = "// Weather preview fixture\n\nfun first() = Unit; fun second() = Unit\n"
         val source = projectFile(CITY_SEARCH_SOURCE, content)
-        writeModel(content, retryLine = 3)
+        val file = writeModel(content, retryLine = 3)
+        val psi = PsiManager.getInstance(project).findFile(file) as JsonFile
+        assertTrue(
+            ActronModel.withRoot(psi) { root ->
+                val declarations = root.findProperty("sources")?.value as JsonObject
+                for (id in listOf("transition:9", "transition:10")) {
+                    val entry = declarations.findProperty(id)?.value as JsonObject
+                    assertEquals("$id in the IDE's parsed export", "3", entry.findProperty("line")?.value?.text)
+                }
+            },
+        )
         val (split, diagram) = refreshSplit(source)
         split.editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
         assertEquals("", diagram.highlightedTransition)
@@ -233,8 +247,17 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
     ): VirtualFile {
         val file = File(checkNotNull(project.basePath), relative)
         checkNotNull(file.parentFile).mkdirs()
-        file.writeText(content)
-        return checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file))
+        if (!file.exists()) file.writeText(content)
+        val virtual = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file))
+        val documents = FileDocumentManager.getInstance()
+        val document = checkNotNull(documents.getDocument(virtual))
+        WriteCommandAction.runWriteCommandAction(project) {
+            if (document.text != content) document.setText(content)
+            documents.saveDocument(document)
+            PsiDocumentManager.getInstance(project).commitDocument(document)
+        }
+        assertEquals("Loaded fixture $relative", content, document.text)
+        return virtual
     }
 
     private fun digest(value: String): String = checkNotNull(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray())))

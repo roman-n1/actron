@@ -54,13 +54,15 @@ private fun readObservedTransitions(
     edges: List<DiagramEdge>,
 ): Set<String> {
     val coverage = root.findProperty("coverage")?.value as? JsonObject ?: return emptySet()
-    val literals = (coverage.findProperty("coveredTransitions")?.value as? JsonArray)?.valueList ?: return emptySet()
-    if (literals.isEmpty() || literals.size > edges.size) return emptySet()
+    val values = coverage.findProperty("coveredTransitions")?.value as? JsonArray ?: return emptySet()
+    if (values.valueList.isEmpty() || values.valueList.size > edges.size) return emptySet()
+    val literals = values.valueList.filterIsInstance<JsonNumberLiteral>()
+    if (literals.size != values.valueList.size) return emptySet()
 
     val declarations = edges.groupingBy { it.id }.eachCount()
     val observed = mutableSetOf<String>()
     for (literal in literals) {
-        val number = (literal as? JsonNumberLiteral)?.text?.toIntOrNull()?.takeIf { it >= 0 } ?: return emptySet()
+        val number = literal.text.toIntOrNull()?.takeIf { it >= 0 } ?: return emptySet()
         val key = "transition:$number"
         if (declarations[key] != 1 || !observed.add(key)) return emptySet()
     }
