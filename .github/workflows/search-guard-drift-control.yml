@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/search-guard-drift-control.yml'
       - 'scripts/verify-search-guard-drift.sh'
+      - 'scripts/compare_search_observations.py'
+      - 'scripts/test_compare_search_observations.py'
+      - 'scripts/fixtures/search-guard-drift-expected.json'
   workflow_dispatch:
 
 permissions:
