@@ -1,0 +1,44 @@
+name: JVM binary upgrade
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/jvm-binary-upgrade.yml'
+      - 'actron-statechart/**'
+      - 'build-logic/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'scripts/verify-jvm-binary-upgrade.sh'
+      - 'verification/jvm-binary-upgrade/**'
+      - 'verification/published-consumer/config.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: jvm-binary-upgrade-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frozen-consumer:
+    name: Published beta.4 JVM consumer on Java 11
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/setup-java@v5
+        id: java11
+        with:
+          distribution: temurin
+          java-version: '11'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Run one binary against the published beta and this tree
+        run: scripts/verify-jvm-binary-upgrade.sh
+        env:
+          ACTRON_CONSUMER_JAVA11_HOME: ${{ steps.java11.outputs.path }}

@@ -9,6 +9,7 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
@@ -21,7 +22,11 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JScrollPane
 
-class CitySearchSplitEditorProvider : FileEditorProvider {
+// Exact local paths, the text editor, and one explicitly exported JSON file do not need indexes.
+// Keep one provider through indexing rather than asking the platform to insert it on completion.
+class CitySearchSplitEditorProvider :
+    FileEditorProvider,
+    DumbAware {
     override fun accept(
         project: Project,
         file: VirtualFile,
@@ -37,7 +42,7 @@ class CitySearchSplitEditorProvider : FileEditorProvider {
     ): FileEditor {
         val text = checkNotNull(TextEditorProvider.getInstance()).createEditor(project, file) as TextEditor
         val graph = CitySearchGraphEditor(project, file, text.editor)
-        return TextEditorWithPreview(text, graph, "Actron", TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
+        return TextEditorWithPreview(text, graph, "Actron Split", TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
     }
 
     override fun getEditorTypeId(): String = "actron.weather.city-search"

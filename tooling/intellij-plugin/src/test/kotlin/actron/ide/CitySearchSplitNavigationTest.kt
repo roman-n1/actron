@@ -3,8 +3,12 @@ package actron.ide
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
+import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.FileEditorManagerTestCase
 import java.awt.Point
 import java.awt.Rectangle
@@ -60,6 +64,52 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         click(diagram, routes.getValue("transition:10"))
         assertEquals("The Kotlin text no longer matches the export.", status.text)
         assertEquals(0, editor.caretModel.logicalPosition.line)
+    }
+
+    fun testOneNamedSplitRemainsAvailableWhileIndexesAreBeingBuilt() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        writeModel(content)
+        val editorManager = checkNotNull(manager)
+        val split =
+            DumbModeTestUtils.computeInDumbModeSynchronously(
+                project,
+                ThrowableComputable<TextEditorWithPreview, Throwable> {
+                    assertTrue(DumbService.isDumb(project))
+                    editorManager.openFile(source, true)
+                    val editor = uniqueSplit(editorManager, source)
+                    editorManager.setSelectedEditor(source, "actron.weather.city-search")
+                    val preview = editor.previewEditor
+                    val header = (preview.component as JPanel).components.filterIsInstance<JPanel>().single()
+                    header.components
+                        .filterIsInstance<JButton>()
+                        .single { it.text == "Refresh" }
+                        .doClick(0)
+                    val diagram = preview.preferredFocusedComponent as DiagramPanel
+                    click(diagram, parallelMidpoints().getValue("transition:9"))
+                    assertEquals(2, editor.editor.caretModel.logicalPosition.line)
+                    editor
+                },
+            )
+
+        editorManager.waitForAsyncUpdateOnDumbModeFinished()
+        editorManager.openFile(source, true)
+        assertSame(split, uniqueSplit(editorManager, source))
+    }
+
+    private fun uniqueSplit(
+        manager: FileEditorManagerImpl,
+        file: VirtualFile,
+    ): TextEditorWithPreview {
+        val (editors, providers) = manager.getEditorsWithProviders(file).let { checkNotNull(it.first) to checkNotNull(it.second) }
+        val ids = providers.map { checkNotNull(checkNotNull(it).editorTypeId) }
+        assertEquals("One Actron provider in $ids", 1, ids.count { it == "actron.weather.city-search" })
+        val index = ids.indexOf("actron.weather.city-search")
+        assertTrue(ids.take(index).any { it == "text-editor" || it == "android-source-code" })
+        val split = editors[index] as TextEditorWithPreview
+        assertEquals("Actron Split", split.name)
+        assertEquals(1, editors.count { checkNotNull(it).name == "Actron Split" })
+        return split
     }
 
     private fun writeModel(content: String) {
