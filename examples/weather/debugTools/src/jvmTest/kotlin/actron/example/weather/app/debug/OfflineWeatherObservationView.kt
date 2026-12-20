@@ -20,7 +20,9 @@ internal class OfflineWeatherObservationView {
                 }
             }
 
-            OfflineObservationPoll.Closed -> status = OfflineObservationViewStatus.Disconnected
+            OfflineObservationPoll.Closed -> {
+                status = OfflineObservationViewStatus.Disconnected
+            }
 
             is OfflineObservationPoll.Ready -> {
                 val observation = update.observation
