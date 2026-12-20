@@ -16,7 +16,7 @@ case "$arch" in
   *) echo "Unsupported RPM architecture: $arch" >&2; exit 64 ;;
 esac
 test "$(uname -m)" = x86_64
-command -v docker
+command -v docker >/dev/null || { echo "Docker Engine is required by Aurora Build and is absent." >&2; exit 69; }
 docker info >/dev/null
 git lfs version
 java -version 2>&1 | grep -Eq 'version "17[."]'
@@ -41,8 +41,9 @@ git -C "$source" checkout -q --detach "$src_pin"
 test "$(git -C "$source" rev-parse HEAD)" = "$src_pin"
 
 export GIT_LFS_SKIP_SMUDGE=1
-git clone -q --filter=blob:none --no-checkout --single-branch --branch aurora-0.0.6 \
+git clone -q --no-checkout --depth 1 --single-branch --branch aurora-0.0.6 \
   https://hub.mos.ru/auroraos/kotlin-multiplatform/aurora-maven.git "$maven"
+git -C "$maven" lfs install --local
 git -C "$maven" sparse-checkout set androidx app co com io media org ru 3rd_party/maliit-glib
 git -C "$maven" checkout -q --detach "$maven_pin"
 test "$(git -C "$maven" rev-parse HEAD)" = "$maven_pin"
