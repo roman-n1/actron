@@ -11,7 +11,8 @@ permissions:
 jobs:
   aurora-emulator-x64:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-aurora-qt-smoke'
-    runs-on: ubuntu-latest
+    # Aurora SDK 5.2.1 documents Ubuntu 22.04 as its minimum supported LTS.
+    runs-on: ubuntu-22.04
     timeout-minutes: 22
     steps:
       - name: Boot the official Aurora emulator and verify the guest
@@ -23,6 +24,7 @@ jobs:
           cd "$work"
           df -h .
           free -m
+          cat /etc/os-release
           test "$(uname -m)" = x86_64
           archive='standalone-emulator-5.2.1.200-linux-x86_64.7z'
           curl -fL --connect-timeout 15 --max-time 480 --retry 1 \
@@ -48,7 +50,16 @@ jobs:
           timeout 25 "$adt" emulator config --device "$name" set acceleration off
           timeout 25 "$adt" emulator config --device "$name" get acceleration
           trap 'timeout 25 "$adt" emulator stop --device "$name" || true' EXIT
-          timeout 240 "$adt" emulator start --device "$name" --headless
+          if ! timeout 240 "$adt" emulator start --device "$name" --headless; then
+            qemu=$(find "$PWD" -type f -name qemu-system-x86_64 -print -quit)
+            if [[ -n "$qemu" ]]; then
+              file "$qemu"
+              if [[ $(file -b "$qemu") == ELF* ]]; then
+                ldd "$qemu" || true
+              fi
+            fi
+            exit 1
+          fi
           for i in {1..20}; do
             if timeout 8 "$adt" device exec --device "$name" -- uname -m >guest-arch.txt 2>guest-error.txt; then
               cat guest-arch.txt
