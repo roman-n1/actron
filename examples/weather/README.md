@@ -83,6 +83,22 @@ preview its screen without issuing a request. **Live** returns to the running ap
 does not undo remote effects. **Import** and **Export** next to the machine filter work with
 view-only recordings; imported recordings cannot resume a session.
 
+### Local Inspector handoff
+
+The Android debug example can send one bounded, redacted recording through an explicitly
+paired local connection. The developer-only Desktop receiver starts when you choose
+**Receive one snapshot**. Its code expires after 90 seconds; opening an accepted
+recording is read-only. The ordinary Android release APK and Desktop JAR do not include
+this debug transport.
+
+The iOS coverage is a hosted **Simulator integration test** with a synthetic recording,
+not a sharing button or physical-iPhone support. It opens the exact City Search **Retry**
+transition in Desktop Inspector. Release packaging separately checks that the test
+sender is absent. Neither path is a live stream or allows remote commands.
+
+[OpenTelemetry decision metadata](../../actron-diagnostics-sdk/README.md#remote-inspector-boundary)
+is separate from a recording. The adapter does not provide an iOS or Inspector transport.
+
 ### Debug and release initialization
 
 The inspector lives in `debugTools`; Android release depends only on `shared`.
