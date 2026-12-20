@@ -1,5 +1,6 @@
-import java.security.MessageDigest
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins { kotlin("jvm") }
 
@@ -25,18 +26,24 @@ tasks.register<JavaExec>("runFrozenConsumer") {
     setExecutable(java11.get())
     doFirst {
         val frozen = file(probeJar.get())
-        val actualDigest = MessageDigest.getInstance("SHA-256")
-            .digest(frozen.readBytes()).joinToString("") { "%02x".format(it) }
+        val actualDigest =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(frozen.readBytes())
+                .joinToString("") { "%02x".format(it) }
         check(actualDigest == expectedDigest.get()) { "Frozen consumer bytes changed" }
-        val actronJars = runtime.get().incoming.artifacts.artifacts.mapNotNull { artifact ->
-            val id = artifact.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
-            if (id?.group == probeGroup) id to artifact.file else null
-        }
+        val actronJars =
+            runtime.get().incoming.artifacts.artifacts.filter { artifact ->
+                val id = artifact.id.componentIdentifier
+                id is ModuleComponentIdentifier && id.group == probeGroup
+            }
         check(actronJars.size == 1) { "Expected exactly one Actron runtime artifact: $actronJars" }
-        val (id, library) = actronJars.single()
+        val artifact = actronJars.single()
+        val id = artifact.id.componentIdentifier as ModuleComponentIdentifier
+        val library = artifact.file
         check(id.module == module && id.version == probeVersion) { "Unexpected Actron artifact: $id" }
-        candidateJar.orNull?.let {
-            check(library.readBytes().contentEquals(file(it).readBytes())) {
+        if (candidateJar.isPresent) {
+            check(library.readBytes().contentEquals(file(candidateJar.get()).readBytes())) {
                 "Resolved candidate differs from the isolated publication"
             }
         }

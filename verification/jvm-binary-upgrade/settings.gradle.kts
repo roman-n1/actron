@@ -1,5 +1,8 @@
 pluginManagement {
-    repositories { mavenCentral(); gradlePluginPortal() }
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
     plugins { id("org.jetbrains.kotlin.jvm") version providers.gradleProperty("probe.kotlin").get() }
 }
 
