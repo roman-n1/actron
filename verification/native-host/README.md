@@ -64,11 +64,44 @@ out=build/native-host/ohos_arm64
   -lactron_smoke -l:libace_napi.z.so -o "$out/libactron_smoke_napi.so"
 ```
 
-In a [native DevEco project](https://developer.huawei.com/consumer/en/doc/harmonyos-guides/ide-project-structure),
-bundle both libraries under `entry/libs/arm64-v8a`, register `ohos/index.d.ts`
-as the local declaration for `libactron_smoke_napi.so`, and use
-`ohos/SmokePage.ets` as the test page. Expected on the device: tapping the
-button changes the status to `Actron smoke passed`. The ArkTS page, signing
-and HAP still require a DevEco run. The separate
+Once both libraries are built, stage an isolated overlay (Python 3 and GNU
+`readelf`; set `--readelf` to override the executable):
+
+```sh
+python3 verification/native-host/ohos/stage_deveco.py \
+  --native-dir build/native-host/ohos_arm64 \
+  --output build/native-host/ohos-deveco-overlay
+```
+
+Use a fresh output directory with one writer. The script checks both ELF files,
+their architecture, library dependencies, and the smoke symbol; it copies the
+checked files, the smoke page, and the package's ArkTS declaration into a
+separate directory. It does not edit an existing DevEco project, compile
+ArkTS, build a HAP, or verify target execution.
+
+Use a disposable native DevEco project for ARM64 and copy the overlay's
+`entry/` contents into it. Add the dependency below to the `dependencies`
+object in the DevEco module's `entry/oh-package.json5` (do not replace other
+entries), and register `pages/SmokePage` as a page in the module's page profile.
+
+```json
+"libactron_smoke_napi.so": "file:./src/main/cpp/types/libactron_smoke_napi"
+```
+
+See Huawei's [third-party .so integration guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/integrate-third-party-dlls/)
+and [command line build guide](https://developer.huawei.com/consumer/en/doc/harmonyos-guides/ide-command-line-building-app/).
+After building the HAP with DevEco, inspect it for both libraries under
+`libs/arm64-v8a`, then install on a matching HarmonyOS NEXT target and verify
+two separate button runs complete with `Actron smoke passed`. Neither the
+overlay nor its host tests are a substitute for that target run.
+
+Run the overlay helper's host tests on Linux x86-64 with `cc`, `readelf`, and
+Python 3:
+
+```sh
+python3 -m unittest discover -s verification/native-host/ohos -p 'test_*.py'
+```
+
+The separate
 [CPF Compose example](https://gitcode.com/CPF-KMP-CMP/kmp-cmp-example/tree/cmp-example)
 does not establish compatibility of Actron's existing Compose adapters.
