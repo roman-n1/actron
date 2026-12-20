@@ -1,0 +1,71 @@
+name: Bounded search allocation evidence
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/search-allocation-evidence.yml'
+      - 'actron-test/src/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure-search-allocation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Measure both searches of the same bounded cyclic fixture
+        shell: bash
+        env:
+          ACTRON_MEASURE_EXPLORATION: '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test_name=actron.statechart.test.ExplorationAllocationEvidenceTest
+          ./gradlew :actron-test:jvmTest --tests "$test_name" --rerun --console=plain
+          python3 - "actron-test/build/test-results/jvmTest/TEST-$test_name.xml" <<'PY' | tee "$RUNNER_TEMP/search-allocation.txt"
+          import os, re, sys
+          from xml.etree import ElementTree
+
+          result = ElementTree.parse(sys.argv[1]).getroot()
+          assert result.get("tests") == "1"
+          assert all(result.get(key) == "0" for key in ("errors", "failures", "skipped"))
+          output = result.findtext("system-out") or ""
+          assert "actron-allocation-reference: decisions=31; peakPending=16; retainedKeys=0" in output
+          assert "actron-allocation-experiment: decisions=9; peakPending=1; retainedKeys=5" in output
+          batches = re.search(
+              r"^actron-allocated-bytes-per-batch: exhaustive=([\d,]+); reduced=([\d,]+)$", output, re.M
+          )
+          reported = re.search(
+              r"^actron-median-allocated-bytes-per-search: exhaustive=([1-9]\d*); reduced=([1-9]\d*)$", output, re.M
+          )
+          assert batches is not None and reported is not None
+          for samples, expected in zip(batches.groups(), map(int, reported.groups()), strict=True):
+              values = sorted(map(int, samples.split(",")))
+              assert len(values) == 7 and values[0] > 0
+              assert values[3] // 256 == expected
+          print("integration-commit:", os.environ["GITHUB_SHA"])
+          print("metric: cumulative bytes allocated on the test JVM worker thread; not peak live heap")
+          print("seven alternating sample batches of 256 explorations per mode after warm-up")
+          print(output, end="")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: search-allocation-evidence
+          path: |
+            ${{ runner.temp }}/search-allocation.txt
+            actron-test/build/test-results/jvmTest/TEST-actron.statechart.test.ExplorationAllocationEvidenceTest.xml
+          if-no-files-found: warn

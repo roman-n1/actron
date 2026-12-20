@@ -22,30 +22,38 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
-class BoundedExplorationOracleTest {
-    private data class Pulse(
+internal class CyclicExplorationFixture {
+    data class Pulse(
         val value: Int,
     ) : Action
 
+    private val loop = StateId("loop")
+    val machine =
+        Machine<Unit, Pulse, Nothing, Event>(
+            DefinitionId("cyclic-oracle"),
+            DefinitionVersion("1"),
+            StateChartDefinition(loop, listOf(AtomicState(loop)), listOf(Transition(loop, loop, ActionMatcher.of<Pulse>("pulse")))),
+        ) {}
+    val generator = MachineInputGenerator<Unit, Pulse> { _, now -> listOf(MachineInput.Dispatch(Pulse(1), now), MachineInput.Dispatch(Pulse(2), now)) }
+
+    fun probe(mode: ExplorationFrontierMode): ExplorationProbe<Unit, Pulse> =
+        machine.probeExactExpansion(machine.initialSnapshot(Unit), generator, 4, 100, 1, mode) { Unit }
+}
+
+class BoundedExplorationOracleTest {
     @Test
     fun fullTraversalCountsEquivalentCyclicPrefixesBeforeOptimizing() {
-        val loop = StateId("loop")
-        val machine =
-            Machine<Unit, Pulse, Nothing, Event>(
-                DefinitionId("cyclic-oracle"),
-                DefinitionVersion("1"),
-                StateChartDefinition(loop, listOf(AtomicState(loop)), listOf(Transition(loop, loop, ActionMatcher.of<Pulse>("pulse")))),
-            ) {}
-        val generator = MachineInputGenerator<Unit, Pulse> { _, now -> listOf(MachineInput.Dispatch(Pulse(1), now), MachineInput.Dispatch(Pulse(2), now)) }
+        val fixture = CyclicExplorationFixture()
+        val machine = fixture.machine
+        val generator = fixture.generator
         val bounded = machine.explore(machine.initialSnapshot(Unit), generator, maxDepth = 4, maxDecisions = 100)
         bounded.assertSuccess()
         assertFalse(bounded.truncated)
         assertEquals(31, bounded.decisions, "Start plus 2 + 4 + 8 + 16 branches")
         assertEquals(1, bounded.coverage.transitions.covered.size)
 
-        val initial = machine.initialSnapshot(Unit)
-        val full = machine.probeExactExpansion(initial, generator, 4, 100, 1, ExplorationFrontierMode.Exhaustive) { Unit }
-        val reduced = machine.probeExactExpansion(initial, generator, 4, 100, 1, ExplorationFrontierMode.ExactSnapshotExpansion) { Unit }
+        val full = fixture.probe(ExplorationFrontierMode.Exhaustive)
+        val reduced = fixture.probe(ExplorationFrontierMode.ExactSnapshotExpansion)
         full.result.assertSuccess()
         reduced.result.assertSuccess()
         assertEquals(bounded, full.result)
