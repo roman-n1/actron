@@ -92,15 +92,27 @@ it does **not** prove that every declared phase is reachable. Check the actual
 transitions, their guards and ignored events with scenarios. See the
 [absence policy](absence-policy.md) for Actron's conventions.
 
-## Move a ViewModel to Actron in one slice
+## Move one feature to Actron
+
+Start by recovering the behavior already implicit in the old code. In
+[Roman’s reducer walkthrough](https://habr.com/ru/articles/1120688/), branches in nested `when`
+expressions become a table of source state, input, and target state. Apply the same
+method to callbacks and coroutine results in a component: note the conditions that
+allow each write. Record ignored inputs and no-state-change effects separately;
+not every branch is a transition, and a branch can do work without changing a value.
 
 1. **Inventory writers and readers.** For each field or flow, ask what decision
    reads it, who writes it, and how long it must live. Mark derived values;
    remove duplicate writable representations.
 2. **Choose one user story.** For forwarding, move selection and Send into
    `screenMachine` first. Leave the existing Pager, repositories, navigation
-   and ViewModel in place. The ViewModel becomes the screen owner/adapter,
-   rather than a second reducer.
+   and screen owner in place. The ViewModel or Decompose component remains the
+   lifecycle adapter, not a second reducer. For Decompose, keep child identity
+   and navigation in the parent and don't retain a handler that captures a
+   transient component. See [the Decompose guide](../../actron-decompose/README.md).
+   In Weather, [CitySearchComponent](../../examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchComponent.kt)
+   maps Store state and events to the screen and bridge; the debounce and
+   request rules live in CitySearchMachine.
 3. **Name phases and input events.** Keep guards pure; let typed commands or
    entry work call injected repositories and return typed outcomes. Establish
    how a response is matched to its operation or attempt before accepting it.
@@ -108,6 +120,9 @@ transitions, their guards and ignored events with scenarios. See the
    for decisions and commands. Test Paging, or any replacement list source, at
    the adapter boundary. Preserve the existing lifecycle and restore policy
    until you explicitly decide what to persist.
+
+For a file-by-file plan or an implementation of the first slice, ask your agent
+for [actron-migrate](../../skills/actron-migrate/SKILL.md).
 
 Start with these checks:
 

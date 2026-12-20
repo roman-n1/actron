@@ -76,13 +76,13 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
 - Definition IDs, versions and typed-state names participate in persistence. Evaluate version
   compatibility when renaming states, reordering transitions or changing executable rules.
 
-## Migrate an existing ViewModel
+## Design state for an existing screen
 
-Read the [State modeling cookbook](../../doc/guides/state-cookbook.md) for the paged chat selection and
-forwarding recipe. Before editing, list the existing state fields, streams,
-derived values, and side effects with their owners. Move only the facts that
-the machine needs to decide its next action. Keep the existing ViewModel or
-component as a lifecycle adapter until the behavior is verified.
+Use [actron-migrate](../actron-migrate/SKILL.md) to trace an existing screen,
+plan a machine boundary or implement the first slice. Read the
+[State modeling cookbook](../../doc/guides/state-cookbook.md) for paged chat
+selection and forwarding. Keep the ViewModel or Decompose component as a
+lifecycle adapter until behavior is verified.
 
 - Keep immutable query/filter, selected stable IDs, and operation phase in the
   machine. Derive counts and checked/enabled flags; don't store them twice.
