@@ -66,6 +66,50 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         assertEquals(0, editor.caretModel.logicalPosition.line)
     }
 
+    fun testCaretHighlightsOnlyAnExactFreshTransition() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        writeModel(content)
+        val (split, diagram) = refreshSplit(source)
+        val editor = split.editor
+
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
+        assertEquals("transition:9", diagram.highlightedTransition)
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+        assertEquals("transition:10", diagram.highlightedTransition)
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(4, 0))
+        assertEquals("", diagram.highlightedTransition)
+
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+        WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "// unsaved\n") }
+        assertEquals("", diagram.highlightedTransition)
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(3, 0))
+        assertEquals("", diagram.highlightedTransition)
+    }
+
+    fun testCaretDoesNotGuessBetweenTransitionsOnTheSameLine() {
+        val content = "// Weather preview fixture\n\nfun first() = Unit; fun second() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        writeModel(content, retryLine = 3)
+        val (split, diagram) = refreshSplit(source)
+        split.editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
+        assertEquals("", diagram.highlightedTransition)
+    }
+
+    private fun refreshSplit(source: VirtualFile): Pair<TextEditorWithPreview, DiagramPanel> {
+        val editorManager = checkNotNull(manager)
+        editorManager.openFile(source, true)
+        val split = uniqueSplit(editorManager, source)
+        editorManager.setSelectedEditor(source, "actron.weather.city-search")
+        val preview = split.previewEditor
+        val header = (preview.component as JPanel).components.filterIsInstance<JPanel>().single()
+        header.components
+            .filterIsInstance<JButton>()
+            .single { it.text == "Refresh" }
+            .doClick(0)
+        return split to preview.preferredFocusedComponent as DiagramPanel
+    }
+
     fun testOneNamedSplitRemainsAvailableWhileIndexesAreBeingBuilt() {
         val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
         val source = projectFile(CITY_SEARCH_SOURCE, content)
@@ -112,7 +156,10 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         return split
     }
 
-    private fun writeModel(content: String) {
+    private fun writeModel(
+        content: String,
+        retryLine: Int = 6,
+    ) {
         val export = "examples/weather/debugTools/build/city-search-preview/city-search.actron.json"
         val model =
             """
@@ -120,7 +167,7 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
               "states":[{"id":"Error"},{"id":"QueryChanged"}],"transitions":[
                {"id":"transition:9","source":"Error","target":"QueryChanged","trigger":"action:ChangeQuery"},
                {"id":"transition:10","source":"Error","target":"QueryChanged","trigger":"action:Retry"}]},
-              "sources":{"transition:9":{"path":"$CITY_SEARCH_SOURCE","line":3},"transition:10":{"path":"$CITY_SEARCH_SOURCE","line":6}}}
+              "sources":{"transition:9":{"path":"$CITY_SEARCH_SOURCE","line":3},"transition:10":{"path":"$CITY_SEARCH_SOURCE","line":$retryLine}}}
             """.trimIndent()
         projectFile(export, model)
         projectFile("$export.sources.txt", "actron-source-map-v1\n${digest(model)}\n$CITY_SEARCH_SOURCE\t${digest(content)}\n")
