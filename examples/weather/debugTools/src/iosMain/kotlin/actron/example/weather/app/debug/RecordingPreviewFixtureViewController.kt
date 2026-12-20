@@ -39,7 +39,10 @@ private fun RecordingPreviewFixtureContent() {
         if (sink.matches) Text("Original preview bytes", Modifier.testTag("ios-recording-fixture-matches"))
         Row {
             RecordingActions(viewer, FixtureRecordingFiles, fixture.history) { start ->
-                FixtureShareAction(viewer.sharePreview, fixture, sink, start)
+                when (val preview = viewer.sharePreview) {
+                    WeatherSharePreview.Closed -> Unit
+                    is WeatherSharePreview.Open -> FixtureShareAction(preview, fixture, sink, start)
+                }
             }
         }
     }
@@ -47,12 +50,11 @@ private fun RecordingPreviewFixtureContent() {
 
 @Composable
 private fun FixtureShareAction(
-    preview: WeatherSharePreview,
+    preview: WeatherSharePreview.Open,
     fixture: RecordingPreviewFixture,
     sink: FixtureRecordingSink,
     start: (WeatherShareSender) -> Unit,
 ) {
-    if (preview !is WeatherSharePreview.Open) return
     var advanced by remember(preview) { mutableStateOf(false) }
     LaunchedEffect(preview) {
         advanced = fixture.advanceAfterPreview(preview.prepared.bytes())
