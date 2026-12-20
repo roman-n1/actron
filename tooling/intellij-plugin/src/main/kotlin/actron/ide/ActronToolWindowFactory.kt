@@ -143,6 +143,16 @@ internal class DiagramPanel : JPanel() {
     internal var highlightedTransition = ""
         private set
 
+    @Volatile
+    internal var observedTransitions = emptySet<String>()
+        private set
+
+    fun showObservedTransitions(ids: Set<String>) {
+        if (observedTransitions == ids) return
+        observedTransitions = ids
+        repaint()
+    }
+
     fun highlightTransition(id: String) {
         if (highlightedTransition == id) return
         highlightedTransition = id
@@ -175,6 +185,7 @@ internal class DiagramPanel : JPanel() {
         navigate: (String) -> Unit,
     ) {
         highlightedTransition = ""
+        observedTransitions = emptySet()
         this.nodes = nodes.take(200)
         this.routes = diagramRoutes(this.nodes, edges, ::bounds)
         this.active = active
@@ -197,6 +208,16 @@ internal class DiagramPanel : JPanel() {
             route.draw(graphics)
             graphics.stroke = original
         }
+        val observed = observedTransitions
+        if (observed.isNotEmpty()) {
+            graphics.color = Color(16, 105, 78)
+            graphics.drawOval(20, 12, 8, 8)
+            graphics.drawString("Observed in this offline run", 34, 20)
+            routes.filter { it.id in observed }.forEach { route ->
+                val center = route.midpoint()
+                graphics.drawOval(center.x - 4, center.y - 4, 8, 8)
+            }
+        }
         nodes.forEachIndexed { index, label ->
             val box = bounds(index)
             graphics.color = if (label in active) Color(201, 236, 212) else Color(235, 242, 250)
@@ -205,6 +226,6 @@ internal class DiagramPanel : JPanel() {
             graphics.drawRoundRect(box.x, box.y, box.width, box.height, 12, 12)
             graphics.drawString(label.take(22), box.x + 8, box.y + 29)
         }
-        if (nodes.size == 200) graphics.drawString("Canvas shows the first 200 nodes; the transition list remains complete.", 20, 20)
+        if (nodes.size == 200) graphics.drawString("Canvas shows the first 200 nodes; the transition list remains complete.", 20, 34)
     }
 }

@@ -43,3 +43,10 @@ This editor doesn't run Gradle or execute machine rules. If the live Kotlin buff
 no longer matches the export, Split stays put rather than jumping to a stale line.
 Save the intended changes, regenerate the export and press **Refresh**. This demo
 editor is not enabled for arbitrary Kotlin files.
+
+For a measured preview, explicitly rerun the same export with
+`-PactronCitySearchPreview=retry`, then click **Refresh**. The small circles mark
+the exact arrows taken in the offline Retry run; unmarked arrows are not claims
+about reachability. Caret highlighting is independent. A change to the source
+or export clears the observation marks. Running the task without the option
+writes the ordinary preview without observations.

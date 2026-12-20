@@ -1,9 +1,13 @@
 package actron.example.weather
 
+import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchMachine
+import actron.statechart.machine.MachineInput
 import actron.statechart.test.MachineCoverageRecorder
 import actron.statechart.test.behaviouralSnapshot
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -55,6 +59,47 @@ class CitySearchPreviewExportTest {
         assertFailsWith<NoSuchElementException> {
             citySearchPreviewSources(machine, content.replace("on<CitySearchAction.Retry> {", "on<CitySearchAction.Unsupported> {"))
         }
+    }
+
+    @Test
+    fun recordsOnlyTheExactArrowsTakenByTheOfflineScenario() {
+        val content = readFixture()
+        val inputs = generatedCitySearchRetry()
+        val alternate =
+            inputs.map { input ->
+                if (input is MachineInput.Dispatch && input.action == CitySearchAction.Retry) {
+                    MachineInput.Dispatch(CitySearchAction.ChangeQuery("Paris"), input.now)
+                } else {
+                    input
+                }
+            }
+        val graphOnly = Json.parseToJsonElement(citySearchPreviewSnapshot(content)).jsonObject
+        val retry = Json.parseToJsonElement(citySearchPreviewSnapshot(content, inputs)).jsonObject
+        val changeQuery = Json.parseToJsonElement(citySearchPreviewSnapshot(content, alternate)).jsonObject
+        assertEquals(graphOnly.getValue("model"), retry.getValue("model"))
+        assertEquals(retry.getValue("model"), changeQuery.getValue("model"))
+        assertEquals(graphOnly.getValue("sources"), retry.getValue("sources"))
+        assertTrue(
+            graphOnly
+                .getValue("coverage")
+                .jsonObject
+                .getValue("coveredTransitions")
+                .jsonArray
+                .isEmpty(),
+        )
+
+        fun observed(report: JsonObject): Set<Int> =
+            report
+                .getValue("coverage")
+                .jsonObject
+                .getValue("coveredTransitions")
+                .jsonArray
+                .mapTo(mutableSetOf()) { it.jsonPrimitive.int }
+
+        val retryEdges = observed(retry)
+        val alternateEdges = observed(changeQuery)
+        assertEquals(setOf(10), retryEdges - alternateEdges)
+        assertEquals(setOf(9), alternateEdges - retryEdges)
     }
 
     private fun readFixture(): String = File(checkNotNull(System.getProperty("actron.weather.citySearchSource"))).readText()
