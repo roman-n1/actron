@@ -19,7 +19,6 @@ import com.intellij.testFramework.FileEditorManagerTestCase
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.event.MouseEvent
-import java.io.File
 import java.security.MessageDigest
 import java.util.HexFormat
 import javax.swing.JButton
@@ -145,6 +144,28 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         }
     }
 
+    fun testEditingOnlyTheStampClearsTheCaretUntilExplicitRefresh() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        val export = writeModel(content, observed = "[10]")
+        val (split, diagram) = refreshSplit(source)
+        val editor = split.editor
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+        assertEquals("transition:10", diagram.highlightedTransition)
+        assertEquals(setOf("transition:10"), diagram.observedTransitions)
+
+        val stamp = checkNotNull(export.parent.findChild("${export.name}.sources.txt"))
+        val document = checkNotNull(FileDocumentManager.getInstance().getDocument(stamp))
+        withUnsavedChange(document, "// changed stamp\n") {
+            assertEquals("", diagram.highlightedTransition)
+            assertEquals(emptySet<String>(), diagram.observedTransitions)
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+            assertEquals("", diagram.highlightedTransition)
+        }
+        assertEquals("", diagram.highlightedTransition)
+    }
+
     private fun refreshSplit(source: VirtualFile): Pair<TextEditorWithPreview, DiagramPanel> {
         val editorManager = checkNotNull(manager)
         editorManager.openFile(source, true)
@@ -250,38 +271,46 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         relative: String,
         content: String,
     ): VirtualFile {
-        val file = File(checkNotNull(project.basePath), relative)
-        checkNotNull(file.parentFile).mkdirs()
-        if (!file.exists()) file.writeText(content)
+        val base = checkNotNull(project.basePath)
         val local = LocalFileSystem.getInstance()
-        val virtual = checkNotNull(local.findFileByIoFile(file) ?: local.refreshAndFindFileByIoFile(file))
-        val documents = FileDocumentManager.getInstance()
-        val document = checkNotNull(documents.getDocument(virtual))
-        WriteCommandAction.runWriteCommandAction(project) {
-            if (document.text != content) document.setText(content)
-            documents.saveDocument(document)
-            PsiDocumentManager.getInstance(project).commitDocument(document)
-        }
-        assertEquals("Loaded fixture $relative", content, document.text)
-        return virtual
+        val root = checkNotNull(local.findFileByPath(base) ?: local.refreshAndFindFileByPath(base))
+        val fixture =
+            WriteCommandAction.writeCommandAction(project).compute<VirtualFile, RuntimeException> {
+                val components = relative.split('/')
+                val parent =
+                    components.dropLast(1).fold(root) { folder, name ->
+                        folder.findChild(name) ?: folder.createChildDirectory(this, name)
+                    }
+                val name = components.last()
+                val virtual = parent.findChild(name) ?: parent.createChildData(this, name)
+                val documents = FileDocumentManager.getInstance()
+                val document = checkNotNull(documents.getDocument(virtual))
+                if (document.text != content) document.setText(content)
+                documents.saveDocument(document)
+                PsiDocumentManager.getInstance(project).commitDocument(document)
+                assertEquals("Loaded fixture $relative", content, document.text)
+                virtual
+            }
+        return checkNotNull(fixture)
     }
 
-    /** The next IDE test may refresh the previous test's still-cached files. */
+    /** Do not leak unsaved edits into the next test's project/VFS refresh. */
     private fun withUnsavedChange(
         document: Document,
         text: String,
         check: () -> Unit,
     ) {
+        val documents = FileDocumentManager.getInstance()
         val original = document.text
         try {
             WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, text) }
             check()
         } finally {
             WriteCommandAction.runWriteCommandAction(project) {
-                document.setText(original)
+                documents.reloadFromDisk(document)
                 PsiDocumentManager.getInstance(project).commitDocument(document)
-                FileDocumentManager.getInstance().saveDocument(document)
             }
+            assertEquals("Restored fixture", original, document.text)
         }
     }
 
