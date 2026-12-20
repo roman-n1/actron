@@ -1,15 +1,23 @@
 package actron.ide
 
+import com.intellij.ide.impl.OpenProjectTask
+import com.intellij.json.psi.JsonFile
+import com.intellij.json.psi.JsonObject
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.LogicalPosition
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiManager
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.FileEditorManagerTestCase
+import com.intellij.testFramework.LightProjectDescriptor
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.event.MouseEvent
@@ -21,6 +29,16 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 
 class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
+    // Real exported files live on the project disk, so these tests cannot recycle a light project.
+    private val isolatedDescriptor by lazy {
+        val options = checkNotNull(super.getProjectDescriptor().openProjectOptions)
+        object : LightProjectDescriptor() {
+            override fun getOpenProjectOptions(): OpenProjectTask = options
+        }
+    }
+
+    override fun getProjectDescriptor(): LightProjectDescriptor = isolatedDescriptor
+
     fun testNativeSplitMovesTheSameKotlinCaretForBothParallelEdgesAndRejectsAnUnsavedEdit() {
         val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
         val source = projectFile(CITY_SEARCH_SOURCE, content)
@@ -59,11 +77,94 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         click(diagram, routes.getValue("transition:10"))
         assertEquals(status.text, 5, editor.caretModel.logicalPosition.line)
 
-        WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "// unsaved\n") }
-        editor.caretModel.moveToLogicalPosition(LogicalPosition(0, 0))
-        click(diagram, routes.getValue("transition:10"))
-        assertEquals("The Kotlin text no longer matches the export.", status.text)
-        assertEquals(0, editor.caretModel.logicalPosition.line)
+        withUnsavedChange(editor.document, "// unsaved\n") {
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(0, 0))
+            click(diagram, routes.getValue("transition:10"))
+            assertEquals("The Kotlin text no longer matches the export.", status.text)
+            assertEquals(0, editor.caretModel.logicalPosition.line)
+        }
+    }
+
+    fun testCaretHighlightsOnlyAnExactFreshTransition() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        writeModel(content)
+        val (split, diagram) = refreshSplit(source)
+        val editor = split.editor
+
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
+        assertEquals("transition:9", diagram.highlightedTransition)
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+        assertEquals("transition:10", diagram.highlightedTransition)
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(4, 0))
+        assertEquals("", diagram.highlightedTransition)
+
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+        withUnsavedChange(editor.document, "// unsaved\n") {
+            assertEquals("", diagram.highlightedTransition)
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(3, 0))
+            assertEquals("", diagram.highlightedTransition)
+        }
+    }
+
+    fun testCaretDoesNotGuessBetweenTransitionsOnTheSameLine() {
+        val content = "// Weather preview fixture\n\nfun first() = Unit; fun second() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        val file = writeModel(content, retryLine = 3)
+        val psi = PsiManager.getInstance(project).findFile(file) as JsonFile
+        assertTrue(
+            ActronModel.withRoot(psi) { root ->
+                val declarations = root.findProperty("sources")?.value as JsonObject
+                for (id in listOf("transition:9", "transition:10")) {
+                    val entry = declarations.findProperty(id)?.value as JsonObject
+                    assertEquals("$id in the IDE's parsed export", "3", entry.findProperty("line")?.value?.text)
+                }
+            },
+        )
+        val (split, diagram) = refreshSplit(source)
+        split.editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
+        assertEquals("", diagram.highlightedTransition)
+    }
+
+    fun testEditingOnlyTheStampClearsTheCaretUntilExplicitRefresh() {
+        val content = "// Weather preview fixture\n\nfun changeQuery() = Unit\n\n\nfun retry() = Unit\n"
+        val source = projectFile(CITY_SEARCH_SOURCE, content)
+        val export = writeModel(content)
+        val (split, diagram) = refreshSplit(source)
+        val editor = split.editor
+        editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+        assertEquals("transition:10", diagram.highlightedTransition)
+
+        val stamp = checkNotNull(checkNotNull(export.parent).findChild("${export.name}.sources.txt"))
+        val document = checkNotNull(FileDocumentManager.getInstance().getDocument(stamp))
+        withUnsavedChange(document, "// changed stamp\n") {
+            assertEquals("", diagram.highlightedTransition)
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(2, 0))
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
+            assertEquals("", diagram.highlightedTransition)
+        }
+        assertEquals("", diagram.highlightedTransition)
+    }
+
+    private fun refreshSplit(source: VirtualFile): Pair<TextEditorWithPreview, DiagramPanel> {
+        val editorManager = checkNotNull(manager)
+        editorManager.openFile(source, true)
+        val split = uniqueSplit(editorManager, source)
+        editorManager.setSelectedEditor(source, "actron.weather.city-search")
+        val preview = split.previewEditor
+        val header = (preview.component as JPanel).components.filterIsInstance<JPanel>().single()
+        header.components
+            .filterIsInstance<JButton>()
+            .single { it.text == "Refresh" }
+            .doClick(0)
+        assertEquals(
+            "Double-click an unambiguous transition to locate its Kotlin declaration.",
+            header.components
+                .filterIsInstance<JLabel>()
+                .single()
+                .text,
+        )
+        return split to (preview.preferredFocusedComponent as DiagramPanel)
     }
 
     fun testOneNamedSplitRemainsAvailableWhileIndexesAreBeingBuilt() {
@@ -112,7 +213,10 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         return split
     }
 
-    private fun writeModel(content: String) {
+    private fun writeModel(
+        content: String,
+        retryLine: Int = 6,
+    ): VirtualFile {
         val export = "examples/weather/debugTools/build/city-search-preview/city-search.actron.json"
         val model =
             """
@@ -120,10 +224,11 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
               "states":[{"id":"Error"},{"id":"QueryChanged"}],"transitions":[
                {"id":"transition:9","source":"Error","target":"QueryChanged","trigger":"action:ChangeQuery"},
                {"id":"transition:10","source":"Error","target":"QueryChanged","trigger":"action:Retry"}]},
-              "sources":{"transition:9":{"path":"$CITY_SEARCH_SOURCE","line":3},"transition:10":{"path":"$CITY_SEARCH_SOURCE","line":6}}}
+              "sources":{"transition:9":{"path":"$CITY_SEARCH_SOURCE","line":3},"transition:10":{"path":"$CITY_SEARCH_SOURCE","line":$retryLine}}}
             """.trimIndent()
-        projectFile(export, model)
+        val file = projectFile(export, model)
         projectFile("$export.sources.txt", "actron-source-map-v1\n${digest(model)}\n$CITY_SEARCH_SOURCE\t${digest(content)}\n")
+        return file
     }
 
     private fun parallelMidpoints(): Map<String, Point> {
@@ -147,7 +252,30 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         val file = File(checkNotNull(project.basePath), relative)
         checkNotNull(file.parentFile).mkdirs()
         file.writeText(content)
-        return checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file))
+        val virtual = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file))
+        assertTrue("Fixture exists on disk: $relative", file.isFile)
+        assertTrue("Fixture exists in the IDE: $relative", virtual.isValid)
+        return virtual
+    }
+
+    /** Do not leak unsaved edits into the next test's project/VFS refresh. */
+    private fun withUnsavedChange(
+        document: Document,
+        text: String,
+        check: () -> Unit,
+    ) {
+        val documents = FileDocumentManager.getInstance()
+        val original = document.text
+        try {
+            WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, text) }
+            check()
+        } finally {
+            WriteCommandAction.runWriteCommandAction(project) {
+                documents.reloadFromDisk(document)
+                PsiDocumentManager.getInstance(project).commitDocument(document)
+            }
+            assertEquals("Restored fixture", original, document.text)
+        }
     }
 
     private fun digest(value: String): String = checkNotNull(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray())))

@@ -37,6 +37,7 @@ See the [full contract](../../doc/internal/design/2026-10-06-competitive-roadmap
    open this local preview.
 4. In Split, double-click an unambiguous transition. For example, **ChangeQuery**
    and **Retry** leave the same state but point to different Kotlin declarations.
+   Move the caret to a uniquely mapped declaration line to highlight its edge in the graph.
 
 This editor doesn't run Gradle or execute machine rules. If the live Kotlin buffer
 no longer matches the export, Split stays put rather than jumping to a stale line.

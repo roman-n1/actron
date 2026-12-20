@@ -139,6 +139,16 @@ internal class DiagramPanel : JPanel() {
     private var active = emptySet<String>()
     private var onNavigate: (String) -> Unit = {}
 
+    @Volatile
+    internal var highlightedTransition = ""
+        private set
+
+    fun highlightTransition(id: String) {
+        if (highlightedTransition == id) return
+        highlightedTransition = id
+        repaint()
+    }
+
     private fun bounds(index: Int) = Rectangle(30 + (index % 4) * 220, 40 + (index / 4) * 140, 160, 50)
 
     init {
@@ -164,6 +174,7 @@ internal class DiagramPanel : JPanel() {
         active: Set<String>,
         navigate: (String) -> Unit,
     ) {
+        highlightedTransition = ""
         this.nodes = nodes.take(200)
         this.routes = diagramRoutes(this.nodes, edges, ::bounds)
         this.active = active
@@ -179,6 +190,13 @@ internal class DiagramPanel : JPanel() {
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         graphics.color = Color.GRAY
         routes.forEach { it.draw(graphics) }
+        routes.singleOrNull { it.id == highlightedTransition }?.let { route ->
+            val original = checkNotNull(graphics.stroke)
+            graphics.stroke = BasicStroke(3f)
+            graphics.color = Color(37, 99, 235)
+            route.draw(graphics)
+            graphics.stroke = original
+        }
         nodes.forEachIndexed { index, label ->
             val box = bounds(index)
             graphics.color = if (label in active) Color(201, 236, 212) else Color(235, 242, 250)

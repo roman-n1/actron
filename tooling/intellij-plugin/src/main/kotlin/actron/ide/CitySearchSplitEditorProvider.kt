@@ -57,6 +57,7 @@ private class CitySearchGraphEditor(
 ) : UserDataHolderBase(),
     FileEditor {
     private val diagram = DiagramPanel()
+    private val caretHighlight = CitySearchCaretHighlight(project, source, editor, diagram)
     private val status = JLabel("Run exportCitySearchPreview, then Refresh.")
     private var model: RenderedModel = RenderedModel.Awaiting
     private val panel =
@@ -78,18 +79,21 @@ private class CitySearchGraphEditor(
     private fun refresh() {
         ReadAction.run<RuntimeException> {
             model = RenderedModel.Awaiting
+            caretHighlight.clear()
             status.text = "Run exportCitySearchPreview, then Refresh."
             diagram.load(emptyList(), emptyList(), emptySet(), ::navigate)
             withCitySearchPreview(project, source) { file ->
                 ActronModel.withModel(file) { json ->
-                    model = RenderedModel.capture(file)
-                    if (model == RenderedModel.Awaiting) {
+                    val current = RenderedModel.capture(file)
+                    model = current
+                    if (current !is RenderedModel.Open) {
                         status.text = "Refresh again after the model changes are committed by the IDE."
                         return@withModel
                     }
                     val graph = readDiagram(file, json)
                     status.text = "Double-click an unambiguous transition to locate its Kotlin declaration."
                     diagram.load(graph.nodes, graph.edges, graph.active, ::navigate)
+                    caretHighlight.bind(file, current, graph.edges)
                 }
             }
         }
@@ -138,5 +142,5 @@ private class CitySearchGraphEditor(
 
     override fun removePropertyChangeListener(listener: PropertyChangeListener) = Unit
 
-    override fun dispose() = Unit
+    override fun dispose() = caretHighlight.dispose()
 }
