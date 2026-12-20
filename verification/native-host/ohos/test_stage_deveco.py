@@ -1,13 +1,17 @@
 """Host-only tests; synthetic ELF fixtures cannot be run as OHOS libraries."""
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
+import zipfile
 
 SCRIPT = Path(__file__).with_name("stage_deveco.py").resolve()
+HAP_SCRIPT = SCRIPT.with_name("verify_hap.py")
 
 
 class StageDevEcoTest(unittest.TestCase):
@@ -131,6 +135,90 @@ class StageDevEcoTest(unittest.TestCase):
         self.assertIn("already exists", result.stderr)
         self.assertEqual(list(self.result.iterdir()), [marker])
         self.assertEqual(marker.read_text(), "unchanged")
+
+
+    def pack_hap(self, *, payloads=None, profile=None):
+        stage = self.run_stager()
+        self.assertEqual(stage.returncode, 0, stage.stderr)
+        if profile is None:
+            profile = {
+                "app": {
+                    "bundleName": "io.github.romann1.actronsmoke",
+                    "compileSdkVersion": "5.0.3.135",
+                    "targetAPIVersion": 15,
+                    "minAPIVersion": 12,
+                },
+                "module": {"type": "entry", "name": "entry", "mainElement": "EntryAbility"},
+            }
+        libs = self.result / "entry" / "libs" / "arm64-v8a"
+        if payloads is None:
+            payloads = {f"libs/arm64-v8a/{file.name}": file.read_bytes() for file in libs.iterdir()}
+        hap = self.root / "example.hap"
+        with zipfile.ZipFile(hap, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("module.json", json.dumps(profile))
+            for name, payload in payloads.items():
+                archive.writestr(name, payload)
+        return hap
+
+    def run_hap_verifier(self, hap):
+        return subprocess.run(
+            [sys.executable, str(HAP_SCRIPT), "--hap", str(hap), "--overlay", str(self.result)],
+            text=True, capture_output=True,
+        )
+
+    def test_hap_reports_exact_libraries_and_distinct_sdk_versions(self):
+        hap = self.pack_hap()
+        checked = self.run_hap_verifier(hap)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.assertIn("installation and execution were not tested", checked.stderr)
+        evidence = json.loads(checked.stdout)
+        self.assertEqual(evidence["abi"], "arm64-v8a")
+        self.assertEqual(evidence["bundleName"], "io.github.romann1.actronsmoke")
+        self.assertEqual(evidence["moduleName"], "entry")
+        self.assertEqual(evidence["mainElement"], "EntryAbility")
+        self.assertEqual(evidence["compileSdkVersion"], "5.0.3.135")
+        self.assertEqual(evidence["targetAPIVersion"], 15)
+        self.assertEqual(evidence["minAPIVersion"], 12)
+        self.assertEqual(evidence["hapSha256"], hashlib.sha256(hap.read_bytes()).hexdigest())
+        for name, reported_digest in evidence["nativeSha256"].items():
+            self.assertEqual(reported_digest, hashlib.sha256((self.native / name).read_bytes()).hexdigest())
+        self.assertEqual(set(evidence["nativeSha256"]), {"libactron_smoke.so", "libactron_smoke_napi.so"})
+
+    def test_hap_rejects_replaced_actron_binary(self):
+        hap = self.pack_hap(payloads={
+            "libs/arm64-v8a/libactron_smoke.so": (self.native / "libactron_smoke.so").read_bytes() + b"changed",
+            "libs/arm64-v8a/libactron_smoke_napi.so": (self.native / "libactron_smoke_napi.so").read_bytes(),
+        })
+        checked = self.run_hap_verifier(hap)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("packaged bytes differ", checked.stderr)
+
+    def test_hap_rejects_libraries_in_the_wrong_abi(self):
+        hap = self.pack_hap(payloads={
+            "libs/x86_64/libactron_smoke.so": (self.native / "libactron_smoke.so").read_bytes(),
+            "libs/arm64-v8a/libactron_smoke_napi.so": (self.native / "libactron_smoke_napi.so").read_bytes(),
+        })
+        checked = self.run_hap_verifier(hap)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("another copy exists outside libs/arm64-v8a", checked.stderr)
+
+    def test_hap_rejects_duplicate_manifest(self):
+        hap = self.pack_hap()
+        with warnings.catch_warnings(), zipfile.ZipFile(hap, "a") as archive:
+            warnings.simplefilter("ignore", UserWarning)
+            archive.writestr("module.json", "{}")
+        checked = self.run_hap_verifier(hap)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("module.json: expected exactly one archive member", checked.stderr)
+
+    def test_hap_rejects_missing_api_fields(self):
+        hap = self.pack_hap(profile={
+            "app": {"bundleName": "io.github.romann1.actronsmoke"},
+            "module": {"type": "entry", "name": "entry", "mainElement": "EntryAbility"},
+        })
+        checked = self.run_hap_verifier(hap)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("missing or invalid compileSdkVersion", checked.stderr)
 
 
 if __name__ == "__main__":

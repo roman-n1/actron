@@ -90,10 +90,41 @@ entries), and register `pages/SmokePage` as a page in the module's page profile.
 
 See Huawei's [third-party .so integration guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/integrate-third-party-dlls/)
 and [command line build guide](https://developer.huawei.com/consumer/en/doc/harmonyos-guides/ide-command-line-building-app/).
-After building the HAP with DevEco, inspect it for both libraries under
-`libs/arm64-v8a`, then install on a matching HarmonyOS NEXT target and verify
-two separate button runs complete with `Actron smoke passed`. Neither the
-overlay nor its host tests are a substitute for that target run.
+After building a **development-signed** HAP in your local DevEco project, check
+the actual package before installing it:
+
+```sh
+python3 verification/native-host/ohos/verify_hap.py \
+  --hap "$HAP" --overlay build/native-host/ohos-deveco-overlay
+```
+
+This checks that the two native files under `libs/arm64-v8a` match the
+staged, previously checked libraries byte for byte. It rejects a package with
+duplicate verified members or copies of the smoke libraries under a different ABI.
+Keep these two prebuilt libraries unmodified in your packaging setup: if the
+SDK strips or replaces them, the exact-byte check will not pass. The JSON
+output records the HAP and native hashes, the bundle/module/ability, and all
+three API fields from the actual manifest. It does **not** check the
+signature or launch the app.
+
+On a development-enabled HarmonyOS NEXT ARM64 device or emulator, use the SDK's
+[HDC](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/hdc/) and
+[Ability Assistant](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/aa-tool/).
+With `TARGET` from `hdc list targets`, `BUNDLE` from `bundleName` and
+`ABILITY` from `mainElement` in the verification output:
+
+```sh
+hdc -t "$TARGET" install "$HAP"
+hdc -t "$TARGET" shell aa start -b "$BUNDLE" -a "$ABILITY"
+```
+
+Open the smoke page, record `Successful runs: 0`, then press **Run Actron
+smoke** twice, waiting for each run to finish. A fresh run must show
+`Actron smoke passed` and counts `1` then `2`. Preserve the HAP verification
+output and the observed OS version/API and counts. Keep the NDK used to build
+the native libraries separate from both the manifest APIs and the tested
+device OS. Do not publish the target's connection identifier. Neither the
+overlay nor its host checks substitute for this run.
 
 Run the overlay helper's host tests on Linux x86-64 with `cc`, `readelf`, and
 Python 3:
