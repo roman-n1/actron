@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,47 +25,67 @@ import platform.UIKit.UIViewController
 /** A synthetic platform test host for the real recording controls. It has no transport. */
 fun RecordingPreviewFixtureViewController(): UIViewController =
     ComposeUIViewController {
-        val viewer = remember { WeatherRecordingViewer() }
-        val fixture = remember { RecordingPreviewFixture() }
-        var writes by remember { mutableStateOf(0) }
-        var matches by remember { mutableStateOf(false) }
-        WeatherTheme {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                Text("Synthetic recording preview", Modifier.testTag("ios-recording-fixture"))
-                Text("Writes: $writes", Modifier.testTag("ios-recording-fixture-writes"))
-                if (matches) Text("Original preview bytes", Modifier.testTag("ios-recording-fixture-matches"))
-                Row {
-                    RecordingActions(viewer, FixtureRecordingFiles, fixture.history) { start ->
-                        val preview = viewer.sharePreview
-                        if (preview is WeatherSharePreview.Open) {
-                            var advanced by remember(preview) { mutableStateOf(false) }
-                            LaunchedEffect(preview) {
-                                fixture.appendSample("New synthetic input")
-                                val fresh = WeatherRecording.prepareShare(WeatherRecording.snapshot(fixture.history)).bytes()
-                                advanced = !fresh.contentEquals(preview.prepared.bytes())
-                            }
-                            if (advanced) {
-                                Text("History advanced", Modifier.testTag("ios-recording-fixture-advanced"))
-                                TextButton(
-                                    onClick = {
-                                        val expected = preview.prepared.bytes()
-                                        start(
-                                            WeatherShareSender { bytes ->
-                                                writes++
-                                                matches = bytes.contentEquals(expected)
-                                                WeatherShareDelivery.Written
-                                            },
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("ios-recording-fixture-send"),
-                                ) { Text("Send synthetic snapshot") }
-                            }
-                        }
-                    }
-                }
+        WeatherTheme { RecordingPreviewFixtureContent() }
+    }
+
+@Composable
+private fun RecordingPreviewFixtureContent() {
+    val viewer = remember { WeatherRecordingViewer() }
+    val fixture = remember { RecordingPreviewFixture() }
+    val sink = remember { FixtureRecordingSink() }
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Text("Synthetic recording preview", Modifier.testTag("ios-recording-fixture"))
+        Text("Writes: ${sink.writes}", Modifier.testTag("ios-recording-fixture-writes"))
+        if (sink.matches) Text("Original preview bytes", Modifier.testTag("ios-recording-fixture-matches"))
+        Row {
+            RecordingActions(viewer, FixtureRecordingFiles, fixture.history) { start ->
+                FixtureShareAction(viewer.sharePreview, fixture, sink, start)
             }
         }
     }
+}
+
+@Composable
+private fun FixtureShareAction(
+    preview: WeatherSharePreview,
+    fixture: RecordingPreviewFixture,
+    sink: FixtureRecordingSink,
+    start: (WeatherShareSender) -> Unit,
+) {
+    if (preview !is WeatherSharePreview.Open) return
+    var advanced by remember(preview) { mutableStateOf(false) }
+    LaunchedEffect(preview) {
+        fixture.appendSample("New synthetic input")
+        val fresh = WeatherRecording.prepareShare(WeatherRecording.snapshot(fixture.history)).bytes()
+        advanced = !fresh.contentEquals(preview.prepared.bytes())
+    }
+    if (advanced) {
+        Text("History advanced", Modifier.testTag("ios-recording-fixture-advanced"))
+        TextButton(
+            onClick = {
+                val expected = preview.prepared.bytes()
+                start(WeatherShareSender { bytes -> sink.write(bytes, expected) })
+            },
+            modifier = Modifier.testTag("ios-recording-fixture-send"),
+        ) { Text("Send synthetic snapshot") }
+    }
+}
+
+private class FixtureRecordingSink {
+    var writes by mutableStateOf(0)
+        private set
+    var matches by mutableStateOf(false)
+        private set
+
+    fun write(
+        bytes: ByteArray,
+        expected: ByteArray,
+    ): WeatherShareDelivery {
+        writes++
+        matches = bytes.contentEquals(expected)
+        return WeatherShareDelivery.Written
+    }
+}
 
 private object FixtureRecordingFiles : HistoryFiles {
     override fun open(result: (HistoryFileResult) -> Unit) = result(HistoryFileResult.Cancelled)
