@@ -17,7 +17,7 @@ concurrency:
 jobs:
   weather-ios-app:
     name: Weather iOS Simulator app (${{ matrix.configuration }})
-    # Only compiling a simulator package, not running it on this host.
+    # Release is compile-only on Intel; the Debug app runs on the ARM simulator.
     runs-on: ${{ matrix.configuration == 'Release' && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 40
     strategy:
@@ -85,17 +85,35 @@ jobs:
           executable = bundle / metadata["CFBundleExecutable"]
           binary = subprocess.check_output(["file", "-b", str(executable)], text=True).strip()
           assert "Mach-O" in binary and "arm64" in binary and "executable" in binary, binary
+          # Xcode can keep Debug app code in a sibling .debug.dylib.
+          images = [executable, *bundle.glob("*.debug.dylib")]
+          markers = (b"WeatherSimulatorHandoff", b"--actron-weather-loopback-probe")
+          present = set()
+          for image in images:
+              binary_bytes = image.read_bytes()
+              present.update(marker for marker in markers if marker in binary_bytes)
+          assert present == (set(markers) if configuration == "Debug" else set()), configuration
+          (Path(os.environ["RUNNER_TEMP"]) / "weather-ios-app-path.txt").write_text(str(bundle))
           print(json.dumps({
               "commit": os.environ["GITHUB_SHA"],
               "configuration": configuration,
               "sdk": settings["SDK_NAME"],
               "swift_debug": "DEBUG" in conditions,
+              "synthetic_sender_present": bool(present),
               "bundle": bundle.name,
               "identifier": identifier,
               "executable": executable.name,
               "binary": binary,
           }, indent=2))
           PY
+      - name: Send the synthetic frame from the real Debug simulator app
+        if: matrix.configuration == 'Debug'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$(cat "$RUNNER_TEMP/weather-ios-app-path.txt")"
+          python3 examples/weather/iosApp/checks/simulator-loopback.py "$app" \
+            | tee "$RUNNER_TEMP/weather-ios-evidence/simulator-loopback.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
