@@ -97,6 +97,9 @@ jobs:
               binary_bytes = image.read_bytes()
               present.update(marker for marker in markers if marker in binary_bytes)
           assert present == (set(markers) if configuration == "Debug" else set()), configuration
+          preview_fixture_flag = b"--actron-weather-preview-ui-fixture"
+          launch_fixture_present = any(preview_fixture_flag in image.read_bytes() for image in images)
+          assert launch_fixture_present == (configuration == "Debug"), configuration
           (Path(os.environ["RUNNER_TEMP"]) / "weather-ios-app-path.txt").write_text(str(bundle))
           print(json.dumps({
               "commit": os.environ["GITHUB_SHA"],
@@ -104,6 +107,7 @@ jobs:
               "sdk": settings["SDK_NAME"],
               "swift_debug": "DEBUG" in conditions,
               "synthetic_sender_present": bool(present),
+              "preview_fixture_launch_present": launch_fixture_present,
               "bundle": bundle.name,
               "identifier": identifier,
               "executable": executable.name,
@@ -123,4 +127,58 @@ jobs:
         with:
           name: weather-ios-app-${{ matrix.configuration }}
           path: ${{ runner.temp }}/weather-ios-evidence/
+          if-no-files-found: warn
+
+  weather-ios-preview-ui:
+    name: Weather iOS redacted preview UI
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-${{ runner.arch }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Tap the real recording preview in a disposable Simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          evidence="$RUNNER_TEMP/weather-ios-preview-evidence"
+          mkdir -p "$evidence"
+          udid="$(python3 - <<'PY'
+          import runpy
+          device = runpy.run_path("examples/weather/iosApp/checks/simulator-loopback.py")["device"]
+          print(device()[0])
+          PY
+          )"
+          xcodebuild -project examples/weather/iosApp/iosApp.xcodeproj \
+            -scheme WeatherRecordingPreview -configuration Debug \
+            -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/weather-ios-preview-build" \
+            -resultBundlePath "$evidence/preview.xcresult" CODE_SIGNING_ALLOWED=NO test
+          xcrun xcresulttool get test-results summary --path "$evidence/preview.xcresult" \
+            > "$evidence/summary.json"
+          python3 - "$evidence/summary.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          summary = json.loads(Path(sys.argv[1]).read_text())
+          assert summary["passedTests"] == 1 and summary["failedTests"] == 0, summary
+          print("The native UI test verified Cancel writes zero and Confirm passes the original preview once")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weather-ios-preview-ui
+          path: ${{ runner.temp }}/weather-ios-preview-evidence/
           if-no-files-found: warn

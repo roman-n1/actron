@@ -6,7 +6,18 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		F7C900000000000000000009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A4614F73C71C4CC0C63B0D82 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7B85025E96924E36B9F23FD5;
+			remoteInfo = iosApp;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		F7C900000000000000000002 /* WeatherRecordingPreviewUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WeatherRecordingPreviewUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E45FF1D9F950C738320E8D0 /* ActronWeather.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ActronWeather.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -34,6 +45,11 @@
 			path = Configuration;
 			sourceTree = "<group>";
 		};
+		F7C900000000000000000003 /* WeatherRecordingPreviewUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WeatherRecordingPreviewUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -44,6 +60,12 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F7C900000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -52,6 +74,7 @@
 			children = (
 				5532D0633A17F996871A17FC /* Configuration */,
 				B5323C93C914E1ECE41E57B6 /* iosApp */,
+				F7C900000000000000000003 /* WeatherRecordingPreviewUITests */,
 				CB3BB8DCE00CB1BB2CE7B1CF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,6 +83,7 @@
 			isa = PBXGroup;
 			children = (
 				8E45FF1D9F950C738320E8D0 /* ActronWeather.app */,
+				F7C900000000000000000002 /* WeatherRecordingPreviewUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -90,6 +114,21 @@
 			productReference = 8E45FF1D9F950C738320E8D0 /* ActronWeather.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F7C900000000000000000001 /* WeatherRecordingPreviewUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7C900000000000000000006;
+			buildPhases = (
+				F7C900000000000000000004 /* Sources */,
+				F7C900000000000000000005 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (F7C900000000000000000010 /* PBXTargetDependency */,);
+			fileSystemSynchronizedGroups = (F7C900000000000000000003 /* WeatherRecordingPreviewUITests */,);
+			name = WeatherRecordingPreviewUITests;
+			productName = WeatherRecordingPreviewUITests;
+			productReference = F7C900000000000000000002 /* WeatherRecordingPreviewUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -100,6 +139,10 @@
 				LastSwiftUpdateCheck = 1620;
 				LastUpgradeCheck = 1620;
 				TargetAttributes = {
+					F7C900000000000000000001 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 7B85025E96924E36B9F23FD5;
+					};
 					7B85025E96924E36B9F23FD5 = {
 						CreatedOnToolsVersion = 16.2;
 					};
@@ -120,6 +163,7 @@
 			projectRoot = "";
 			targets = (
 				7B85025E96924E36B9F23FD5 /* iosApp */,
+				F7C900000000000000000001 /* WeatherRecordingPreviewUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -164,7 +208,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F7C900000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F7C900000000000000000010 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7B85025E96924E36B9F23FD5 /* iosApp */;
+			targetProxy = F7C900000000000000000009 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		CB8132363B4CD0FDFD28325E /* Debug */ = {
@@ -350,6 +408,34 @@
 			};
 			name = Release;
 		};
+		F7C900000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = actron.example.weather.RecordingPreviewUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = iosApp;
+			};
+			name = Debug;
+		};
+		F7C900000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = actron.example.weather.RecordingPreviewUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = iosApp;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -370,6 +456,12 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
+		};
+		F7C900000000000000000006 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F7C900000000000000000007 /* Debug */, F7C900000000000000000008 /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};
