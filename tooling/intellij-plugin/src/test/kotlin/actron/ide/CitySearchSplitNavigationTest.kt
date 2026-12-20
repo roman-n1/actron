@@ -3,6 +3,7 @@ package actron.ide
 import com.intellij.json.psi.JsonFile
 import com.intellij.json.psi.JsonObject
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
@@ -64,11 +65,12 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         click(diagram, routes.getValue("transition:10"))
         assertEquals(status.text, 5, editor.caretModel.logicalPosition.line)
 
-        WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "// unsaved\n") }
-        editor.caretModel.moveToLogicalPosition(LogicalPosition(0, 0))
-        click(diagram, routes.getValue("transition:10"))
-        assertEquals("The Kotlin text no longer matches the export.", status.text)
-        assertEquals(0, editor.caretModel.logicalPosition.line)
+        withUnsavedChange(editor.document, "// unsaved\n") {
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(0, 0))
+            click(diagram, routes.getValue("transition:10"))
+            assertEquals("The Kotlin text no longer matches the export.", status.text)
+            assertEquals(0, editor.caretModel.logicalPosition.line)
+        }
     }
 
     fun testCaretHighlightsOnlyAnExactFreshTransition() {
@@ -86,10 +88,11 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         assertEquals("", diagram.highlightedTransition)
 
         editor.caretModel.moveToLogicalPosition(LogicalPosition(5, 0))
-        WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "// unsaved\n") }
-        assertEquals("", diagram.highlightedTransition)
-        editor.caretModel.moveToLogicalPosition(LogicalPosition(3, 0))
-        assertEquals("", diagram.highlightedTransition)
+        withUnsavedChange(editor.document, "// unsaved\n") {
+            assertEquals("", diagram.highlightedTransition)
+            editor.caretModel.moveToLogicalPosition(LogicalPosition(3, 0))
+            assertEquals("", diagram.highlightedTransition)
+        }
     }
 
     fun testCaretDoesNotGuessBetweenTransitionsOnTheSameLine() {
@@ -123,9 +126,10 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         assertEquals("transition:9", diagram.highlightedTransition)
         assertEquals(setOf("transition:10"), diagram.observedTransitions)
 
-        WriteCommandAction.runWriteCommandAction(project) { editor.document.insertString(0, "// unsaved\n") }
-        assertEquals(emptySet<String>(), diagram.observedTransitions)
-        assertEquals("", diagram.highlightedTransition)
+        withUnsavedChange(editor.document, "// unsaved\n") {
+            assertEquals(emptySet<String>(), diagram.observedTransitions)
+            assertEquals("", diagram.highlightedTransition)
+        }
     }
 
     fun testChangingTheExportInvalidatesObservedArrowsBeforeRefresh() {
@@ -136,8 +140,9 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         assertEquals(setOf("transition:10"), diagram.observedTransitions)
 
         val modelDocument = checkNotNull(FileDocumentManager.getInstance().getDocument(export))
-        WriteCommandAction.runWriteCommandAction(project) { modelDocument.insertString(0, " ") }
-        assertEquals(emptySet<String>(), diagram.observedTransitions)
+        withUnsavedChange(modelDocument, " ") {
+            assertEquals(emptySet<String>(), diagram.observedTransitions)
+        }
     }
 
     private fun refreshSplit(source: VirtualFile): Pair<TextEditorWithPreview, DiagramPanel> {
@@ -248,7 +253,8 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         val file = File(checkNotNull(project.basePath), relative)
         checkNotNull(file.parentFile).mkdirs()
         if (!file.exists()) file.writeText(content)
-        val virtual = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file))
+        val local = LocalFileSystem.getInstance()
+        val virtual = checkNotNull(local.findFileByIoFile(file) ?: local.refreshAndFindFileByIoFile(file))
         val documents = FileDocumentManager.getInstance()
         val document = checkNotNull(documents.getDocument(virtual))
         WriteCommandAction.runWriteCommandAction(project) {
@@ -258,6 +264,25 @@ class CitySearchSplitNavigationTest : FileEditorManagerTestCase() {
         }
         assertEquals("Loaded fixture $relative", content, document.text)
         return virtual
+    }
+
+    /** The next IDE test may refresh the previous test's still-cached files. */
+    private fun withUnsavedChange(
+        document: Document,
+        text: String,
+        check: () -> Unit,
+    ) {
+        val original = document.text
+        try {
+            WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, text) }
+            check()
+        } finally {
+            WriteCommandAction.runWriteCommandAction(project) {
+                document.setText(original)
+                PsiDocumentManager.getInstance(project).commitDocument(document)
+                FileDocumentManager.getInstance().saveDocument(document)
+            }
+        }
     }
 
     private fun digest(value: String): String = checkNotNull(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray())))
