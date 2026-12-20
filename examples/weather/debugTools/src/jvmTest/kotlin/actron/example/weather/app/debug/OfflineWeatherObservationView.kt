@@ -4,38 +4,30 @@ package actron.example.weather.app.debug
 internal class OfflineWeatherObservationView {
     private var acknowledged = 0L
     private var missed = 0L
-    private var last: OfflineSearchPhase? = null
-    private var ended = false
-
-    val status: OfflineObservationViewStatus
-        get() {
-            if (ended) return OfflineObservationViewStatus.Disconnected
-            val phase = last ?: return OfflineObservationViewStatus.Waiting
-            return OfflineObservationViewStatus.Following(phase, missed)
-        }
+    var status: OfflineObservationViewStatus = OfflineObservationViewStatus.Waiting
+        private set
 
     fun accept(update: OfflineObservationPoll) {
-        if (ended) return
+        if (status == OfflineObservationViewStatus.Disconnected) return
         when (update) {
             is OfflineObservationPoll.Drained -> {
                 val tail = update.through - acknowledged
                 if (tail > 0) {
                     missed += tail
                     acknowledged = update.through
+                    val displayed = status
+                    if (displayed is OfflineObservationViewStatus.Following) status = displayed.copy(missed = missed)
                 }
             }
 
-            OfflineObservationPoll.Closed -> {
-                ended = true
-                last = null
-            }
+            OfflineObservationPoll.Closed -> status = OfflineObservationViewStatus.Disconnected
 
             is OfflineObservationPoll.Ready -> {
                 val observation = update.observation
                 if (observation.ordinal <= acknowledged) return
                 missed += observation.ordinal - acknowledged - 1
                 acknowledged = observation.ordinal
-                last = observation.phase
+                status = OfflineObservationViewStatus.Following(observation.phase, missed)
             }
         }
     }
