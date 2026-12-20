@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/weather-ios-app-packaging.yml'
       - 'examples/weather/iosApp/**'
+      - 'examples/weather/debugTools/**'
   workflow_dispatch:
 
 permissions:
@@ -89,7 +90,8 @@ jobs:
           assert "Mach-O" in binary and "arm64" in binary and "executable" in binary, binary
           # Xcode can keep Debug app code in a sibling .debug.dylib.
           images = [executable, *bundle.glob("*.debug.dylib")]
-          markers = (b"WeatherSimulatorHandoff", b"--actron-weather-loopback-probe")
+          markers = (b"WeatherSimulatorHandoff", b"--actron-weather-loopback-probe",
+                     b"--actron-weather-loopback-fixture", b"actron-weather-handoff.fixture")
           present = set()
           for image in images:
               binary_bytes = image.read_bytes()
@@ -108,13 +110,13 @@ jobs:
               "binary": binary,
           }, indent=2))
           PY
-      - name: Send the synthetic frame from the real Debug simulator app
+      - name: Send synthetic data from the real Debug simulator app to Desktop Inspector
         if: matrix.configuration == 'Debug'
         shell: bash
         run: |
           set -euo pipefail
           app="$(cat "$RUNNER_TEMP/weather-ios-app-path.txt")"
-          python3 examples/weather/iosApp/checks/simulator-loopback.py "$app" \
+          python3 examples/weather/iosApp/checks/simulator-loopback.py "$app" --desktop \
             | tee "$RUNNER_TEMP/weather-ios-evidence/simulator-loopback.txt"
       - uses: actions/upload-artifact@v4
         if: always()

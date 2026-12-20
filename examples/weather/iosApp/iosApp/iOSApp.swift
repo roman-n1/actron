@@ -4,7 +4,7 @@ import SwiftUI
 struct iOSApp: App {
     init() {
         #if DEBUG && targetEnvironment(simulator)
-        WeatherSimulatorHandoff.runSyntheticProbe()
+        WeatherSimulatorHandoff.runFromLaunchArguments()
         #endif
     }
 
