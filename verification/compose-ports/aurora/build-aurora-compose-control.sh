@@ -10,6 +10,19 @@ sdk_tag=actron-aurora-build-tools:pinned-5.2.1
 gradle_zip_sha=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531
 arch="${1:-x86_64}"
 out="${2:?Give an absolute directory for the signed RPM}"
+bridge="${3:-}"
+actron="${4:-}"
+if [[ -n "$bridge" ]]; then
+  [[ "$bridge" == /* && -s "$bridge" && "$actron" =~ ^[0-9a-f]{40}$ ]]
+  rpm_id=io.github.romann1.ActronComposeSmoke
+  mode=compose-real-actron
+  entry=actron/AuroraActronSmoke.kt
+else
+  [[ -z "$actron" ]]
+  rpm_id=io.github.romann1.ActronComposeControl
+  mode=compose-control-no-actron
+  entry=AuroraComposeControl.kt
+fi
 case "$arch" in
   x86_64) x64=true; arm64=false ;;
   aarch64) x64=false; arm64=true ;;
@@ -55,8 +68,10 @@ test -s "$maven/ru/auroraos/kmp/shared-library/shared-library/0.0.1/shared-libra
 
 docker pull --platform linux/amd64 "$sdk_registry@$sdk_digest"
 docker tag "$sdk_registry@$sdk_digest" "$sdk_tag"
-# Isolate image selection and defer signing to the exact public SDK container.
-python3 - "$source/composeApp/build.gradle.kts" "$sdk_tag" <<'PY'
+if [[ -n "$bridge" ]]; then
+  install -Dm644 "$bridge" "$source/composeApp/assets/$arch/libactron_aurora_bridge.so"
+fi
+python3 - "$source/composeApp/build.gradle.kts" "$sdk_tag" "$rpm_id" "$mode" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1])
@@ -66,11 +81,18 @@ assert s.count(needle) == 1
 s=s.replace(needle, needle+'\n    sdk { image.set("'+sys.argv[2]+'") }')
 needle='        id.set("ru.auroraos.box")'
 assert s.count(needle) == 1
-s=s.replace(needle, '        id.set("io.github.romann1.ActronComposeControl")\n        sign.set(false)')
+rpm_settings = f'        id.set("{sys.argv[3]}")\n        sign.set(false)'
+if sys.argv[4] == 'compose-real-actron':
+    rpm_settings += '''
+        extraFiles {
+            from { arch -> file("assets/${arch.key}/libactron_aurora_bridge.so") } into
+                "%{_datadir}/%{name}/lib/libactron_aurora_bridge.so"
+        }
+'''.rstrip()
+s=s.replace(needle, rpm_settings)
 p.write_text(s)
 PY
-# Preserve the vendor template's resource/packaging flow; change only the UI entry point.
-cp "$here/AuroraComposeControl.kt" "$source/composeApp/src/auroraMain/kotlin/ru/auroraos/box/Main.kt"
+cp "$here/$entry" "$source/composeApp/src/auroraMain/kotlin/ru/auroraos/box/Main.kt"
 # The checked-in sample wrapper JAR does not match Gradle's published 8.14.3
 # checksum. Use the vendor-requested VERSION but the official distribution.
 gradle_zip="$work/gradle-8.14.3-bin.zip"
@@ -83,7 +105,7 @@ cd "$source"
 "$work/gradle-8.14.3/bin/gradle" --no-daemon --no-configuration-cache --console=plain --max-workers=2 \
   :composeApp:buildReleasePipeline -PbuildVariant=aurora "-Px64Enable=$x64" "-Parm64Enable=$arm64"
 
-mapfile -t rpms < <(find "$source/composeApp/build/rpm/release" -type f -name "io.github.romann1.ActronComposeControl-*.$arch.rpm" ! -name '*debuginfo*' ! -name '*debugsource*')
+mapfile -t rpms < <(find "$source/composeApp/build/rpm/release" -type f -name "$rpm_id-*.$arch.rpm" ! -name '*debuginfo*' ! -name '*debugsource*')
 test "${#rpms[@]}" -eq 1
 pkg=$(basename -- "${rpms[0]}")
 pack="$work/package"
@@ -92,12 +114,23 @@ cp "${rpms[0]}" "$pack/RPMS/$pkg"
 # No arguments: use the SDK image's bundled Regular development signer on RPMS/*.
 # Passing a package as an argument forwards it to rpmsign-external, which needs --key.
 docker run --rm --network none --platform linux/amd64 -v "$pack:/sources" -w /sources "$sdk_tag" \
-  /usr/bin/bash -euc 'apptool sign; apptool validate -p regular "RPMS/$1"' sign "$pkg"
+  /usr/bin/bash -euc '
+    apptool sign
+    apptool validate -p regular "RPMS/$1"
+    if [[ "$2" == compose-real-actron ]]; then
+      listings=$(rpm -qpl "RPMS/$1")
+      grep -Fx "/usr/share/io.github.romann1.ActronComposeSmoke/lib/libactron_aurora_bridge.so" <<<"$listings"
+    fi
+  ' sign "$pkg" "$mode"
 if cmp -s "${rpms[0]}" "$pack/RPMS/$pkg"; then
   echo "SDK signing did not change the RPM." >&2
   exit 1
 fi
 cp "$pack/RPMS/$pkg" "$out/$pkg"
-printf 'sample=%s\nmaven=%s\nsdk=%s\narch=%s\nmode=compose-control-no-actron\n' \
-  "$src_pin" "$maven_pin" "$sdk_digest" "$arch" >"$out/provenance.txt"
+printf 'sample=%s\nmaven=%s\nsdk=%s\narch=%s\nmode=%s\n' \
+  "$src_pin" "$maven_pin" "$sdk_digest" "$arch" "$mode" >"$out/provenance.txt"
+if [[ -n "$actron" ]]; then
+  printf 'actron=%s\n' "$actron" >>"$out/provenance.txt"
+fi
 sha256sum "$out/$pkg"
+
