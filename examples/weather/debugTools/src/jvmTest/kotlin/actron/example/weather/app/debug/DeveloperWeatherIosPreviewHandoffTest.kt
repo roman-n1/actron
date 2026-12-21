@@ -13,6 +13,7 @@ import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
 
 class DeveloperWeatherIosPreviewHandoffTest {
     @Test
@@ -24,7 +25,8 @@ class DeveloperWeatherIosPreviewHandoffTest {
         check(runner.isAbsolute && runner.isFile && runner.extension == "xctestrun")
         check(evidence.isAbsolute && evidence.isDirectory)
         check(System.getenv("ACTRON_WEATHER_E2E_SIMULATOR").orEmpty().isNotEmpty())
-        verifyIosWeatherHandoff("actron-weather-preview-loopback.fixture") { simulator, fixture, pairing, bytes ->
+        // XCTest startup is wall-clock time, separate from the receiver grant and UI assertion limits.
+        verifyIosWeatherHandoff("actron-weather-preview-loopback.fixture", testTimeout = 5.minutes) { simulator, fixture, pairing, bytes ->
             writeFixture(fixture, pairing, bytes)
             tapPreview(simulator, runner, evidence)
         }

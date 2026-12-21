@@ -38,10 +38,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class DeveloperWeatherIosHandoffTest {
     @Test
-    fun simulatorSendsThePreparedV19RetryRecordingToTheActualDesktopViewer() = verifyIosWeatherHandoff("actron-weather-handoff.fixture", ::launchFixture)
+    fun simulatorSendsThePreparedV19RetryRecordingToTheActualDesktopViewer() = verifyIosWeatherHandoff("actron-weather-handoff.fixture", launchFixture = ::launchFixture)
 
     private fun launchFixture(
         simulator: String,
@@ -71,6 +73,7 @@ class DeveloperWeatherIosHandoffTest {
 @OptIn(ExperimentalTestApi::class)
 internal fun verifyIosWeatherHandoff(
     fixtureName: String,
+    testTimeout: Duration = 60.seconds,
     launchFixture: (simulator: String, fixture: File, pairing: String, bytes: ByteArray) -> Unit,
 ) {
     val simulator = System.getenv("ACTRON_WEATHER_E2E_SIMULATOR").orEmpty()
@@ -86,7 +89,7 @@ internal fun verifyIosWeatherHandoff(
     val expected = WeatherRecording.import(prepared)
     val retry = expected.entries.first { witness.edge.index in it.snapshot.hits }
     val presented = mutableListOf<ImportedWeatherRecording>()
-    runComposeUiTest {
+    runComposeUiTest(testTimeout = testTimeout) {
         setContent {
             MaterialTheme {
                 Box(Modifier.size(1300.dp, 1000.dp)) {
