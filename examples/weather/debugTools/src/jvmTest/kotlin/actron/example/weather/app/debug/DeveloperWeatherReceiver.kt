@@ -49,8 +49,9 @@ internal class DeveloperWeatherReceiver private constructor(
     fun copyProof(): ByteArray = grant.copyProof()
 
     /** Called once on an I/O worker. Closing the session unblocks accept and read. */
-    fun receive() {
+    fun receive(onStarted: () -> Unit = {}) {
         if (!begin()) return
+        onStarted()
         val frame = readOne()
         finish(frame)
     }
