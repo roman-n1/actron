@@ -3,6 +3,7 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.domain.CitySearchRepository
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
@@ -26,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class OfflineWeatherStoreObservationTest {
@@ -78,6 +80,48 @@ class OfflineWeatherStoreObservationTest {
                 reader.cancelAndJoin()
                 session.close()
             }
+        }
+
+    @Test
+    fun endingAnActiveSessionCancelsTheRequestAndDiscardsItsPendingObservation() =
+        runTest {
+            val requestStarted = CompletableDeferred<Unit>()
+            val requestFinished = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<List<CityOption>>()
+            val session =
+                offlineObservationSession {
+                    requestStarted.complete(Unit)
+                    try {
+                        response.await()
+                    } finally {
+                        requestFinished.complete(Unit)
+                    }
+                }
+
+            try {
+                session.store.start()
+                runCurrent()
+                assertEquals(OfflineSearchPhase.Idle, assertIs<OfflineObservationPoll.Ready>(session.queue.poll()).observation.phase)
+
+                session.store.dispatch(CitySearchAction.ChangeQuery("Synthetic city"))
+                runCurrent()
+                assertEquals(OfflineSearchPhase.Debouncing, assertIs<OfflineObservationPoll.Ready>(session.queue.poll()).observation.phase)
+                advanceTimeBy(350.milliseconds)
+                runCurrent()
+                assertIs<CitySearchState.Loading>(session.store.state.value.context)
+                assertTrue(requestStarted.isCompleted)
+                assertFalse(requestFinished.isCompleted)
+                // Leave Loading unread while closing the session.
+            } finally {
+                session.close()
+            }
+
+            assertTrue(requestFinished.isCompleted)
+            assertEquals(OfflineObservationPoll.Closed, session.queue.poll())
+
+            assertTrue(response.complete(emptyList()))
+            runCurrent()
+            assertEquals(OfflineObservationPoll.Closed, session.queue.poll())
         }
 
     @Test
