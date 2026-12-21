@@ -25,11 +25,15 @@ docker run --rm --network none --platform linux/amd64 \
     "$compiler" -std=c11 -Wall -Wextra -Werror -pedantic -pthread -O2 -fPIC -shared \
       -Wl,--exclude-libs,ALL -Wl,--version-script=/bridge/bridge.map -Wl,--no-undefined \
       -Wl,-soname,libactron_aurora_bridge.so -o "$library" \
-      /bridge/aurora_actron_bridge.c /input/libactron_smoke.a -ldl -lm
+      /bridge/aurora_actron_bridge.c /input/libactron_smoke.a -lstdc++ -ldl -lm
     readelf -h "$library" | grep -F "$machine"
     symbols=$(nm -D --defined-only --format=posix "$library" | cut -d" " -f1 | sort)
     test "$symbols" = $'"'"'actron_aurora_bridge_poll\nactron_aurora_bridge_start'"'"'
-    if readelf -d "$library" | grep -Eq "libcrypt\\.so\\.1|libutil\\.so\\.1"; then
+    dynamic=$(readelf -d "$library")
+    printf "%s\n" "$dynamic"
+    grep -Eq "NEEDED.*\[libstdc\+\+\.so\.6\]" <<<"$dynamic"
+    readelf --version-info "$library"
+    if grep -Eq "libcrypt\\.so\\.1|libutil\\.so\\.1" <<<"$dynamic"; then
       echo "Unexpected host-only system dependency" >&2
       exit 1
     fi
