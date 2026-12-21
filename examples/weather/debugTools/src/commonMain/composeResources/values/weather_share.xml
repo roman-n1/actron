@@ -6,4 +6,7 @@
     <string name="redacted_share_status">Desktop transfer</string>
     <string name="usb_share_written">Bytes written locally. Check the Desktop viewer to confirm receipt.</string>
     <string name="usb_share_unavailable">Could not write the snapshot. Check the pairing code and USB connection.</string>
+    <string name="ios_simulator_share_pairing">Desktop pairing code</string>
+    <string name="ios_simulator_share_action">Send to Desktop from Simulator</string>
+    <string name="ios_simulator_share_unavailable">Could not write the snapshot. Check the pairing code and the Desktop receiver.</string>
 </resources>

@@ -10,8 +10,15 @@ struct ComposeView: UIViewControllerRepresentable {
         if ProcessInfo.processInfo.arguments.contains("--actron-weather-preview-ui-fixture") {
             return RecordingPreviewFixtureViewControllerKt.RecordingPreviewFixtureViewController()
         }
-        #endif
+        if ProcessInfo.processInfo.arguments.contains("--actron-weather-preview-loopback-fixture") {
+            return UIHostingController(rootView: WeatherPreviewLoopbackHost())
+        }
+        let controller = MainViewControllerKt.MainSimulatorPreviewViewController(
+            files: context.coordinator, writer: WeatherSimulatorPreviewSender()
+        )
+        #else
         let controller = MainViewControllerKt.MainViewController(files: context.coordinator)
+        #endif
         context.coordinator.controller = controller
         return controller
     }
