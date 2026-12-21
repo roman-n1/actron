@@ -27,6 +27,11 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Base64
 
+internal enum class DeveloperWeatherReceiveWork {
+    Started,
+    Stopped,
+}
+
 private sealed interface InspectorView {
     data object Idle : InspectorView
 
@@ -68,9 +73,18 @@ private class InspectorControls {
         if (current is InspectorView.Receiving) current.receiver.close()
     }
 
-    suspend fun receive(current: InspectorView.Receiving) {
+    suspend fun receive(
+        current: InspectorView.Receiving,
+        onWork: (DeveloperWeatherReceiveWork) -> Unit,
+    ) {
         try {
-            withContext(Dispatchers.IO) { current.receiver.receive() }
+            withContext(Dispatchers.IO) {
+                try {
+                    current.receiver.receive { onWork(DeveloperWeatherReceiveWork.Started) }
+                } finally {
+                    onWork(DeveloperWeatherReceiveWork.Stopped)
+                }
+            }
             if (view !== current) return
             view =
                 when (val frame = current.receiver.take()) {
@@ -91,7 +105,10 @@ fun main() =
     }
 
 @Composable
-internal fun DeveloperWeatherWindow(onOpened: (ImportedWeatherRecording) -> Unit = {}) {
+internal fun DeveloperWeatherWindow(
+    onWork: (DeveloperWeatherReceiveWork) -> Unit = {},
+    onOpened: (ImportedWeatherRecording) -> Unit = {},
+) {
     val controls = remember { InspectorControls() }
     DisposableEffect(controls) {
         onDispose(controls::close)
@@ -113,7 +130,7 @@ internal fun DeveloperWeatherWindow(onOpened: (ImportedWeatherRecording) -> Unit
             }
 
             is InspectorView.Receiving -> {
-                LaunchedEffect(view) { controls.receive(view) }
+                LaunchedEffect(view) { controls.receive(view, onWork) }
                 Text("One redacted snapshot · IPv4 loopback · expires in 90 seconds")
                 SelectionContainer { Text(view.pairingCode, Modifier.testTag("developer-weather-pairing")) }
                 Button(onClick = controls::close) { Text("Cancel receive") }
