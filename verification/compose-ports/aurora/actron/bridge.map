@@ -1,0 +1,7 @@
+{
+  global:
+    actron_aurora_bridge_start;
+    actron_aurora_bridge_poll;
+  local:
+    *;
+};
