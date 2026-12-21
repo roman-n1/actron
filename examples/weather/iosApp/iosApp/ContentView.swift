@@ -6,6 +6,11 @@ struct ComposeView: UIViewControllerRepresentable {
     func makeCoordinator() -> RecordingFiles { RecordingFiles() }
 
     func makeUIViewController(context: Context) -> UIViewController {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--actron-weather-preview-ui-fixture") {
+            return RecordingPreviewFixtureViewControllerKt.RecordingPreviewFixtureViewController()
+        }
+        #endif
         let controller = MainViewControllerKt.MainViewController(files: context.coordinator)
         context.coordinator.controller = controller
         return controller
