@@ -90,9 +90,8 @@ private class XCTestPreview(
     fun startAndAwaitHost(
         simulator: String,
         fixture: File,
-    ) {
-        val ready: Path = fixture.toPath().resolveSibling("actron-weather-preview-loopback.ready")
-        check(!Files.exists(ready)) { "Use a fresh disposable simulator" }
+    ): File {
+        check(!Files.exists(readinessMarker(fixture))) { "Use a fresh disposable simulator" }
         check(run == Run.NotStarted)
         val command: Process =
             ProcessBuilder(
@@ -113,9 +112,23 @@ private class XCTestPreview(
         run = Run.Started(command)
         // Start the real grant only after the actual test app is waiting for its synthetic fixture.
         val deadline = TimeSource.Monotonic.markNow() + 120.seconds
-        while (!Files.exists(ready) && command.isAlive && !deadline.hasPassedNow()) Thread.sleep(100)
-        check(Files.deleteIfExists(ready)) { "The native fixture host did not become ready" }
+        var active = fixture
+        var nextRefresh = TimeSource.Monotonic.markNow() + 2.seconds
+        while (command.isAlive && !deadline.hasPassedNow()) {
+            if (Files.deleteIfExists(readinessMarker(active))) {
+                println("The native fixture host is ready; container changed: ${active != fixture}")
+                return active
+            }
+            if (nextRefresh.hasPassedNow()) {
+                active = iosWeatherFixture(simulator, fixture.name)
+                nextRefresh = TimeSource.Monotonic.markNow() + 2.seconds
+            }
+            Thread.sleep(100)
+        }
+        error("The native fixture host did not become ready; container changed: ${active != fixture}; XCTest still running: ${command.isAlive}")
     }
+
+    private fun readinessMarker(fixture: File): Path = fixture.toPath().resolveSibling("actron-weather-preview-loopback.ready")
 
     fun awaitResult() {
         val current = run

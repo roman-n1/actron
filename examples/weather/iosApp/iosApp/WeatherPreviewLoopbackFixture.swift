@@ -13,7 +13,7 @@ struct WeatherPreviewLoopbackFixture: Decodable {
 
     static func publishReadiness() throws {
         let marker = directory.appendingPathComponent("actron-weather-preview-loopback.ready")
-        try Foundation.Data().write(to: marker, options: .atomic)
+        try Foundation.Data([1]).write(to: marker, options: .atomic)
     }
 
     static func consume() -> Self? {
@@ -35,7 +35,8 @@ struct WeatherPreviewLoopbackHost: View {
     private enum State {
         case waiting
         case ready(WeatherPreviewLoopbackFixture)
-        case unavailable
+        case markerFailed
+        case timedOut
     }
 
     @SwiftUI.State private var state: State = .waiting
@@ -47,12 +48,19 @@ struct WeatherPreviewLoopbackHost: View {
                 Text("Waiting for synthetic handoff fixture")
             case .ready(let fixture):
                 WeatherPreviewLoopbackComposeView(fixture: fixture).ignoresSafeArea()
-            case .unavailable:
-                Text("Synthetic handoff fixture unavailable")
+            case .markerFailed:
+                Text("Synthetic handoff readiness marker could not be written")
+            case .timedOut:
+                Text("Synthetic handoff fixture did not arrive")
             }
         }.task {
             do {
                 try WeatherPreviewLoopbackFixture.publishReadiness()
+            } catch {
+                state = .markerFailed
+                return
+            }
+            do {
                 for _ in 0..<150 {
                     if let fixture = WeatherPreviewLoopbackFixture.consume() {
                         state = .ready(fixture)
@@ -60,9 +68,9 @@ struct WeatherPreviewLoopbackHost: View {
                     }
                     try await Task.sleep(nanoseconds: 100_000_000)
                 }
-                state = .unavailable
+                state = .timedOut
             } catch {
-                if !Task.isCancelled { state = .unavailable }
+                if !Task.isCancelled { state = .timedOut }
             }
         }
     }

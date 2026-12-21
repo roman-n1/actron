@@ -76,15 +76,14 @@ class DeveloperWeatherIosHandoffTest {
 internal fun verifyIosWeatherHandoff(
     fixtureName: String,
     testTimeout: Duration = 60.seconds,
-    awaitFixtureHost: (simulator: String, fixture: File) -> Unit = { _, _ -> },
+    awaitFixtureHost: (simulator: String, fixture: File) -> File = { _, fixture -> fixture },
     launchFixture: (simulator: String, fixture: File, pairing: String, bytes: ByteArray) -> Unit,
 ) {
     val simulator = System.getenv("ACTRON_WEATHER_E2E_SIMULATOR").orEmpty()
     if (simulator.isEmpty()) return
     check(UUID.fromString(simulator).toString().equals(simulator, ignoreCase = true))
-    val sandbox = File(simctl("get_app_container", simulator, WEATHER_IOS_TEST_APP, "data").trim())
-    val fixture = sandbox.resolve("tmp/$fixtureName")
-    check(sandbox.isAbsolute && fixture.parentFile.isDirectory && !fixture.exists()) { "Use a fresh disposable simulator" }
+    val original = iosWeatherFixture(simulator, fixtureName)
+    check(!original.exists()) { "Use a fresh disposable simulator" }
 
     val witness = assertIs<RetrySearchResult.Witness>(findCitySearchRetry())
     val raw = searchRecording(witness.trace)
@@ -100,7 +99,8 @@ internal fun verifyIosWeatherHandoff(
                 }
             }
         }
-        withContext(Dispatchers.IO) { awaitFixtureHost(simulator, fixture) }
+        val fixture = withContext(Dispatchers.IO) { awaitFixtureHost(simulator, original) }
+        check(!fixture.exists()) { "Use a fresh disposable simulator" }
         val grantStarted = TimeSource.Monotonic.markNow()
         onNodeWithText("Receive one snapshot").performClick()
         val pairing =
@@ -145,6 +145,16 @@ internal fun verifyIosWeatherHandoff(
         }
     }
     println("Weather iOS Simulator handoff opened the exact redacted Retry graph read-only")
+}
+
+internal fun iosWeatherFixture(
+    simulator: String,
+    fixtureName: String,
+): File {
+    val sandbox = File(simctl("get_app_container", simulator, WEATHER_IOS_TEST_APP, "data").trim())
+    val fixture = sandbox.resolve("tmp/$fixtureName")
+    check(sandbox.isAbsolute && fixture.parentFile.isDirectory) { "Expected a disposable Simulator app container" }
+    return fixture
 }
 
 // Only the synthetic fixture file carries the ephemeral proof; simctl args/logs never do.
