@@ -100,6 +100,9 @@ jobs:
           preview_fixture_flag = b"--actron-weather-preview-ui-fixture"
           launch_fixture_present = any(preview_fixture_flag in image.read_bytes() for image in images)
           assert launch_fixture_present == (configuration == "Debug"), configuration
+          simulator_send_markers = (b"WeatherSimulatorPreviewSender", b"--actron-weather-preview-loopback-fixture")
+          for marker in simulator_send_markers:
+              assert any(marker in image.read_bytes() for image in images) == (configuration == "Debug"), configuration
           (Path(os.environ["RUNNER_TEMP"]) / "weather-ios-app-path.txt").write_text(str(bundle))
           print(json.dumps({
               "commit": os.environ["GITHUB_SHA"],
@@ -164,6 +167,7 @@ jobs:
           )"
           xcodebuild -project examples/weather/iosApp/iosApp.xcodeproj \
             -scheme WeatherRecordingPreview -configuration Debug \
+            -only-testing:WeatherRecordingPreviewUITests/RecordingPreviewTests/testCancelAndConfirmUseOnlyTheDisplayedRecording \
             -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
             -derivedDataPath "$RUNNER_TEMP/weather-ios-preview-build" \
             -resultBundlePath "$evidence/preview.xcresult" CODE_SIGNING_ALLOWED=NO test
@@ -181,4 +185,79 @@ jobs:
         with:
           name: weather-ios-preview-ui
           path: ${{ runner.temp }}/weather-ios-preview-evidence/
+          if-no-files-found: warn
+
+  weather-ios-preview-loopback:
+    name: Weather iOS preview to Desktop
+    runs-on: macos-26
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-${{ runner.arch }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Tap the explicit Simulator send action and open its graph in Desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          build="$RUNNER_TEMP/weather-ios-loopback-build"
+          evidence="$RUNNER_TEMP/weather-ios-loopback-evidence"
+          mkdir -p "$evidence"
+          read -r udid state <<< "$(python3 - <<'PY'
+          import runpy
+          device = runpy.run_path("examples/weather/iosApp/checks/simulator-loopback.py")["device"]
+          print(*device())
+          PY
+          )"
+          xcodebuild -project examples/weather/iosApp/iosApp.xcodeproj \
+            -scheme WeatherRecordingPreview -configuration Debug \
+            -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+            -derivedDataPath "$build" CODE_SIGNING_ALLOWED=NO build-for-testing
+          shopt -s nullglob
+          runners=("$build"/Build/Products/*.xctestrun)
+          test "${#runners[@]}" -eq 1
+          if [[ "$state" != Booted ]]; then
+            xcrun simctl boot "$udid"
+          fi
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$build/Build/Products/Debug-iphonesimulator/ActronWeather.app"
+          export ACTRON_WEATHER_E2E_SIMULATOR="$udid"
+          export ACTRON_WEATHER_E2E_XCTEST_RUN="${runners[0]}"
+          export ACTRON_WEATHER_E2E_XCTEST_EVIDENCE="$evidence"
+          test="actron.example.weather.app.debug.DeveloperWeatherIosPreviewHandoffTest"
+          ./gradlew :weather:debugTools:jvmTest --tests "$test" --rerun --max-workers=2 --no-parallel
+          report="examples/weather/debugTools/build/test-results/jvmTest/TEST-$test.xml"
+          xcrun xcresulttool get test-results summary --path "$evidence/loopback.xcresult" \
+            > "$evidence/summary.json"
+          python3 - "$report" "$evidence/summary.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          from xml.etree import ElementTree
+          desktop = ElementTree.parse(sys.argv[1]).getroot()
+          assert desktop.attrib["tests"] == "1"
+          assert all(desktop.attrib[k] == "0" for k in ("skipped", "failures", "errors"))
+          assert "The actual iOS preview tap opened the exact redacted Retry graph read-only on Desktop" in (
+              desktop.findtext("system-out") or ""
+          )
+          native = json.loads(Path(sys.argv[2]).read_text())
+          assert native["passedTests"] == 1 and native["failedTests"] == 0, native
+          print("The actual iOS preview tap reached the exact redacted Retry graph read-only on Desktop")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weather-ios-preview-loopback
+          path: ${{ runner.temp }}/weather-ios-loopback-evidence/
           if-no-files-found: warn
