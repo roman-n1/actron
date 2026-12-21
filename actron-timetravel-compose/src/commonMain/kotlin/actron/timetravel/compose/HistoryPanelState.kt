@@ -3,11 +3,11 @@ package actron.timetravel.compose
 import actron.timetravel.HistoryEntry
 import actron.timetravel.HistorySelection
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 
 /**
  * Selecting an entry previews its immutable snapshot, including after eviction.
@@ -30,8 +30,20 @@ class HistoryPanelState<S : Any> {
     }
 
     private var selected by mutableStateOf(HistorySelection<S>())
-    val selection: List<HistoryEntry<S>> by derivedStateOf { buildList { selected.withSelection { add(it) } } }
-    val preview: List<HistoryEntry<S>> by derivedStateOf { buildList { selected.withPreview { add(it) } } }
+    var selection: List<HistoryEntry<S>> by mutableStateOf(emptyList())
+        private set
+    var preview: List<HistoryEntry<S>> by mutableStateOf(emptyList())
+        private set
+
+    // Publish both read-only projections together; HistorySelection owns the transition rules.
+    private fun publish(next: HistorySelection<S>) {
+        if (next === selected) return
+        Snapshot.withMutableSnapshot {
+            selected = next
+            selection = buildList { next.withSelection { add(it) } }
+            preview = buildList { next.withPreview { add(it) } }
+        }
+    }
 
     // A navigation request is separate from the selected snapshot: clicking an already
     // visible row must not make the layout align it with the top of the viewport.
@@ -45,11 +57,11 @@ class HistoryPanelState<S : Any> {
 
     internal fun selectInList(entry: HistoryEntry<S>) {
         selection.filter { it.id != entry.id }.forEach { inspection.depart(it.id) }
-        selected = selected.select(entry)
+        publish(selected.select(entry))
     }
 
     internal fun clearSelection() {
-        selected = HistorySelection()
+        publish(HistorySelection())
         inspection.clearNavigation()
         scrollRequest++
     }
@@ -72,17 +84,17 @@ class HistoryPanelState<S : Any> {
         }
         inspection.restore(destination)
         entries.filter { it.id == destination.id }.forEach {
-            selected = selected.select(it)
+            publish(selected.select(it))
             scrollRequest++
         }
     }
 
     fun previewSelected() {
-        selected = selected.previewSelected()
+        publish(selected.previewSelected())
     }
 
     fun returnToLive() {
-        selected = selected.returnToLive()
+        publish(selected.returnToLive())
     }
 }
 
