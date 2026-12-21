@@ -5,6 +5,7 @@ import actron.example.weather.debug.resources.back_to_session
 import actron.example.weather.debug.resources.cancel_share
 import actron.example.weather.debug.resources.export
 import actron.example.weather.debug.resources.import
+import actron.example.weather.debug.resources.ios_simulator_share_unavailable
 import actron.example.weather.debug.resources.o_k
 import actron.example.weather.debug.resources.recording_error
 import actron.example.weather.debug.resources.redacted_share
@@ -256,8 +257,16 @@ private fun WeatherShareNoticeDialog(
 ) {
     val text =
         when (result) {
-            WeatherShareDelivery.Written -> Res.string.usb_share_written
-            WeatherShareDelivery.Unavailable -> Res.string.usb_share_unavailable
+            WeatherShareDelivery.Written -> {
+                Res.string.usb_share_written
+            }
+
+            WeatherShareDelivery.Unavailable -> {
+                when (LocalWeatherShareChannel.current) {
+                    WeatherShareChannel.Usb -> Res.string.usb_share_unavailable
+                    WeatherShareChannel.Simulator -> Res.string.ios_simulator_share_unavailable
+                }
+            }
         }
     AlertDialog(
         onDismissRequest = dismiss,

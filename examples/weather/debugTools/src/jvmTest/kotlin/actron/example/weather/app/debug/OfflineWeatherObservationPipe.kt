@@ -21,7 +21,9 @@ internal sealed interface OfflineObservationPoll {
         val observation: OfflineSearchObservation,
     ) : OfflineObservationPoll
 
-    data object Empty : OfflineObservationPoll
+    data class Drained(
+        val through: Long,
+    ) : OfflineObservationPoll
 
     data object Closed : OfflineObservationPoll
 }
@@ -43,14 +45,16 @@ internal class OfflineWeatherObservationPipe(
     val droppedCount: Long get() = dropped
 
     /** This critical section never waits for space, calls the viewer or performs I/O. */
+    fun observe(state: CitySearchState) = offerPhase(state.offlinePhase())
+
     @Synchronized
-    fun observe(state: CitySearchState) {
+    fun offerPhase(phase: OfflineSearchPhase) {
         if (closed) return
         val ordinal = ++count
         if (pending.size == capacity) {
             dropped++
         } else {
-            pending.addLast(OfflineSearchObservation(ordinal, state.offlinePhase()))
+            pending.addLast(OfflineSearchObservation(ordinal, phase))
         }
     }
 
@@ -58,7 +62,7 @@ internal class OfflineWeatherObservationPipe(
     fun poll(): OfflineObservationPoll =
         when {
             closed -> OfflineObservationPoll.Closed
-            pending.isEmpty() -> OfflineObservationPoll.Empty
+            pending.isEmpty() -> OfflineObservationPoll.Drained(count)
             else -> OfflineObservationPoll.Ready(pending.removeFirst())
         }
 
@@ -69,7 +73,7 @@ internal class OfflineWeatherObservationPipe(
     }
 }
 
-private fun CitySearchState.offlinePhase(): OfflineSearchPhase =
+internal fun CitySearchState.offlinePhase(): OfflineSearchPhase =
     when (this) {
         is CitySearchState.Idle -> OfflineSearchPhase.Idle
         is CitySearchState.QueryChanged -> OfflineSearchPhase.QueryChanged

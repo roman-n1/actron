@@ -1,10 +1,15 @@
 package actron.example.weather
 
 import actron.example.weather.app.debug.IosRecordingFiles
+import actron.example.weather.app.debug.IosSimulatorRecordingShare
 import actron.example.weather.app.debug.LocalIosRecordingFiles
+import actron.example.weather.app.debug.LocalWeatherShareChannel
 import actron.example.weather.app.debug.Render
+import actron.example.weather.app.debug.SimulatorRecordingShareAction
 import actron.example.weather.app.debug.WeatherDebugLayout
 import actron.example.weather.app.debug.WeatherSettings
+import actron.example.weather.app.debug.WeatherShareChannel
+import actron.example.weather.app.debug.WeatherShareExtra
 import actron.example.weather.app.debug.restorableWeatherRoot
 import actron.example.weather.app.debug.retainedWeatherHistory
 import actron.example.weather.app.theme.WeatherTheme
@@ -25,7 +30,18 @@ import com.arkivanov.essenty.lifecycle.ApplicationLifecycle
 import kotlinx.coroutines.Dispatchers
 import platform.UIKit.UIViewController
 
-fun MainViewController(files: IosRecordingFiles): UIViewController =
+fun MainViewController(files: IosRecordingFiles): UIViewController = weatherViewController(files, WeatherShareChannel.Usb) {}
+
+fun MainSimulatorPreviewViewController(
+    files: IosRecordingFiles,
+    writer: IosSimulatorRecordingShare,
+): UIViewController = weatherViewController(files, WeatherShareChannel.Simulator) { start -> SimulatorRecordingShareAction(writer, start = start) }
+
+private fun weatherViewController(
+    files: IosRecordingFiles,
+    shareChannel: WeatherShareChannel,
+    shareExtra: WeatherShareExtra,
+): UIViewController =
     ComposeUIViewController {
         val client = remember { weatherHttpClient() }
         val lifecycle = remember { ApplicationLifecycle() }
@@ -43,12 +59,13 @@ fun MainViewController(files: IosRecordingFiles): UIViewController =
                 client.close()
             }
         }
-        CompositionLocalProvider(LocalIosRecordingFiles provides files) {
+        CompositionLocalProvider(LocalIosRecordingFiles provides files, LocalWeatherShareChannel provides shareChannel) {
             WeatherTheme {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     WeatherDebugLayout(
                         history = history,
                         settings = settings,
+                        shareExtra = shareExtra,
                     ) { root.Render() }
                 }
             }
