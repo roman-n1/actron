@@ -14,9 +14,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.jetbrains.compose.resources.stringResource
-import kotlin.coroutines.resume
 
 /** The Swift Debug Simulator host decides whether to supply this one-shot local writer. */
 interface IosSimulatorRecordingShare {
@@ -53,17 +55,24 @@ internal fun SimulatorRecordingShareAction(
     ) { Text(stringResource(Res.string.ios_simulator_share_action)) }
 }
 
-private suspend fun IosSimulatorRecordingShare.writeConfirmed(
+internal suspend fun IosSimulatorRecordingShare.writeConfirmed(
     pairingCode: String,
     frozenRecording: ByteArray,
-): WeatherShareDelivery =
-    suspendCancellableCoroutine { continuation ->
-        val cancel =
-            write(
-                pairingCode,
-                frozenRecording,
-                written = { continuation.resume(WeatherShareDelivery.Written) },
-                unavailable = { continuation.resume(WeatherShareDelivery.Unavailable) },
-            )
-        continuation.invokeOnCancellation { cancel() }
+): WeatherShareDelivery {
+    currentCoroutineContext().ensureActive()
+    val result = CompletableDeferred<WeatherShareDelivery>()
+    val cancel =
+        write(
+            pairingCode,
+            frozenRecording,
+            written = { result.complete(WeatherShareDelivery.Written) },
+            unavailable = { result.complete(WeatherShareDelivery.Unavailable) },
+        )
+    return try {
+        result.await()
+    } catch (cancelled: CancellationException) {
+        result.cancel(cancelled)
+        cancel()
+        throw cancelled
     }
+}
