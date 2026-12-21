@@ -26,28 +26,40 @@ jobs:
           set -euo pipefail
           dist=examples/weather/webApp/build/dist/composeWebCompatibility/productionExecutable
           test -f "$dist/index.html"
+          export WITNESS_DIAGNOSTICS="$RUNNER_TEMP/weather-web-witness"
+          mkdir -p "$WITNESS_DIAGNOSTICS"
+          grep -E '<script|<canvas|<body' "$dist/index.html" | cut -c1-400 | head -40 || true
+          find "$dist" -maxdepth 2 -type f -printf '%P\n' | sort | sed -n '1,60p'
           work=$(mktemp -d)
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$dist" >"$work/http.log" 2>&1 &
           server=$!
-          trap 'kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
+          trap 'tail -n 40 "$work/http.log" >&2 || true; kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
           cd "$work"
           npm install --no-audit --no-fund --save-exact playwright@1.58.2
           npx playwright install --with-deps chromium
           cat > witness.cjs <<'EOF'
           const { chromium, devices } = require('playwright');
           const assert = require('node:assert/strict');
+          const path = require('node:path');
           
           (async () => {
             const browser = await chromium.launch();
             try {
               for (const [label, options] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['mobile viewport', devices['Pixel 7']]]) {
                 const context = await browser.newContext({ ...options, locale: 'en-US' });
+                const page = await context.newPage();
+                const events = [];
+                const record = value => { if (events.length < 50) events.push(value.slice(0, 400)); };
+                const localPath = value => { const url = new URL(value); return url.origin + url.pathname; };
+                page.on('console', message => record(`console ${message.type()}: ${message.text()}`));
+                page.on('pageerror', error => record(`pageerror: ${error.message}`));
+                page.on('requestfailed', request => record(`requestfailed: ${localPath(request.url())} ${request.failure()?.errorText}`));
                 try {
-                  const page = await context.newPage();
                   const queries = [];
                   const assets = new Set();
                   page.on('response', response => {
                     const url = new URL(response.url());
+                    if (url.origin === 'http://127.0.0.1:8765') record(`response ${response.status()}: ${url.pathname}`);
                     if (url.origin === 'http://127.0.0.1:8765' && response.ok() && /\.(?:m?js|wasm)$/.test(url.pathname)) assets.add(url.pathname);
                   });
                   await context.route('https://geocoding-api.open-meteo.com/v1/search?**', route => {
@@ -67,6 +79,11 @@ jobs:
                   assert.equal(await search.inputValue(), 'witness');
                   assert(assets.size, 'No application assets observed');
                   console.log(label + ': Retry preserved query and rendered result; served assets:', [...assets].sort());
+                } catch (error) {
+                  console.error(label, 'viewport', options.viewport, 'events', events);
+                  console.error(label, 'ARIA:', (await page.locator('body').ariaSnapshot({ timeout: 3000 }).catch(() => '[unavailable]')).slice(0, 4000));
+                  await page.screenshot({ path: path.join(process.env.WITNESS_DIAGNOSTICS, label.replaceAll(' ', '-') + '.png'), timeout: 3000 }).catch(() => {});
+                  throw error;
                 } finally {
                   await context.close();
                 }
@@ -80,3 +97,9 @@ jobs:
           });
           EOF
           node witness.cjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: weather-web-witness-failure
+          path: ${{ runner.temp }}/weather-web-witness/*.png
+          if-no-files-found: ignore
