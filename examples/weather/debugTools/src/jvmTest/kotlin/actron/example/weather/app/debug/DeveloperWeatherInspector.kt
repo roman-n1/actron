@@ -27,11 +27,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Base64
 
-internal enum class DeveloperWeatherReceiveWork {
-    Started,
-    Stopped,
-}
-
 private sealed interface InspectorView {
     data object Idle : InspectorView
 
