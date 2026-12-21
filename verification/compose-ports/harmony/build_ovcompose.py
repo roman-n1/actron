@@ -2,14 +2,16 @@
 """Build a fresh isolated Tencent ovCompose ELF with an installed API 26+ NDK."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import zipfile
 
-from prepare_ovcompose import HAP_LIBS, prepare, run
+from prepare_ovcompose import HAP_LIBS, check_actron, prepare, run
 
 
 def check_sdk(path):
@@ -60,6 +62,45 @@ def inspect_build(checkout, mode, readelf):
     return library
 
 
+def digest(stream):
+    sha = hashlib.sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        sha.update(chunk)
+    return sha.hexdigest()
+
+
+def verify_packaged_libraries(package, open_staged, mode):
+    """Match the HAP libraries to fresh build outputs without extracting the archive."""
+    expected = {"libkn.so"}
+    if mode == "actron":
+        expected.add("libactron_smoke.so")
+    watched = expected | {"libactron_smoke.so"}
+    hap_hash = digest(package)
+    package.seek(0)
+    with zipfile.ZipFile(package) as archive:
+        native_hashes = {}
+        for entry in archive.infolist():
+            name = entry.filename.rsplit("/", 1)[-1]
+            if name not in watched:
+                continue
+            if name not in expected or entry.filename != f"libs/arm64-v8a/{name}":
+                raise ValueError(f"unexpected smoke library in HAP: {entry.filename}")
+            if name in native_hashes:
+                raise ValueError(f"duplicate smoke library in HAP: {entry.filename}")
+            with open_staged(name) as original:
+                if entry.file_size != original.seek(0, os.SEEK_END):
+                    raise ValueError(f"packaged {name} differs from staged library")
+                original.seek(0)
+                expected_hash = digest(original)
+            with archive.open(entry) as actual:
+                if digest(actual) != expected_hash:
+                    raise ValueError(f"packaged {name} differs from staged library")
+            native_hashes[name] = expected_hash
+        if native_hashes.keys() != expected:
+            raise ValueError(f"missing staged smoke libraries in HAP: {sorted(expected - native_hashes.keys())}")
+    return {"mode": mode, "hapSha256": hap_hash, "arm64Libraries": native_hashes}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, default=os.environ.get("OHOS_SDK_HOME") or None)
@@ -70,8 +111,19 @@ def main():
     parser.add_argument("--actron-library", type=Path)
     parser.add_argument("--gradle", type=Path, help="override the vendor wrapper with a verified Gradle 8.9 executable")
     parser.add_argument("--readelf", default="readelf")
+    parser.add_argument("--verify-hap", type=Path, help="check the HAP against the staged --output checkout")
     args = parser.parse_args()
     try:
+        if args.verify_hap:
+            if args.output is None:
+                raise ValueError("--verify-hap requires --output from the completed ovCompose build")
+            library = inspect_build(args.output.resolve(), args.mode, args.readelf)
+            if args.mode == "actron":
+                check_actron(library.with_name("libactron_smoke.so"), args.readelf)
+            with args.verify_hap.open("rb") as package:
+                report = verify_packaged_libraries(package, lambda name: (library.parent / name).open("rb"), args.mode)
+            print(json.dumps(report, sort_keys=True))
+            return 0
         sdk, level = check_sdk(args.sdk)
         print(f"OHOS SDK API {level}: required local directory layout found", flush=True)
         if args.check_sdk:
@@ -89,7 +141,7 @@ def main():
         artifact = inspect_build(output, args.mode, args.readelf)
         print(f"Verified newly staged ARM64 ELF: {artifact}. HAP and target execution were not checked.")
         return 0
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         print(f"HarmonyOS Compose build failed: {error}", file=sys.stderr)
         return 1
 
