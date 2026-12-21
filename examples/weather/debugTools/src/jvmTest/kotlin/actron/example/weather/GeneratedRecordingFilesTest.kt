@@ -72,7 +72,7 @@ private fun assertPortableRetryFixture(
         compose.select(originals[index])
         assertEquals(compose.selection.single().id, buildList { shared.withSelection { add(it.id) } }.single())
         assertEquals(
-            compose.preview.single().id to screenJson(compose.preview.single().snapshot.screen),
+            compose.preview.single().let { it.id to screenJson(it.snapshot.screen) },
             buildList { shared.withPreview { add(it.id to it.snapshot) } }.single(),
         )
 
@@ -84,7 +84,7 @@ private fun assertPortableRetryFixture(
         shared = shared.previewSelected()
         compose.previewSelected()
         assertEquals(
-            compose.preview.single().id to screenJson(compose.preview.single().snapshot.screen),
+            compose.preview.single().let { it.id to screenJson(it.snapshot.screen) },
             buildList { shared.withPreview { add(it.id to it.snapshot) } }.single(),
         )
     }
