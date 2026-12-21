@@ -1,0 +1,82 @@
+name: Weather web compatibility witness
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/weather-web-compatibility-witness.yml'
+      - 'examples/weather/webApp/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build the real compatibility distribution
+        run: ./gradlew :weather:webApp:composeCompatibilityBrowserDistribution --console=plain
+      - name: Test Retry on desktop and a mobile viewport in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          dist=examples/weather/webApp/build/dist/composeWebCompatibility/productionExecutable
+          test -f "$dist/index.html"
+          work=$(mktemp -d)
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$dist" >"$work/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
+          cd "$work"
+          npm install --no-audit --no-fund --save-exact playwright@1.58.2
+          npx playwright install --with-deps chromium
+          cat > witness.cjs <<'EOF'
+          const { chromium, devices } = require('playwright');
+          const assert = require('node:assert/strict');
+          
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              for (const [label, options] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['mobile viewport', devices['Pixel 7']]]) {
+                const context = await browser.newContext({ ...options, locale: 'en-US' });
+                try {
+                  const page = await context.newPage();
+                  const queries = [];
+                  const assets = new Set();
+                  page.on('response', response => {
+                    const url = new URL(response.url());
+                    if (url.origin === 'http://127.0.0.1:8765' && response.ok() && /\.(?:m?js|wasm)$/.test(url.pathname)) assets.add(url.pathname);
+                  });
+                  await context.route('https://geocoding-api.open-meteo.com/v1/search?**', route => {
+                    const query = new URL(route.request().url()).searchParams.get('name');
+                    queries.push(query);
+                    const cors = { 'access-control-allow-origin': '*' };
+                    return queries.length === 1
+                      ? route.fulfill({ status: 503, headers: cors, json: {} })
+                      : route.fulfill({ status: 200, headers: cors, json: { results: [{ name: 'Witness City', latitude: 52.32, longitude: 4.87, country: 'Test Country' }] } });
+                  });
+                  await page.goto('http://127.0.0.1:8765/');
+                  const search = page.getByRole('textbox', { name: 'Search cities' });
+                  await search.fill('witness');
+                  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+                  await page.getByText('Witness City', { exact: true }).waitFor({ state: 'visible' });
+                  assert.deepEqual(queries, ['witness', 'witness']);
+                  assert.equal(await search.inputValue(), 'witness');
+                  assert(assets.size, 'No application assets observed');
+                  console.log(label + ': Retry preserved query and rendered result; served assets:', [...assets].sort());
+                } finally {
+                  await context.close();
+                }
+              }
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          EOF
+          node witness.cjs
