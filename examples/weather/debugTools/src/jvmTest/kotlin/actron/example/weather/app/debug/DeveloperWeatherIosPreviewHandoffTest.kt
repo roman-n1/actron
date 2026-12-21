@@ -77,7 +77,15 @@ private class XCTestPreview(
     private val runner: File,
     private val evidence: File,
 ) : AutoCloseable {
-    private lateinit var command: Process
+    private sealed interface Run {
+        data object NotStarted : Run
+
+        data class Started(
+            val process: Process,
+        ) : Run
+    }
+
+    private var run: Run = Run.NotStarted
 
     fun startAndAwaitHost(
         simulator: String,
@@ -85,7 +93,8 @@ private class XCTestPreview(
     ) {
         val ready: Path = fixture.toPath().resolveSibling("actron-weather-preview-loopback.ready")
         check(!Files.exists(ready)) { "Use a fresh disposable simulator" }
-        command =
+        check(run == Run.NotStarted)
+        val command: Process =
             ProcessBuilder(
                 "xcodebuild",
                 "test-without-building",
@@ -101,6 +110,7 @@ private class XCTestPreview(
             ).redirectErrorStream(true)
                 .redirectOutput(evidence.resolve("xcodebuild.txt"))
                 .start()
+        run = Run.Started(command)
         // Start the real grant only after the actual test app is waiting for its synthetic fixture.
         val deadline = TimeSource.Monotonic.markNow() + 120.seconds
         while (!Files.exists(ready) && command.isAlive && !deadline.hasPassedNow()) Thread.sleep(100)
@@ -108,6 +118,9 @@ private class XCTestPreview(
     }
 
     fun awaitResult() {
+        val current = run
+        check(current is Run.Started) { "The native fixture host was not started" }
+        val command = current.process
         if (!command.waitFor(2, TimeUnit.MINUTES)) {
             command.destroyForcibly()
             error("XCTest Simulator runner timed out")
@@ -116,6 +129,7 @@ private class XCTestPreview(
     }
 
     override fun close() {
-        if (::command.isInitialized && command.isAlive) command.destroyForcibly()
+        val current = run
+        if (current is Run.Started && current.process.isAlive) current.process.destroyForcibly()
     }
 }
