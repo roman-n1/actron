@@ -16,6 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+private fun smokePassed(
+    status: Int,
+    phases: List<Int>,
+): Boolean = status == 0 && phases == listOf(0, 1, 2)
+
 @Composable
 internal fun ActronComposeProbe() {
     val scope = rememberCoroutineScope()
@@ -53,7 +58,7 @@ internal fun ActronComposeProbe() {
                                 scope.launch {
                                     try {
                                         val status = observeActronSmoke { phase -> phases.value = phases.value + phase }
-                                        if (status == 0 && phases.value == listOf(0, 1, 2)) {
+                                        if (smokePassed(status, phases.value)) {
                                             runs.value++
                                             outcome.value = "Actron smoke passed"
                                         } else {
