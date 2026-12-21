@@ -91,10 +91,12 @@ paired local connection. The developer-only Desktop receiver starts when you cho
 recording is read-only. The ordinary Android release APK and Desktop JAR do not include
 this debug transport.
 
-The iOS coverage is a hosted **Simulator integration test** with a synthetic recording,
-not a sharing button or physical-iPhone support. It opens the exact City Search **Retry**
-transition in Desktop Inspector. Release packaging separately checks that the test
-sender is absent. Neither path is a live stream or allows remote commands.
+The Weather **Debug** app on iOS Simulator can [send the reviewed snapshot to the
+same Desktop receiver](debugTools/developer-usb-inspector.md#ios-simulator) on the same
+Mac. The hosted end-to-end test uses a synthetic recording and confirms that Desktop
+opens the exact City Search **Retry** transition read-only. The unsigned Release
+Simulator build excludes the sender. No physical iPhone, LAN, live streaming or remote
+commands are supported by this workflow.
 
 [OpenTelemetry decision metadata](../../actron-diagnostics-sdk/README.md#remote-inspector-boundary)
 is separate from a recording. The adapter does not provide an iOS or Inspector transport.
