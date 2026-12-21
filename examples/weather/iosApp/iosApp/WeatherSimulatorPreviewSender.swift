@@ -18,7 +18,7 @@ final class WeatherSimulatorPreviewSender: NSObject, IosSimulatorRecordingShare 
         return { DispatchQueue.main.async { write.cancel() } }
     }
 
-    private static func frame(pairingCode: String, bytes: KotlinByteArray) -> (port: NWEndpoint.Port, bytes: Data)? {
+    private static func frame(pairingCode: String, bytes: KotlinByteArray) -> (port: NWEndpoint.Port, bytes: Foundation.Data)? {
         let count = Int(bytes.size)
         guard (1...(512 * 1024)).contains(count), (49...53).contains(pairingCode.utf8.count) else { return nil }
         let parts = pairingCode.split(separator: ":", omittingEmptySubsequences: false)
@@ -27,12 +27,12 @@ final class WeatherSimulatorPreviewSender: NSObject, IosSimulatorRecordingShare 
               let port = NWEndpoint.Port(rawValue: number), parts[2].utf8.count == 43 else { return nil }
         let encoded = String(parts[2])
         let padded = encoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/") + "="
-        guard let proof = Data(base64Encoded: padded), proof.count == 32 else { return nil }
+        guard let proof = Foundation.Data(base64Encoded: padded), proof.count == 32 else { return nil }
         let canonical = proof.base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
         guard canonical == encoded else { return nil }
 
-        var frame = Data(capacity: 36 + count)
+        var frame = Foundation.Data(capacity: 36 + count)
         frame.append(proof)
         var length = UInt32(count).bigEndian
         withUnsafeBytes(of: &length) { frame.append(contentsOf: $0) }
@@ -55,7 +55,7 @@ private final class PreviewLoopbackWrite {
     }
 
     // start, state updates, timeout and cancel are serialized on the main queue.
-    func start(frame: Data) {
+    func start(frame: Foundation.Data) {
         guard !finished else { return }
         connection.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
