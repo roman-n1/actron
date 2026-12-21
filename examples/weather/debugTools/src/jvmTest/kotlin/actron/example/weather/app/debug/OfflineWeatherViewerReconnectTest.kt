@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class OfflineWeatherViewerReconnectTest {
     @Test
-    fun replacementViewerFollowsTheSameRunningStoreWithoutReplayingOldDelivery() =
+    fun incompatibleViewerCannotReplaceTheCurrentViewerOrRestartTheRunningStore() =
         runTest {
             val response = CompletableDeferred<List<CityOption>>()
             val router = OfflineWeatherViewerRouter()
@@ -72,9 +72,17 @@ class OfflineWeatherViewerReconnectTest {
                 runCurrent()
                 assertIs<CitySearchState.Loading>(store.state.value.context)
                 assertEquals(listOf("Synthetic private input"), requestedQueries)
-                val b = router.attach()
+                val b =
+                    assertIs<OfflineViewerAttachResult.Attached>(
+                        router.negotiateAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION),
+                    ).key
                 router.present(router.poll(b))
                 assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Loading, 0), router.status(b))
+
+                assertEquals(
+                    OfflineViewerAttachResult.UnsupportedVersion,
+                    router.negotiateAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION + 1),
+                )
 
                 // The old delivery was polled before detach but arrives after the new baseline.
                 router.present(held)
@@ -91,5 +99,9 @@ class OfflineWeatherViewerReconnectTest {
                 router.close()
                 store.closeAndJoin()
             }
+            assertEquals(
+                OfflineViewerAttachResult.Closed,
+                router.negotiateAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION),
+            )
         }
 }

@@ -14,16 +14,24 @@ internal class OfflineWeatherViewerRouter {
         if (current is Slot.Attached) current.queue.offerPhase(phase)
     }
 
+    fun attach(): OfflineViewerAttachment =
+        when (val result = negotiateAttach(SUPPORTED_PROTOCOL_VERSION)) {
+            is OfflineViewerAttachResult.Attached -> result.key
+            OfflineViewerAttachResult.Closed -> error("The viewer session is closed")
+            OfflineViewerAttachResult.UnsupportedVersion -> error("The local viewer protocol is unsupported")
+        }
+
     @Synchronized
-    fun attach(): OfflineViewerAttachment {
-        check(!ended)
+    fun negotiateAttach(protocolVersion: Int): OfflineViewerAttachResult {
+        if (ended) return OfflineViewerAttachResult.Closed
+        if (protocolVersion != SUPPORTED_PROTOCOL_VERSION) return OfflineViewerAttachResult.UnsupportedVersion
         detachCurrent()
         val key = OfflineViewerAttachment()
         val queue = OfflineWeatherObservationPipe(1)
         val baseline = latest
         if (baseline is Latest.Observed) queue.offerPhase(baseline.phase)
         slot = Slot.Attached(key, queue, OfflineWeatherObservationView())
-        return key
+        return OfflineViewerAttachResult.Attached(key)
     }
 
     @Synchronized
@@ -90,6 +98,20 @@ internal class OfflineWeatherViewerRouter {
             val view: OfflineWeatherObservationView,
         ) : Slot
     }
+
+    companion object {
+        const val SUPPORTED_PROTOCOL_VERSION = 1
+    }
+}
+
+internal sealed interface OfflineViewerAttachResult {
+    data class Attached(
+        val key: OfflineViewerAttachment,
+    ) : OfflineViewerAttachResult
+
+    data object UnsupportedVersion : OfflineViewerAttachResult
+
+    data object Closed : OfflineViewerAttachResult
 }
 
 internal class OfflineViewerAttachment
