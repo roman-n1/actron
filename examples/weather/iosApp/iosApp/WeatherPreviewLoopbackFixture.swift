@@ -1,5 +1,7 @@
 #if DEBUG && targetEnvironment(simulator)
 import Foundation
+import Shared
+import SwiftUI
 
 // Only the disposable hosted test seeds synthetic data. This only displays a preview;
 // it cannot write to a socket without the same explicit button as the normal Simulator UI.
@@ -7,9 +9,15 @@ struct WeatherPreviewLoopbackFixture: Decodable {
     let pairingCode: String
     let recording: String
 
+    private static let directory = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("tmp")
+
+    static func publishReadiness() throws {
+        let marker = directory.appendingPathComponent("actron-weather-preview-loopback.ready")
+        try Foundation.Data().write(to: marker, options: .atomic)
+    }
+
     static func consume() -> Self? {
-        let path = URL(fileURLWithPath: NSHomeDirectory())
-            .appendingPathComponent("tmp/actron-weather-preview-loopback.fixture")
+        let path = directory.appendingPathComponent("actron-weather-preview-loopback.fixture")
         let maximum = 1024 * 1024 + 4096
         do {
             let input = try FileHandle(forReadingFrom: path)
@@ -22,5 +30,54 @@ struct WeatherPreviewLoopbackFixture: Decodable {
             return nil
         }
     }
+}
+struct WeatherPreviewLoopbackHost: View {
+    private enum State {
+        case waiting
+        case ready(WeatherPreviewLoopbackFixture)
+        case unavailable
+    }
+
+    @SwiftUI.State private var state: State = .waiting
+
+    var body: some View {
+        Group {
+            switch state {
+            case .waiting:
+                Text("Waiting for synthetic handoff fixture")
+            case .ready(let fixture):
+                WeatherPreviewLoopbackComposeView(fixture: fixture).ignoresSafeArea()
+            case .unavailable:
+                Text("Synthetic handoff fixture unavailable")
+            }
+        }.task {
+            do {
+                try WeatherPreviewLoopbackFixture.publishReadiness()
+                for _ in 0..<150 {
+                    if let fixture = WeatherPreviewLoopbackFixture.consume() {
+                        state = .ready(fixture)
+                        return
+                    }
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                }
+                state = .unavailable
+            } catch {
+                if !Task.isCancelled { state = .unavailable }
+            }
+        }
+    }
+}
+
+private struct WeatherPreviewLoopbackComposeView: UIViewControllerRepresentable {
+    let fixture: WeatherPreviewLoopbackFixture
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        RecordingPreviewLoopbackViewControllerKt.RecordingPreviewLoopbackViewController(
+            recording: fixture.recording, pairingCode: fixture.pairingCode,
+            writer: WeatherSimulatorPreviewSender()
+        )
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 #endif

@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,6 +41,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class DeveloperWeatherIosHandoffTest {
     @Test
@@ -74,6 +76,7 @@ class DeveloperWeatherIosHandoffTest {
 internal fun verifyIosWeatherHandoff(
     fixtureName: String,
     testTimeout: Duration = 60.seconds,
+    awaitFixtureHost: (simulator: String, fixture: File) -> Unit = { _, _ -> },
     launchFixture: (simulator: String, fixture: File, pairing: String, bytes: ByteArray) -> Unit,
 ) {
     val simulator = System.getenv("ACTRON_WEATHER_E2E_SIMULATOR").orEmpty()
@@ -97,6 +100,8 @@ internal fun verifyIosWeatherHandoff(
                 }
             }
         }
+        withContext(Dispatchers.IO) { awaitFixtureHost(simulator, fixture) }
+        val grantStarted = TimeSource.Monotonic.markNow()
         onNodeWithText("Receive one snapshot").performClick()
         val pairing =
             onNodeWithTag("developer-weather-pairing")
@@ -106,9 +111,13 @@ internal fun verifyIosWeatherHandoff(
                 .text
         try {
             withContext(Dispatchers.IO) { launchFixture(simulator, fixture, pairing, prepared) }
+            println("The fixture driver finished ${grantStarted.elapsedNow().inWholeMilliseconds} ms after starting receive")
+            val rejected = onAllNodesWithText("No redacted recording received.")
             waitUntil(timeoutMillis = 15_000) {
-                onAllNodesWithTag("history-panel").fetchSemanticsNodes().isNotEmpty()
+                onAllNodesWithTag("history-panel").fetchSemanticsNodes().isNotEmpty() ||
+                    rejected.fetchSemanticsNodes().isNotEmpty()
             }
+            check(rejected.fetchSemanticsNodes().isEmpty()) { "Desktop did not admit the synthetic recording" }
             check(!fixture.exists()) { "The simulator did not consume the fixture" }
             runOnIdle { assertEquals(expected, presented.single().recording) }
             onNodeWithTag("history-live").assertDoesNotExist()

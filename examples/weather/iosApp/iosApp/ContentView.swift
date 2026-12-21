@@ -11,13 +11,7 @@ struct ComposeView: UIViewControllerRepresentable {
             return RecordingPreviewFixtureViewControllerKt.RecordingPreviewFixtureViewController()
         }
         if ProcessInfo.processInfo.arguments.contains("--actron-weather-preview-loopback-fixture") {
-            guard let fixture = WeatherPreviewLoopbackFixture.consume() else {
-                return UIHostingController(rootView: Text("Synthetic handoff fixture unavailable"))
-            }
-            return RecordingPreviewLoopbackViewControllerKt.RecordingPreviewLoopbackViewController(
-                recording: fixture.recording, pairingCode: fixture.pairingCode,
-                writer: WeatherSimulatorPreviewSender()
-            )
+            return UIHostingController(rootView: WeatherPreviewLoopbackHost())
         }
         let controller = MainViewControllerKt.MainSimulatorPreviewViewController(
             files: context.coordinator, writer: WeatherSimulatorPreviewSender()
