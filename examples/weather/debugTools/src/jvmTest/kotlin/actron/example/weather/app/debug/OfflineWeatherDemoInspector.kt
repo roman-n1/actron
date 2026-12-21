@@ -50,6 +50,8 @@ internal fun OfflineWeatherDemoWindow() {
 private sealed interface DemoViewer {
     data object Detached : DemoViewer
 
+    data object AwaitingConfirmation : DemoViewer
+
     data class Attached(
         val key: OfflineViewerAttachment,
         val status: OfflineObservationViewStatus,
@@ -97,10 +99,19 @@ private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
     val status =
         when (val current = viewer) {
             DemoViewer.Detached -> {
-                Button(onClick = {
-                    val key = session.attach()
-                    viewer = DemoViewer.Attached(key, session.read(key))
-                }) { Text("Attach viewer") }
+                Button(onClick = { viewer = DemoViewer.AwaitingConfirmation }) { Text("Request viewer") }
+                OfflineObservationViewStatus.Disconnected
+            }
+
+            DemoViewer.AwaitingConfirmation -> {
+                Text("Allow this local viewer to read synthetic search phases?")
+                Row {
+                    Button(onClick = {
+                        val key = session.attach()
+                        viewer = DemoViewer.Attached(key, session.read(key))
+                    }) { Text("Allow viewer") }
+                    Button(onClick = { viewer = DemoViewer.Detached }) { Text("Cancel request") }
+                }
                 OfflineObservationViewStatus.Disconnected
             }
 
