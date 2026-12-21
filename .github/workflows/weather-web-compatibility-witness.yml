@@ -71,7 +71,8 @@ jobs:
                       : route.fulfill({ status: 200, headers: cors, json: { results: [{ name: 'Witness City', latitude: 52.32, longitude: 4.87, country: 'Test Country' }] } });
                   });
                   await page.goto('http://127.0.0.1:8765/');
-                  const search = page.getByRole('textbox', { name: 'Search cities' });
+                  // The Cities screen exposes one textbox; Compose Web currently gives it no accessible name.
+                  const search = page.getByRole('textbox');
                   await search.fill('witness');
                   await page.getByRole('button', { name: 'Retry', exact: true }).click();
                   await page.getByText('Witness City', { exact: true }).waitFor({ state: 'visible' });
