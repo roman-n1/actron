@@ -1,0 +1,64 @@
+name: Qt Native inspector verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qt-native-inspector.yml'
+      - 'verification/qt-inspector/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qt-native-inspector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          # Exact #256 while #246 and #256 are still separate in the stack.
+          ref: e3c6e43e0fd5d89c141b0333fb0c1eff795247d9
+          path: core-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Export the real Weather Retry display recording
+        working-directory: core-source
+        run: ./gradlew :weather:debugTools:jvmTest --tests '*GeneratedRecordingFilesTest' --console=plain
+      - name: Acquire the pinned Linux toolchain and Qt headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update
+          sudo apt-get -qq install qtbase5-dev qtbase5-dev-tools
+          deps="$RUNNER_TEMP/qt-native"
+          mkdir -p "$deps"
+          base=https://repo.maven.apache.org/maven2/org/jetbrains
+          fetch() {
+            local url="$1" file="$2" digest
+            curl -fsSL --retry 3 "$url" -o "$file"
+            digest=$(curl -fsSL --retry 3 "$url.sha1")
+            printf '%s  %s\n' "$digest" "$file" | sha1sum -c
+          }
+          kotlin=2.4.21
+          fetch "$base/kotlin/kotlin-native-prebuilt/$kotlin/kotlin-native-prebuilt-$kotlin-linux-x86_64.tar.gz" "$deps/kotlin-native.tar.gz"
+          fetch "$base/kotlin/kotlin-serialization-compiler-plugin-embeddable/$kotlin/kotlin-serialization-compiler-plugin-embeddable-$kotlin.jar" "$deps/kotlin-serialization-compiler-plugin-embeddable.jar"
+          for entry in kotlinx-coroutines-core-linuxx64:1.11.0 atomicfu-linuxx64:0.32.1 kotlinx-serialization-core-linuxx64:1.11.0 kotlinx-serialization-json-linuxx64:1.11.0; do
+            IFS=: read -r artifact version <<< "$entry"
+            fetch "$base/kotlinx/$artifact/$version/$artifact-$version.klib" "$deps/$artifact.klib"
+          done
+          tar -xzf "$deps/kotlin-native.tar.gz" -C "$deps"
+          printf 'KONANC=%s\n' "$deps/kotlin-native-prebuilt-linux-x86_64-$kotlin/bin/konanc" >> "$GITHUB_ENV"
+      - name: Exercise Qt with the real Kotlin/Native backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t recordings < <(find core-source -type f -name city-search-retry-path.portable-screen.actron.json)
+          [[ "${#recordings[@]}" = 1 ]]
+          bash verification/qt-inspector/test-native.sh core-source "$RUNNER_TEMP/qt-native" "${recordings[0]}"
