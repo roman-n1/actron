@@ -1,9 +1,9 @@
 package actron.example.weather.app.debug
 
 import actron.example.weather.app.theme.WeatherTheme
+import actron.statechart.StateId
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
-import actron.statechart.machine.StateId
 import actron.statechart.machine.TransitionCoverage
 import actron.statechart.machine.TransitionId
 import actron.timetravel.HistoryMachine

@@ -4,9 +4,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.channels.SeekableByteChannel
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.attribute.FileAttribute
+import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -43,9 +46,10 @@ class DeveloperWeatherIosPreviewHandoffTest {
             ).toString()
         val data = json.encodeToByteArray()
         check(data.size <= 1024 * 1024 + 4096)
-        val mode = PosixFilePermissions.asFileAttribute(checkNotNull(PosixFilePermissions.fromString("rw-------")))
-        Files.newByteChannel(fixture.toPath(), setOf(CREATE_NEW, WRITE), mode).use { channel ->
-            val input = ByteBuffer.wrap(data)
+        val mode: FileAttribute<Set<PosixFilePermission>> =
+            PosixFilePermissions.asFileAttribute(checkNotNull(PosixFilePermissions.fromString("rw-------")))
+        Files.newByteChannel(fixture.toPath(), setOf(CREATE_NEW, WRITE), mode).use { channel: SeekableByteChannel ->
+            val input: ByteBuffer = ByteBuffer.wrap(data)
             while (input.hasRemaining()) channel.write(input)
         }
     }
@@ -55,7 +59,7 @@ class DeveloperWeatherIosPreviewHandoffTest {
         runner: File,
         evidence: File,
     ) {
-        val command =
+        val command: Process =
             ProcessBuilder(
                 "xcodebuild",
                 "test-without-building",
