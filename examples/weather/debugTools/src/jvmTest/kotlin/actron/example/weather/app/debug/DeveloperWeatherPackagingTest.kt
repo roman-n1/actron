@@ -17,6 +17,7 @@ class DeveloperWeatherPackagingTest {
                 "actron.example.weather.app.debug.OfflineWeatherDemoInspector",
                 "actron.example.weather.app.debug.OfflineWeatherDemoSession",
                 "actron.example.weather.app.debug.OfflineWeatherViewerRouter",
+                "actron.example.weather.app.debug.ProtectedOfflineWeatherViewer",
             )
         for (name in namesToCheck) {
             Class.forName(name)

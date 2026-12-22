@@ -1,0 +1,117 @@
+package actron.example.weather.app.debug
+
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import javax.net.ssl.SSLSocket
+
+/** Synthetic developer fixture. The caller owns a local, mutually authenticated TLS socket and worker. */
+internal object ProtectedOfflineWeatherViewer {
+    /**
+     * Only the local session owner can authorize a negotiated request. One client's demand
+     * drains at most one fixed-size phase frame. No application IDs, payloads or commands cross
+     * this boundary, and no socket operation runs under the router's monitor.
+     */
+    fun serve(
+        socket: SSLSocket,
+        router: OfflineWeatherViewerRouter,
+        approve: (OfflineViewerRequest) -> Boolean,
+    ) {
+        socket.use {
+            require(socket.inetAddress.isLoopbackAddress)
+            require(!socket.useClientMode && socket.needClientAuth)
+            socket.soTimeout = 5_000
+            socket.startHandshake()
+            val input = DataInputStream(socket.inputStream)
+            val output = DataOutputStream(socket.outputStream)
+            when (val admission = router.requestAttach(input.readInt())) {
+                is OfflineViewerRequestResult.Pending -> servePending(admission.request, router, input, output, approve)
+                else -> output.writeByte(DENIED)
+            }
+        }
+    }
+
+    private fun servePending(
+        request: OfflineViewerRequest,
+        router: OfflineWeatherViewerRouter,
+        input: DataInputStream,
+        output: DataOutputStream,
+        approve: (OfflineViewerRequest) -> Boolean,
+    ) {
+        try {
+            output.writeByte(PENDING)
+            if (!approve(request)) {
+                output.writeByte(DENIED)
+                return
+            }
+            when (val attached = router.allow(request)) {
+                is OfflineViewerAttachResult.Attached -> serveAttached(attached.key, router, input, output)
+                OfflineViewerAttachResult.Denied -> output.writeByte(DENIED)
+            }
+        } finally {
+            router.cancel(request)
+        }
+    }
+
+    private fun serveAttached(
+        key: OfflineViewerAttachment,
+        router: OfflineWeatherViewerRouter,
+        input: DataInputStream,
+        output: DataOutputStream,
+    ) {
+        try {
+            output.writeByte(ATTACHED)
+            while (true) {
+                when (input.read()) {
+                    -1 -> return
+                    NEXT -> if (!writeObservation(router.poll(key).update, output)) return
+                    else -> throw IOException("Invalid synthetic viewer request")
+                }
+            }
+        } finally {
+            router.detach(key)
+        }
+    }
+
+    private fun writeObservation(
+        update: OfflineObservationPoll,
+        output: DataOutputStream,
+    ): Boolean =
+        when (update) {
+            is OfflineObservationPoll.Ready -> {
+                output.writeByte(READY)
+                output.writeLong(update.observation.ordinal)
+                output.writeByte(phaseCode(update.observation.phase))
+                true
+            }
+
+            is OfflineObservationPoll.Drained -> {
+                output.writeByte(DRAINED)
+                output.writeLong(update.through)
+                true
+            }
+
+            OfflineObservationPoll.Closed -> {
+                output.writeByte(CLOSED)
+                false
+            }
+        }
+
+    private fun phaseCode(phase: OfflineSearchPhase): Int =
+        when (phase) {
+            OfflineSearchPhase.Idle -> 1
+            OfflineSearchPhase.QueryChanged -> 2
+            OfflineSearchPhase.Debouncing -> 3
+            OfflineSearchPhase.Loading -> 4
+            OfflineSearchPhase.Success -> 5
+            OfflineSearchPhase.Error -> 6
+        }
+
+    private const val NEXT = 1
+    private const val DENIED = 0
+    private const val PENDING = 1
+    private const val ATTACHED = 2
+    private const val READY = 3
+    private const val DRAINED = 4
+    private const val CLOSED = 5
+}
