@@ -16,8 +16,10 @@ rm -rf "$classes"
 ```
 
 Add states, select the initial state, and create action-triggered transitions. The diagram
-and read-only Kotlin preview reflect the same draft. Transition numbers match the
-editable list. Renaming a state retargets its incoming and outgoing edges; deleting one
+and read-only Kotlin preview reflect the same draft. The diagram draws a route once per
+ordered pair, including self-loops. Select a numbered transition in the list to see its
+route highlighted; actions sharing the same route remain separate rows and separate Kotlin
+transitions. Renaming a state retargets its incoming and outgoing edges; deleting one
 removes its edges, and if it was initial, the first remaining state becomes initial.
 
 Select **Save new .kt…** to export exactly the previewed text. Cancelling writes nothing.

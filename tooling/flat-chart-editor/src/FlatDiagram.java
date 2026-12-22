@@ -11,7 +11,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.QuadCurve2D;
 import java.io.Serial;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import javax.swing.JPanel;
 
@@ -20,7 +20,10 @@ final class FlatDiagram extends JPanel {
     private static final int NODE_WIDTH = 116;
     private static final int NODE_HEIGHT = 32;
     private static final Color INK = new Color(40, 49, 64);
+    private static final Color OVERVIEW = new Color(120, 132, 148);
+    private static final Color HIGHLIGHT = new Color(27, 89, 174);
     private transient FlatChart draft = FlatChart.empty();
+    private int selectedTransition = -1;
 
     FlatDiagram() {
         setBackground(Color.WHITE);
@@ -29,6 +32,14 @@ final class FlatDiagram extends JPanel {
 
     void update(FlatChart chart) {
         draft = chart;
+        selectTransition(-1);
+    }
+
+    void selectTransition(int index) {
+        selectedTransition = index >= 0 && index < draft.edges().size() ? index : -1;
+        getAccessibleContext().setAccessibleDescription(selectedTransition < 0
+            ? "Select a transition in the list to highlight its route."
+            : "Transition " + (selectedTransition + 1) + ": " + draft.edges().get(selectedTransition));
         repaint();
     }
 
@@ -44,15 +55,21 @@ final class FlatDiagram extends JPanel {
                 return;
             }
             var positions = positions(size);
-            var pairCounts = new HashMap<List<String>, Integer>();
-            int number = 0;
-            for (FlatChart.Edge edge : draft.edges()) {
-                var from = positions.get(draft.states().indexOf(edge.from()));
-                var to = positions.get(draft.states().indexOf(edge.to()));
-                int lane = pairCounts.merge(List.of(edge.from(), edge.to()), 1, Integer::sum) - 1;
-                drawEdge(g, from, to, ++number, lane);
+            var routes = new LinkedHashSet<Route>();
+            for (FlatChart.Edge edge : draft.edges()) routes.add(Route.of(edge));
+            if (selectedTransition < 0) {
+                for (Route route : routes) drawRoute(g, positions, route, false);
+            } else {
+                var focused = Route.of(draft.edges().get(selectedTransition));
+                for (Route route : routes) {
+                    if (!route.equals(focused)) drawRoute(g, positions, route, false);
+                }
+                drawRoute(g, positions, focused, true);
             }
             for (int i = 0; i < size; i++) drawNode(g, positions.get(i), draft.states().get(i));
+            g.setColor(INK);
+            g.drawString(selectedTransition < 0 ? "Select a transition to highlight its route."
+                : "Transition " + (selectedTransition + 1) + " highlighted", 18, 22);
         } finally {
             g.dispose();
         }
@@ -70,32 +87,31 @@ final class FlatDiagram extends JPanel {
         return result;
     }
 
-    private static void drawEdge(Graphics2D g, Point from, Point to, int number, int lane) {
-        g.setColor(INK);
-        g.setStroke(new BasicStroke(1.3f));
+    private void drawRoute(Graphics2D g, List<Point> positions, Route route, boolean highlighted) {
+        var from = positions.get(draft.states().indexOf(route.from()));
+        var to = positions.get(draft.states().indexOf(route.to()));
+        g.setColor(highlighted ? HIGHLIGHT : OVERVIEW);
+        g.setStroke(new BasicStroke(highlighted ? 2.8f : 1.3f));
         if (from.equals(to)) {
-            double lift = 43 + 10 * lane;
+            double lift = 43;
             var start = new Point(from.x() - 24, from.y() - NODE_HEIGHT / 2.0);
             var end = new Point(from.x() + 24, start.y());
             g.draw(new CubicCurve2D.Double(start.x(), start.y(), start.x() - 16, start.y() - lift,
                 end.x() + 16, end.y() - lift, end.x(), end.y()));
             arrow(g, new Point(end.x() + 16, end.y() - lift), end);
-            marker(g, new Point(from.x(), start.y() - lift * 0.75), number);
             return;
         }
 
         double dx = to.x() - from.x();
         double dy = to.y() - from.y();
         double length = Math.hypot(dx, dy);
-        double bend = 23 + 16 * lane;
+        double bend = 23;
         var center = new Point((from.x() + to.x()) / 2.0 - bend * dy / length,
             (from.y() + to.y()) / 2.0 + bend * dx / length);
         var start = border(from, center);
         var end = border(to, center);
         g.draw(new QuadCurve2D.Double(start.x(), start.y(), center.x(), center.y(), end.x(), end.y()));
         arrow(g, center, end);
-        marker(g, new Point((start.x() + 2 * center.x() + end.x()) / 4.0,
-            (start.y() + 2 * center.y() + end.y()) / 4.0), number);
     }
 
     private static Point border(Point node, Point toward) {
@@ -103,14 +119,6 @@ final class FlatDiagram extends JPanel {
         double dy = toward.y() - node.y();
         double ratio = 1 / Math.max(Math.abs(dx) / (NODE_WIDTH / 2.0), Math.abs(dy) / (NODE_HEIGHT / 2.0));
         return new Point(node.x() + dx * ratio, node.y() + dy * ratio);
-    }
-
-    private static void marker(Graphics2D g, Point point, int number) {
-        g.setColor(Color.WHITE);
-        g.fillOval((int) point.x() - 9, (int) point.y() - 9, 18, 18);
-        g.setColor(INK);
-        g.drawOval((int) point.x() - 9, (int) point.y() - 9, 18, 18);
-        drawCentered(g, Integer.toString(number), point);
     }
 
     private static void arrow(Graphics2D g, Point control, Point end) {
@@ -130,6 +138,7 @@ final class FlatDiagram extends JPanel {
         g.setColor(initial ? new Color(202, 228, 248) : new Color(235, 239, 244));
         g.fillRoundRect(x, y, NODE_WIDTH, NODE_HEIGHT, 12, 12);
         g.setColor(INK);
+        g.setStroke(new BasicStroke(1.3f));
         g.drawRoundRect(x, y, NODE_WIDTH, NODE_HEIGHT, 12, 12);
         String label = initial ? "* " + name : name;
         if (g.getFontMetrics().stringWidth(label) > NODE_WIDTH - 12) {
@@ -145,6 +154,12 @@ final class FlatDiagram extends JPanel {
         var font = g.getFontMetrics();
         g.drawString(text, (float) (center.x() - font.stringWidth(text) / 2.0),
             (float) (center.y() + (font.getAscent() - font.getDescent()) / 2.0));
+    }
+
+    private record Route(String from, String to) {
+        static Route of(FlatChart.Edge edge) {
+            return new Route(edge.from(), edge.to());
+        }
     }
 
     private record Point(double x, double y) {}

@@ -40,6 +40,7 @@ final class FlatChartEditor {
     private void show() {
         states.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         edges.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        bindTransitionSelection(edges, diagram);
         var edgeRenderer = new DefaultListCellRenderer();
         edges.setCellRenderer((list, edge, index, selected, focused) -> edgeRenderer.getListCellRendererComponent(
             list, (index + 1) + ". " + edge, index, selected, focused));
@@ -56,7 +57,7 @@ final class FlatChartEditor {
             button("Remove", this::removeEdge)));
 
         var graph = new JScrollPane(diagram);
-        graph.setBorder(BorderFactory.createTitledBorder("Diagram · edges numbered by transition list"));
+        graph.setBorder(BorderFactory.createTitledBorder("Diagram · select a transition in the list"));
         var top = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, edit, graph);
         top.setResizeWeight(0.35);
         var preview = new JScrollPane(source);
@@ -182,8 +183,8 @@ final class FlatChartEditor {
     private void refresh(String message) {
         states.setListData(draft.states().stream().map(name -> name.equals(draft.initial()) ? "* " + name : name)
             .toArray(String[]::new));
-        edges.setListData(draft.edges().toArray(FlatChart.Edge[]::new));
         diagram.update(draft);
+        edges.setListData(draft.edges().toArray(FlatChart.Edge[]::new));
         boolean exportable = !draft.states().isEmpty();
         source.setText(exportable ? draft.kotlinSource() : "");
         source.setCaretPosition(0);
@@ -191,6 +192,12 @@ final class FlatChartEditor {
         save.setEnabled(exportable && unreachable.isEmpty());
         status.setText(unreachable.isEmpty()
             ? message : "Connect from the initial state: " + String.join(", ", unreachable));
+    }
+
+    static void bindTransitionSelection(JList<FlatChart.Edge> list, FlatDiagram diagram) {
+        list.addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting()) diagram.selectTransition(list.getSelectedIndex());
+        });
     }
 
     private static JPanel listPanel(String title, JList<?> items, JButton... buttons) {
