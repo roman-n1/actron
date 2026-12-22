@@ -33,6 +33,27 @@ class OfflineWeatherViewerConsentTest {
     }
 
     @Test
+    fun approvedViewerReceivesTheNewestPendingPhaseAndReportsTheSkippedObservations() {
+        val router = OfflineWeatherViewerRouter()
+        try {
+            router.observe(OfflineSearchPhase.Idle)
+            val request = assertIs<OfflineViewerRequestResult.Pending>(router.requestAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION)).request
+            val key = assertIs<OfflineViewerAttachResult.Attached>(router.allow(request)).key
+            router.present(router.poll(key))
+            assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Idle, 0), router.status(key))
+
+            router.observe(OfflineSearchPhase.Debouncing)
+            router.observe(OfflineSearchPhase.Loading)
+            router.observe(OfflineSearchPhase.Success)
+            router.present(router.poll(key))
+            router.present(router.poll(key))
+            assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Success, 2), router.status(key))
+        } finally {
+            router.close()
+        }
+    }
+
+    @Test
     fun negotiationCannotDisplaceAnExistingViewerUntilTheExactRequestIsAllowed() {
         val router = OfflineWeatherViewerRouter()
         val version = OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION

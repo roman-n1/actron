@@ -39,7 +39,8 @@ internal class OfflineWeatherViewerRouter {
         admission = Admission.AcceptingRequests
         detachCurrent()
         val key = OfflineViewerAttachment()
-        val queue = OfflineWeatherObservationPipe(1)
+        // This viewer follows the latest committed phase, not the ordered history.
+        val queue = OfflineWeatherObservationPipe(1, OfflineObservationDelivery.LatestSnapshot)
         val baseline = latest
         if (baseline is Latest.Observed) queue.offerPhase(baseline.phase)
         slot = Slot.Attached(key, queue, OfflineWeatherObservationView())

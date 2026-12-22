@@ -17,6 +17,7 @@ class OfflineWeatherDemoWindowTest {
         runComposeUiTest {
             setContent { MaterialTheme { OfflineWeatherDemoWindow() } }
             onNodeWithText("Start demo").performClick()
+            onNodeWithText("Read-only viewer · latest observed phase").assertExists()
             onNodeWithText("Request viewer").performClick()
             onNodeWithText("Allow viewer").performClick()
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Idle · skipped: 0").fetchSemanticsNodes().isNotEmpty() }
