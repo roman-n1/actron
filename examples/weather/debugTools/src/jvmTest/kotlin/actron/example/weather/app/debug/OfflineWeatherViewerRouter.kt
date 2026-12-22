@@ -4,6 +4,7 @@ package actron.example.weather.app.debug
 internal class OfflineWeatherViewerRouter {
     private var latest: Latest = Latest.NotObserved
     private var slot: Slot = Slot.Detached
+    private var consent: Consent = Consent.None
     private var ended = false
 
     @Synchronized
@@ -14,17 +15,29 @@ internal class OfflineWeatherViewerRouter {
         if (current is Slot.Attached) current.queue.offerPhase(phase)
     }
 
-    fun attach(): OfflineViewerAttachment =
-        when (val result = negotiateAttach(SUPPORTED_PROTOCOL_VERSION)) {
-            is OfflineViewerAttachResult.Attached -> result.key
-            OfflineViewerAttachResult.Closed -> error("The viewer session is closed")
-            OfflineViewerAttachResult.UnsupportedVersion -> error("The local viewer protocol is unsupported")
-        }
+    /** Negotiation alone cannot expose data or displace an existing viewer. */
+    @Synchronized
+    fun requestAttach(protocolVersion: Int): OfflineViewerRequestResult {
+        if (ended) return OfflineViewerRequestResult.Closed
+        if (protocolVersion != SUPPORTED_PROTOCOL_VERSION) return OfflineViewerRequestResult.UnsupportedVersion
+        if (consent is Consent.Pending) return OfflineViewerRequestResult.Busy
+        val request = OfflineViewerRequest()
+        consent = Consent.Pending(request)
+        return OfflineViewerRequestResult.Pending(request)
+    }
 
     @Synchronized
-    fun negotiateAttach(protocolVersion: Int): OfflineViewerAttachResult {
-        if (ended) return OfflineViewerAttachResult.Closed
-        if (protocolVersion != SUPPORTED_PROTOCOL_VERSION) return OfflineViewerAttachResult.UnsupportedVersion
+    fun cancel(request: OfflineViewerRequest) {
+        val current = consent
+        if (current is Consent.Pending && current.request === request) consent = Consent.None
+    }
+
+    /** The local owner approves the exact pending request, once, on this session. */
+    @Synchronized
+    fun allow(request: OfflineViewerRequest): OfflineViewerAttachResult {
+        val current = consent
+        if (ended || current !is Consent.Pending || current.request !== request) return OfflineViewerAttachResult.Denied
+        consent = Consent.None
         detachCurrent()
         val key = OfflineViewerAttachment()
         val queue = OfflineWeatherObservationPipe(1)
@@ -73,12 +86,21 @@ internal class OfflineWeatherViewerRouter {
         ended = true
         detachCurrent()
         latest = Latest.NotObserved
+        consent = Consent.None
     }
 
     private fun detachCurrent() {
         val current = slot
         if (current is Slot.Attached) current.queue.close()
         slot = Slot.Detached
+    }
+
+    private sealed interface Consent {
+        data object None : Consent
+
+        data class Pending(
+            val request: OfflineViewerRequest,
+        ) : Consent
     }
 
     private sealed interface Latest {
@@ -104,14 +126,26 @@ internal class OfflineWeatherViewerRouter {
     }
 }
 
+internal sealed interface OfflineViewerRequestResult {
+    data class Pending(
+        val request: OfflineViewerRequest,
+    ) : OfflineViewerRequestResult
+
+    data object UnsupportedVersion : OfflineViewerRequestResult
+
+    data object Busy : OfflineViewerRequestResult
+
+    data object Closed : OfflineViewerRequestResult
+}
+
+internal class OfflineViewerRequest
+
 internal sealed interface OfflineViewerAttachResult {
     data class Attached(
         val key: OfflineViewerAttachment,
     ) : OfflineViewerAttachResult
 
-    data object UnsupportedVersion : OfflineViewerAttachResult
-
-    data object Closed : OfflineViewerAttachResult
+    data object Denied : OfflineViewerAttachResult
 }
 
 internal class OfflineViewerAttachment
