@@ -68,7 +68,7 @@ internal class OfflineWeatherDemoSession(
     fun detach(attachment: OfflineViewerAttachment) = router.detach(attachment)
 
     fun read(attachment: OfflineViewerAttachment): OfflineObservationViewStatus {
-        // One slot: consume at most one waiting observation plus the tail-loss watermark.
+        // One latest slot: consume its observation plus the tail-loss watermark.
         // Concurrent producer activity signals another read without accumulating notifications.
         repeat(2) { router.present(router.poll(attachment)) }
         return router.status(attachment)

@@ -97,7 +97,7 @@ private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
     }
     Text("Requests: $requests")
 
-    Text("Read-only viewer")
+    Text("Read-only viewer · latest observed phase")
     val status =
         when (val current = viewer) {
             DemoViewer.Detached -> {
