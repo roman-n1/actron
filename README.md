@@ -27,6 +27,23 @@ An entry calls its repository and sends the result back with `dispatch`.
 [Installation](#installation) · [Weather demo](#see-the-state-behind-the-screen) ·
 [Agent skills](#skills-for-your-ai) · [Modules](#modules)
 
+[I Just Wanted to Improve MVI. I Ended Up with a State Machine and a Time Machine.](https://proandroiddev.com/i-just-wanted-to-improve-mvi-i-ended-up-with-a-state-machine-and-a-time-machine-73aa1d514993)
+The ProAndroidDev article follows a city search in the Weather demo, from cancelling stale requests to replaying a bug report.
+
+<details>
+<summary>Read the article in other languages</summary>
+
+- [Русский · Хабр](https://habr.com/ru/articles/1120688/)
+- [日本語 · Zenn](https://zenn.dev/roman_yarullin/articles/436034ec7193e0) / [Qiita](https://qiita.com/roman_yarullin/items/96567026af8d8cb1361d)
+- [繁體中文 · iT 邦幫忙](https://ithelp.ithome.com.tw/articles/10425930)
+- [Deutsch · DEV](https://dev.to/roman_yarullin/ich-wollte-nur-meinen-mvi-reducer-in-kotlin-aufraumen-jetzt-habe-ich-eine-zeitmaschine-4lkb)
+- [Español · DEV](https://dev.to/roman_yarullin/solo-queria-ordenar-un-poco-mi-reducer-de-mvi-en-kotlin-y-acabe-construyendo-una-maquina-del-tiempo-4nc6)
+- [हिन्दी · DEV](https://dev.to/roman_yarullin/main-to-bs-kotlin-men-apnaa-mvi-reducer-thoddaa-sudhaarnaa-caahtaa-thaa-ab-mere-paas-ttaaim-mshiin-hai-21f8)
+- [한국어 · Velog](https://velog.io/@roman_yarullin/Kotlin으로-MVI-리듀서-좀-정리하려다-타임머신까지-만들었습니다)
+- [Português do Brasil · TabNews](https://www.tabnews.com.br/romanyarullin/fui-so-dar-uma-arrumada-no-reducer-do-mvi-em-kotlin-e-acabei-fazendo-uma-maquina-do-tempo)
+
+</details>
+
 Actron is useful when cancellation, retries, timers or concurrent workflows are part of the
 feature's behavior. A counter can use one state; a loading screen can use sealed phases;
 more complex workflows can add hierarchy or parallelism. Navigation, repositories and DI
