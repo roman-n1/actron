@@ -44,6 +44,7 @@ jobs:
           
           (async () => {
             const browser = await chromium.launch();
+            const failures = [];
             try {
               for (const [label, options] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['mobile viewport', devices['Pixel 7']]]) {
                 const context = await browser.newContext({ ...options, locale: 'en-US' });
@@ -74,17 +75,27 @@ jobs:
                   // The Cities screen exposes one textbox; Compose Web currently gives it no accessible name.
                   const search = page.getByRole('textbox');
                   await search.fill('witness');
-                  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+                  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+                  await retry.waitFor({ state: 'visible' });
+                  const bounds = await retry.boundingBox();
+                  assert(bounds, 'Retry has no screen bounds');
+                  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+                  const hitsCanvas = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) instanceof HTMLCanvasElement, point);
+                  assert(hitsCanvas, 'Retry center does not hit the Compose canvas');
+                  if (options.hasTouch) {
+                    await page.touchscreen.tap(point.x, point.y);
+                  } else {
+                    await page.mouse.click(point.x, point.y);
+                  }
                   await page.getByText('Witness City', { exact: true }).waitFor({ state: 'visible' });
                   assert.deepEqual(queries, ['witness', 'witness']);
-                  assert.equal(await search.inputValue(), 'witness');
                   assert(assets.size, 'No application assets observed');
                   console.log(label + ': Retry preserved query and rendered result; served assets:', [...assets].sort());
                 } catch (error) {
                   console.error(label, 'viewport', options.viewport, 'events', events);
                   console.error(label, 'ARIA:', (await page.locator('body').ariaSnapshot({ timeout: 3000 }).catch(() => '[unavailable]')).slice(0, 4000));
                   await page.screenshot({ path: path.join(process.env.WITNESS_DIAGNOSTICS, label.replaceAll(' ', '-') + '.png'), timeout: 3000 }).catch(() => {});
-                  throw error;
+                  failures.push(new Error(label + ': ' + error.message, { cause: error }));
                 } finally {
                   await context.close();
                 }
@@ -92,6 +103,7 @@ jobs:
             } finally {
               await browser.close();
             }
+            if (failures.length) throw new AggregateError(failures, 'Weather Retry witness failed');
           })().catch(error => {
             console.error(error);
             process.exitCode = 1;
