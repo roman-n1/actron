@@ -59,7 +59,11 @@ internal class OfflineWeatherDemoSession(
         response.complete(emptyList())
     }
 
-    fun attach() = router.attach()
+    fun requestViewer() = router.requestAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION)
+
+    fun cancelViewer(request: OfflineViewerRequest) = router.cancel(request)
+
+    fun allowViewer(request: OfflineViewerRequest) = router.allow(request)
 
     fun detach(attachment: OfflineViewerAttachment) = router.detach(attachment)
 

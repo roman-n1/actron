@@ -4,27 +4,39 @@ package actron.example.weather.app.debug
 internal class OfflineWeatherViewerRouter {
     private var latest: Latest = Latest.NotObserved
     private var slot: Slot = Slot.Detached
-    private var ended = false
+    private var admission: Admission = Admission.AcceptingRequests
 
     @Synchronized
     fun observe(phase: OfflineSearchPhase) {
-        if (ended) return
+        if (admission == Admission.Closed) return
         latest = Latest.Observed(phase)
         val current = slot
         if (current is Slot.Attached) current.queue.offerPhase(phase)
     }
 
-    fun attach(): OfflineViewerAttachment =
-        when (val result = negotiateAttach(SUPPORTED_PROTOCOL_VERSION)) {
-            is OfflineViewerAttachResult.Attached -> result.key
-            OfflineViewerAttachResult.Closed -> error("The viewer session is closed")
-            OfflineViewerAttachResult.UnsupportedVersion -> error("The local viewer protocol is unsupported")
-        }
+    /** Negotiation alone cannot expose data or displace an existing viewer. */
+    @Synchronized
+    fun requestAttach(protocolVersion: Int): OfflineViewerRequestResult {
+        if (admission == Admission.Closed) return OfflineViewerRequestResult.Closed
+        if (protocolVersion != SUPPORTED_PROTOCOL_VERSION) return OfflineViewerRequestResult.UnsupportedVersion
+        if (admission is Admission.AwaitingApproval) return OfflineViewerRequestResult.Busy
+        val request = OfflineViewerRequest()
+        admission = Admission.AwaitingApproval(request)
+        return OfflineViewerRequestResult.Pending(request)
+    }
 
     @Synchronized
-    fun negotiateAttach(protocolVersion: Int): OfflineViewerAttachResult {
-        if (ended) return OfflineViewerAttachResult.Closed
-        if (protocolVersion != SUPPORTED_PROTOCOL_VERSION) return OfflineViewerAttachResult.UnsupportedVersion
+    fun cancel(request: OfflineViewerRequest) {
+        val current = admission
+        if (current is Admission.AwaitingApproval && current.request === request) admission = Admission.AcceptingRequests
+    }
+
+    /** The local owner approves the exact pending request, once, on this session. */
+    @Synchronized
+    fun allow(request: OfflineViewerRequest): OfflineViewerAttachResult {
+        val current = admission
+        if (current !is Admission.AwaitingApproval || current.request !== request) return OfflineViewerAttachResult.Denied
+        admission = Admission.AcceptingRequests
         detachCurrent()
         val key = OfflineViewerAttachment()
         val queue = OfflineWeatherObservationPipe(1)
@@ -70,7 +82,7 @@ internal class OfflineWeatherViewerRouter {
 
     @Synchronized
     fun close() {
-        ended = true
+        admission = Admission.Closed
         detachCurrent()
         latest = Latest.NotObserved
     }
@@ -79,6 +91,16 @@ internal class OfflineWeatherViewerRouter {
         val current = slot
         if (current is Slot.Attached) current.queue.close()
         slot = Slot.Detached
+    }
+
+    private sealed interface Admission {
+        data object AcceptingRequests : Admission
+
+        data class AwaitingApproval(
+            val request: OfflineViewerRequest,
+        ) : Admission
+
+        data object Closed : Admission
     }
 
     private sealed interface Latest {
@@ -104,14 +126,26 @@ internal class OfflineWeatherViewerRouter {
     }
 }
 
+internal sealed interface OfflineViewerRequestResult {
+    data class Pending(
+        val request: OfflineViewerRequest,
+    ) : OfflineViewerRequestResult
+
+    data object UnsupportedVersion : OfflineViewerRequestResult
+
+    data object Busy : OfflineViewerRequestResult
+
+    data object Closed : OfflineViewerRequestResult
+}
+
+internal class OfflineViewerRequest
+
 internal sealed interface OfflineViewerAttachResult {
     data class Attached(
         val key: OfflineViewerAttachment,
     ) : OfflineViewerAttachResult
 
-    data object UnsupportedVersion : OfflineViewerAttachResult
-
-    data object Closed : OfflineViewerAttachResult
+    data object Denied : OfflineViewerAttachResult
 }
 
 internal class OfflineViewerAttachment
