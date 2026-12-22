@@ -26,6 +26,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyStore
 import java.security.SecureRandom
+import java.security.cert.Certificate
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -234,7 +235,7 @@ class ProtectedOfflineWeatherViewerTest {
         expectRejection: Boolean = false,
         exercise: (SSLSocket) -> Unit,
     ) {
-        val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
         val listener = server.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
         listener.use {
             listener.needClientAuth = true
@@ -263,7 +264,7 @@ class ProtectedOfflineWeatherViewerTest {
     }
 
     private fun withTemporaryIdentities(block: (SSLContext, SSLContext, SSLContext, SSLContext) -> Unit) {
-        val folder = Files.createTempDirectory("actron-offline-tls-")
+        val folder: Path = Files.createTempDirectory("actron-offline-tls-")
         try {
             val server = identity(folder, "server")
             val client = identity(folder, "client")
@@ -278,10 +279,10 @@ class ProtectedOfflineWeatherViewerTest {
         folder: Path,
         name: String,
     ): Path {
-        val path = folder.resolve("$name.p12")
+        val path: Path = folder.resolve("$name.p12")
         val executable = if (System.getProperty("os.name").startsWith("Windows")) "keytool.exe" else "keytool"
-        val keytool = Path.of(System.getProperty("java.home"), "bin", executable)
-        val process =
+        val keytool: Path = Path.of(System.getProperty("java.home"), "bin", executable)
+        val process: Process =
             ProcessBuilder(
                 keytool.toString(),
                 "-genkeypair",
@@ -319,18 +320,17 @@ class ProtectedOfflineWeatherViewerTest {
         trusted: Path,
     ): SSLContext {
         val password = TEST_PASSWORD.toCharArray()
-        val keyManagers =
-            KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
-                init(KeyStore.getInstance(own.toFile(), password), password)
-            }
-        val certificate = KeyStore.getInstance(trusted.toFile(), password).getCertificate("peer")
-        val trust =
-            KeyStore.getInstance(own.toFile(), password).apply {
-                deleteEntry("peer")
-                setCertificateEntry("peer", certificate)
-            }
-        val trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trust) }
-        return SSLContext.getInstance("TLS").apply { init(keyManagers.keyManagers, trustManagers.trustManagers, SecureRandom()) }
+        val keyManagers: KeyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+        keyManagers.init(KeyStore.getInstance(own.toFile(), password), password)
+        val certificate: Certificate = KeyStore.getInstance(trusted.toFile(), password).getCertificate("peer")
+        val trust: KeyStore = KeyStore.getInstance(own.toFile(), password)
+        trust.deleteEntry("peer")
+        trust.setCertificateEntry("peer", certificate)
+        val trustManagers: TrustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        trustManagers.init(trust)
+        val tls: SSLContext = SSLContext.getInstance("TLS")
+        tls.init(keyManagers.keyManagers, trustManagers.trustManagers, SecureRandom())
+        return tls
     }
 
     companion object {
