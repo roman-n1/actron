@@ -19,12 +19,18 @@ import kotlinx.serialization.json.JsonElement
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.CName
 
-private const val MaxRecordingBytes = 8 * 1024 * 1024
+private const val MAX_RECORDING_BYTES = 8 * 1024 * 1024
 private val recordingCodec =
-    HistoryRecordingCodec("actron.verification.weather-screen/1", JsonElement.serializer(), maxBytes = MaxRecordingBytes)
+    HistoryRecordingCodec("actron.verification.weather-screen/1", JsonElement.serializer(), maxBytes = MAX_RECORDING_BYTES)
 
-private class InspectorSession(recording: ByteArray) {
-    val entries = HistoryTimeline.fromRecording(recordingCodec.decode(recording)).entries.value.associateBy { it.id.toString() }
+private class InspectorSession(
+    recording: ByteArray,
+) {
+    val entries =
+        HistoryTimeline
+            .fromRecording(recordingCodec.decode(recording))
+            .entries.value
+            .associateBy { it.id.toString() }
     var selection = HistorySelection<JsonElement>()
 }
 
@@ -34,8 +40,11 @@ private typealias Publish = CPointer<CFunction<(COpaquePointer?, CPointer<ByteVa
 // Verification-only C exports. Use one thread per session; the host must close each handle once.
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 @CName("actron_verify_inspector_open")
-fun openInspector(bytes: CPointer<ByteVar>?, count: Int): COpaquePointer? {
-    if (count !in 1..MaxRecordingBytes || bytes == null) return null
+fun openInspector(
+    bytes: CPointer<ByteVar>?,
+    count: Int,
+): COpaquePointer? {
+    if (count !in 1..MAX_RECORDING_BYTES || bytes == null) return null
     return try {
         StableRef.create(InspectorSession(bytes.readBytes(count))).asCPointer()
     } catch (failure: Exception) {
@@ -66,9 +75,18 @@ fun dispatchInspector(
                 val entry = session.entries[frameId?.toKString()] ?: return 1
                 session.selection.select(entry)
             }
-            1 -> session.selection.returnToLive()
-            2 -> session.selection.previewSelected()
-            else -> return 1
+
+            1 -> {
+                session.selection.returnToLive()
+            }
+
+            2 -> {
+                session.selection.previewSelected()
+            }
+
+            else -> {
+                return 1
+            }
         }
     var selected = ""
     var preview = ""
