@@ -80,8 +80,21 @@ jobs:
                   const bounds = await retry.boundingBox();
                   assert(bounds, 'Retry has no screen bounds');
                   const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-                  const hitsCanvas = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) instanceof HTMLCanvasElement, point);
-                  assert(hitsCanvas, 'Retry center does not hit the Compose canvas');
+                  const hit = await page.evaluate(({ x, y }) => {
+                    let target = document.elementFromPoint(x, y);
+                    const tags = [];
+                    const visited = new Set();
+                    // Document hit testing retargets the canvas to its Compose shadow host.
+                    while (target && !visited.has(target)) {
+                      visited.add(target);
+                      tags.push(target.tagName);
+                      const child = target.shadowRoot?.elementFromPoint(x, y);
+                      if (!child || visited.has(child)) break;
+                      target = child;
+                    }
+                    return { canvas: target instanceof HTMLCanvasElement, tags };
+                  }, point);
+                  assert(hit.canvas, 'Retry center does not hit the Compose canvas: ' + (hit.tags.join(' > ') || 'no target'));
                   if (options.hasTouch) {
                     await page.touchscreen.tap(point.x, point.y);
                   } else {
