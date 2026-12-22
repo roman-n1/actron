@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -111,9 +113,8 @@ final class FlatChart {
             """);
         var actions = edges.stream().map(Edge::action).distinct().toList();
         for (String action : actions) {
-            text.append("data object Action").append(action).append(" : Action\n");
+            text.append("data object Action").append(action).append(" : Action\n\n");
         }
-        if (!actions.isEmpty()) text.append('\n');
         text.append("val draftChart =\n    stateChart(StateId(\"").append(initial).append("\")) {\n");
         for (String state : states) {
             text.append("        state(StateId(\"").append(state).append("\"))");
@@ -132,8 +133,26 @@ final class FlatChart {
         return text.append("    }\n").toString();
     }
 
+    List<String> unreachableStates() {
+        if (states.isEmpty()) return List.of();
+        var reached = new HashSet<String>();
+        var next = new ArrayDeque<String>();
+        reached.add(initial);
+        next.add(initial);
+        while (!next.isEmpty()) {
+            String state = next.remove();
+            for (Edge edge : edges) {
+                if (edge.from().equals(state) && reached.add(edge.to())) next.add(edge.to());
+            }
+        }
+        return states.stream().filter(state -> !reached.contains(state)).toList();
+    }
+
     void saveNew(Path destination) throws IOException {
-        require(destination.getFileName().toString().endsWith(".kt"), "Choose a new .kt file.");
+        var name = destination.getFileName();
+        require(name != null && name.toString().endsWith(".kt"), "Choose a new .kt file.");
+        var unreachable = unreachableStates();
+        require(unreachable.isEmpty(), "Unreachable from the initial state: " + String.join(", ", unreachable));
         Files.writeString(destination, kotlinSource(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
     }
 

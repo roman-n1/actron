@@ -15,6 +15,7 @@ public final class FlatChartTest {
         import actron.statechart.stateChart
 
         data object ActionRetry : Action
+
         data object ActionStop : Action
 
         val draftChart =
@@ -72,6 +73,10 @@ public final class FlatChartTest {
         try {
             expectFailure(IllegalArgumentException.class, () -> chart.saveNew(directory.resolve("Draft.txt")));
             check(Files.notExists(directory.resolve("Draft.txt")), "Rejected save writes nothing");
+            var incomplete = chart.addState("Unreachable");
+            check(incomplete.unreachableStates().equals(List.of("Unreachable")), "Validate reachability from the initial state");
+            expectFailure(IllegalArgumentException.class, () -> incomplete.saveNew(destination));
+            check(Files.notExists(destination), "Unreachable graph must not be written");
             chart.saveNew(destination);
             check(Files.readString(destination).equals(EXPECTED), "Preview equals exported bytes");
             expectFailure(FileAlreadyExistsException.class, () -> rename.saveNew(destination));

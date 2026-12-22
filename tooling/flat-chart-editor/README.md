@@ -21,7 +21,7 @@ editable list. Renaming a state retargets its incoming and outgoing edges; delet
 removes its edges, and if it was initial, the first remaining state becomes initial.
 
 Select **Save new .kt…** to export exactly the previewed text. Cancelling writes nothing.
-The editor refuses to overwrite an existing file. Move the generated declarations into
+Connect every state from the initial state before exporting. The editor refuses to overwrite an existing file. Move the generated declarations into
 your own source package and use the normal Actron APIs to supply behavior and runtime.
 Kotlin is the source of truth after export: there is no import or two-way editing.
 

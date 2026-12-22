@@ -187,8 +187,10 @@ final class FlatChartEditor {
         boolean exportable = !draft.states().isEmpty();
         source.setText(exportable ? draft.kotlinSource() : "");
         source.setCaretPosition(0);
-        save.setEnabled(exportable);
-        status.setText(message);
+        var unreachable = draft.unreachableStates();
+        save.setEnabled(exportable && unreachable.isEmpty());
+        status.setText(unreachable.isEmpty()
+            ? message : "Connect from the initial state: " + String.join(", ", unreachable));
     }
 
     private static JPanel listPanel(String title, JList<?> items, JButton... buttons) {
