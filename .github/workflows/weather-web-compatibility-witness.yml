@@ -100,7 +100,7 @@ jobs:
                   } else {
                     await page.mouse.click(point.x, point.y);
                   }
-                  await page.getByText('Witness City', { exact: true }).waitFor({ state: 'visible' });
+                  await page.getByRole('button', { name: 'Witness City Test Country', exact: true }).waitFor({ state: 'visible' });
                   assert.deepEqual(queries, ['witness', 'witness']);
                   assert(assets.size, 'No application assets observed');
                   console.log(label + ': Retry preserved query and rendered result; served assets:', [...assets].sort());
