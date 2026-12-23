@@ -3,6 +3,7 @@ package actron.example.weather.app.debug
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
+import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 
 /** Synthetic developer fixture. The caller owns a local, mutually authenticated TLS socket and worker. */
@@ -17,11 +18,33 @@ internal object ProtectedOfflineWeatherViewer {
         router: OfflineWeatherViewerRouter,
         approve: (OfflineViewerRequest) -> Boolean,
     ) {
+        provide(socket, router, approve, clientProvider = false)
+    }
+
+    /** Test-only Android provider connects through adb reverse to the mutually authenticating viewer. */
+    fun provideOverReverseTunnel(
+        socket: SSLSocket,
+        router: OfflineWeatherViewerRouter,
+        approve: (OfflineViewerRequest) -> Boolean,
+    ) {
+        provide(socket, router, approve, clientProvider = true)
+    }
+
+    private fun provide(
+        socket: SSLSocket,
+        router: OfflineWeatherViewerRouter,
+        approve: (OfflineViewerRequest) -> Boolean,
+        clientProvider: Boolean,
+    ) {
         socket.use {
             require(socket.inetAddress.isLoopbackAddress)
-            require(!socket.useClientMode && socket.needClientAuth)
+            require(socket.useClientMode == clientProvider)
+            if (!clientProvider) require(socket.needClientAuth)
             socket.soTimeout = 5_000
             socket.startHandshake()
+            val tls: SSLSession = socket.session
+            check(tls.peerCertificates.isNotEmpty())
+            check(requireNotNull(tls.localCertificates).isNotEmpty())
             val input = DataInputStream(socket.inputStream)
             val output = DataOutputStream(socket.outputStream)
             when (val admission = router.requestAttach(input.readInt())) {

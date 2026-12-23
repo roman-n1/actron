@@ -74,6 +74,7 @@ kotlin {
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
         }
+        jvmTest.kotlin.srcDir("src/observationDemoJvmTest/kotlin")
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")

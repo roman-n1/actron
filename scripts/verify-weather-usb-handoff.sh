@@ -24,3 +24,18 @@ assert len(cases) == 1 and not any(child.tag in {"failure", "error", "skipped"} 
 assert "Weather emulator handoff opened the exact redacted Retry graph" in "\n".join(node.text or "" for node in suite.iter("system-out"))
 print("Weather emulator handoff opened the exact redacted Retry graph")
 PYTHON
+
+ACTRON_WEATHER_PROTECTED_ANDROID_E2E=1 ./gradlew :weather:debugTools:jvmTest --rerun \
+  --tests '*DeveloperWeatherProtectedAndroidTest' --max-workers=2 --no-parallel --console=plain |
+  tee "$evidence/protected-viewer.log"
+report=examples/weather/debugTools/build/test-results/jvmTest/TEST-actron.example.weather.app.debug.DeveloperWeatherProtectedAndroidTest.xml
+python3 - "$report" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+suite = ET.parse(sys.argv[1]).getroot()
+cases = suite.findall("testcase")
+assert len(cases) == 1 and not any(child.tag in {"failure", "error", "skipped"} for child in cases[0]), "Protected observation test did not pass"
+assert "Actual Android CitySearch follows explicit consent over mutually authenticated adb reverse" in "\n".join(node.text or "" for node in suite.iter("system-out"))
+print("Actual Android CitySearch follows explicit consent over mutually authenticated adb reverse")
+PY

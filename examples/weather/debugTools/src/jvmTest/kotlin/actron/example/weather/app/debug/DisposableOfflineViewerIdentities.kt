@@ -20,6 +20,20 @@ internal object DisposableOfflineViewerIdentities {
             context(server, client, password) to context(client, server, password)
         }
 
+    /** Provision only the disposable emulator's own key and the viewer's public certificate. */
+    fun viewerForDevice(provision: (Path, Path, Path) -> Unit): SSLContext =
+        withTemporaryFolder { folder, password ->
+            val viewer = identity(folder, "viewer", password)
+            val device = identity(folder, "device", password)
+            val certificate: Certificate = KeyStore.getInstance(viewer.toFile(), password.toCharArray()).getCertificate("peer")
+            val certificateFile: Path = folder.resolve("viewer.der")
+            val passwordFile: Path = folder.resolve("password")
+            Files.write(certificateFile, certificate.encoded)
+            Files.writeString(passwordFile, password)
+            provision(device, certificateFile, passwordFile)
+            context(viewer, device, password)
+        }
+
     fun withTemporaryIdentities(block: (SSLContext, SSLContext, SSLContext, SSLContext) -> Unit) {
         val identities =
             withTemporaryFolder { folder, password ->
