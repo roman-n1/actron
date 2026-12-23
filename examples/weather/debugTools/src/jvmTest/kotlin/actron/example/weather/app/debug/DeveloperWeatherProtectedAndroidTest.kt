@@ -92,14 +92,20 @@ class DeveloperWeatherProtectedAndroidTest {
         view: OfflineWeatherObservationView,
     ) {
         val deadline = TimeSource.Monotonic.markNow() + 10.seconds
+        var lastUpdate: OfflineObservationPoll = OfflineObservationPoll.Drained(0)
         // The wire itself is demand-driven. Wait for the owner's asynchronous commit, not a guessed delay.
         while (deadline.hasNotPassedNow()) {
             output.writeByte(1)
-            view.accept(ProtectedOfflineWeatherViewer.readObservation(input))
-            check(view.status != OfflineObservationViewStatus.Disconnected) { "Android owner closed before Success" }
-            if (view.status == OfflineObservationViewStatus.Following(OfflineSearchPhase.Success, 0)) return
+            lastUpdate = ProtectedOfflineWeatherViewer.readObservation(input)
+            view.accept(lastUpdate)
+            val status = view.status
+            check(status != OfflineObservationViewStatus.Disconnected) { "Android owner closed before Success: $lastUpdate" }
+            if (status is OfflineObservationViewStatus.Following && status.latest == OfflineSearchPhase.Success) {
+                assertEquals(0L, status.missed, "Success arrived with skipped phases")
+                return
+            }
         }
-        error("The same Android search never completed on the protected viewer")
+        error("The same Android search never completed on the protected viewer: last=$lastUpdate, view=${view.status}")
     }
 
     private fun withViewer(

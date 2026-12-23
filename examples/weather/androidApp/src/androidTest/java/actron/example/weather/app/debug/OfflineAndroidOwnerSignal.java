@@ -1,31 +1,22 @@
 package actron.example.weather.app.debug;
 
-import android.os.FileObserver;
 import java.io.File;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /** Test-only local owner input, deliberately separate from the TLS viewer's protocol. */
 final class OfflineAndroidOwnerSignal {
     static void await(File folder, String name) throws InterruptedException {
-        final CountDownLatch arrived = new CountDownLatch(1);
         final File marker = new File(folder, name);
-        final FileObserver observer = new FileObserver(folder.getAbsolutePath(),
-                FileObserver.CREATE | FileObserver.MOVED_TO | FileObserver.CLOSE_WRITE) {
-            @Override
-            public void onEvent(int event, String path) {
-                if (name.equals(path)) arrived.countDown();
-            }
-        };
-        observer.startWatching();
-        try {
-            // Handles a local decision arriving before the watcher was registered.
-            if (marker.isFile()) arrived.countDown();
-            if (!arrived.await(20, TimeUnit.SECONDS) || !marker.isFile()) {
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        // Independent waiters may share the same directory. FileObserver registrations
+        // for one inode share a watch descriptor, so stopping one can silence another.
+        // The persistent marker is the source of truth; no event delivery is required.
+        while (!marker.isFile()) {
+            final long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
                 throw new AssertionError("Synthetic owner decision did not arrive: " + name);
             }
-        } finally {
-            observer.stopWatching();
+            TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(25)));
         }
     }
 
