@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import javax.net.ssl.SSLSocket
 
 /** Local demo host. Observation carries only a phase; fixture controls never come from the viewer. */
 internal class OfflineWeatherDemoSession(
@@ -58,6 +59,11 @@ internal class OfflineWeatherDemoSession(
     fun finishSyntheticSearch() {
         response.complete(emptyList())
     }
+
+    fun serveProtectedViewer(
+        socket: SSLSocket,
+        approve: (OfflineViewerRequest) -> Boolean,
+    ) = ProtectedOfflineWeatherViewer.serve(socket, router, approve)
 
     fun requestViewer() = router.requestAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION)
 
