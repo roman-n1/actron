@@ -107,10 +107,29 @@ internal object ProtectedOfflineWeatherViewer {
             OfflineSearchPhase.Error -> 6
         }
 
-    private const val NEXT = 1
+    fun readObservation(input: DataInputStream): OfflineObservationPoll =
+        when (input.readUnsignedByte()) {
+            READY -> OfflineObservationPoll.Ready(OfflineSearchObservation(input.readLong(), readPhase(input)))
+            DRAINED -> OfflineObservationPoll.Drained(input.readLong())
+            CLOSED -> OfflineObservationPoll.Closed
+            else -> throw IOException("Unknown synthetic viewer frame")
+        }
+
+    private fun readPhase(input: DataInputStream): OfflineSearchPhase =
+        when (input.readUnsignedByte()) {
+            1 -> OfflineSearchPhase.Idle
+            2 -> OfflineSearchPhase.QueryChanged
+            3 -> OfflineSearchPhase.Debouncing
+            4 -> OfflineSearchPhase.Loading
+            5 -> OfflineSearchPhase.Success
+            6 -> OfflineSearchPhase.Error
+            else -> throw IOException("Unknown synthetic phase")
+        }
+
+    const val NEXT = 1
     private const val DENIED = 0
-    private const val PENDING = 1
-    private const val ATTACHED = 2
+    const val PENDING = 1
+    const val ATTACHED = 2
     private const val READY = 3
     private const val DRAINED = 4
     private const val CLOSED = 5

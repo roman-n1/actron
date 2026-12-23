@@ -22,20 +22,13 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.SocketTimeoutException
-import java.nio.file.Files
-import java.nio.file.Path
-import java.security.KeyStore
-import java.security.SecureRandom
-import java.security.cert.Certificate
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
-import javax.net.ssl.TrustManagerFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -45,7 +38,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class ProtectedOfflineWeatherViewerTest {
     @Test
     fun authenticatedLoopbackStillRequiresOwnerApprovalAndReportsDroppedPhases() {
-        withTemporaryIdentities { server, client, untrusted, impostor ->
+        DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, untrusted, impostor ->
             val router = OfflineWeatherViewerRouter()
             try {
                 router.observe(OfflineSearchPhase.Idle)
@@ -161,7 +154,7 @@ class ProtectedOfflineWeatherViewerTest {
             try {
                 store.start()
                 runCurrent()
-                withTemporaryIdentities { server, client, _, _ ->
+                DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, _, _ ->
                     withConnection(server, client, router, { true }) { socket ->
                         val request = DataOutputStream(socket.outputStream)
                         val incoming = DataInputStream(socket.inputStream)
@@ -261,79 +254,5 @@ class ProtectedOfflineWeatherViewerTest {
                 worker.get(10, TimeUnit.SECONDS)
             }
         }
-    }
-
-    private fun withTemporaryIdentities(block: (SSLContext, SSLContext, SSLContext, SSLContext) -> Unit) {
-        val folder: Path = Files.createTempDirectory("actron-offline-tls-")
-        try {
-            val server = identity(folder, "server")
-            val client = identity(folder, "client")
-            val other = identity(folder, "untrusted")
-            block(context(server, client), context(client, server), context(other, server), context(other, client))
-        } finally {
-            folder.toFile().deleteRecursively()
-        }
-    }
-
-    private fun identity(
-        folder: Path,
-        name: String,
-    ): Path {
-        val path: Path = folder.resolve("$name.p12")
-        val executable = if (System.getProperty("os.name").startsWith("Windows")) "keytool.exe" else "keytool"
-        val keytool: Path = Path.of(System.getProperty("java.home"), "bin", executable)
-        val process: Process =
-            ProcessBuilder(
-                keytool.toString(),
-                "-genkeypair",
-                "-alias",
-                "peer",
-                "-keyalg",
-                "EC",
-                "-groupname",
-                "secp256r1",
-                "-dname",
-                "CN=$name",
-                "-validity",
-                "2",
-                "-storetype",
-                "PKCS12",
-                "-keystore",
-                path.toString(),
-                "-storepass",
-                TEST_PASSWORD,
-                "-keypass",
-                TEST_PASSWORD,
-                "-noprompt",
-            ).redirectErrorStream(true).redirectOutput(folder.resolve("$name.log").toFile()).start()
-        try {
-            check(process.waitFor(15, TimeUnit.SECONDS)) { "Test keytool timed out" }
-            check(process.exitValue() == 0) { Files.readString(folder.resolve("$name.log")) }
-        } finally {
-            process.destroyForcibly()
-        }
-        return path
-    }
-
-    private fun context(
-        own: Path,
-        trusted: Path,
-    ): SSLContext {
-        val password = TEST_PASSWORD.toCharArray()
-        val keyManagers: KeyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-        keyManagers.init(KeyStore.getInstance(own.toFile(), password), password)
-        val certificate: Certificate = KeyStore.getInstance(trusted.toFile(), password).getCertificate("peer")
-        val trust: KeyStore = KeyStore.getInstance(own.toFile(), password)
-        trust.deleteEntry("peer")
-        trust.setCertificateEntry("peer", certificate)
-        val trustManagers: TrustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-        trustManagers.init(trust)
-        val tls: SSLContext = SSLContext.getInstance("TLS")
-        tls.init(keyManagers.keyManagers, trustManagers.trustManagers, SecureRandom())
-        return tls
-    }
-
-    companion object {
-        private const val TEST_PASSWORD = "actron-disposable-test"
     }
 }
