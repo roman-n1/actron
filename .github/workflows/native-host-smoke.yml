@@ -71,3 +71,28 @@ jobs:
           COROUTINES_KLIB="$deps/coroutines.klib" \
           ATOMICFU_KLIB="$deps/atomicfu.klib" \
           bash verification/native-host/compile.sh linux_x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check observed HAP archive verifier controls
+        run: python3 -B -m unittest discover -s verification/native-host/ohos/observed -p test_verify_hap.py
+      - name: Observe the real Kotlin/Native fixture via Node-API
+        shell: bash
+        run: |
+          set -euo pipefail
+          headers="$RUNNER_TEMP/actron-node-headers"
+          mkdir "$headers"
+          version=$(node -p process.version)
+          archive="node-$version-headers.tar.gz"
+          base="https://nodejs.org/dist/$version"
+          (
+            cd "$headers"
+            curl -fsSL --retry 3 "$base/$archive" -o "$archive"
+            curl -fsSL --retry 3 "$base/SHASUMS256.txt" -o SHASUMS256.txt
+            awk -v file="$archive" '$2 == file { print; found++ } END { if (found != 1) exit 1 }' SHASUMS256.txt > expected.sha256
+            sha256sum --check expected.sha256
+            tar -xzf "$archive"
+          )
+          NODE_HEADERS="$headers/node-$version/include/node" \
+          ACTRON_OBSERVED_LINUX_CORE="$GITHUB_WORKSPACE/build/native-host/linux_x64/libactron_smoke.so" \
+          bash verification/native-host/ohos/observed/test-host.sh
