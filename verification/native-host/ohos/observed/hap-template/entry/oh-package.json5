@@ -1,0 +1,8 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Native Actron observation probe",
+  "dependencies": {
+    "libactron_observed_napi.so": "file:./src/main/cpp/types/libactron_observed_napi"
+  }
+}
