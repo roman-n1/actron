@@ -11,10 +11,18 @@ adb install -r examples/weather/androidApp/build/outputs/apk/debug/androidApp-de
 adb install -r examples/weather/androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
 evidence=examples/weather/debugTools/build/reports/protected-owner-ui
 mkdir -p "$evidence"
+# Retain the native synthetic-owner diagnostics and exact XML even on failure. Never
+# collect other device logs, raw credentials, coordinates, or application payloads.
+rc=0
 ACTRON_WEATHER_OWNER_UI_E2E=1 ./gradlew :weather:debugTools:jvmTest --rerun \
-  --tests '*DeveloperWeatherProtectedAndroidTest.actualAndroidOwnerUiApprovesEachConnectionAndClosesOnBackground' --max-workers=2 --no-parallel --console=plain | tee "$evidence/receiver.log"
+  --tests '*DeveloperWeatherProtectedAndroidTest.actualAndroidOwnerUiApprovesEachConnectionAndClosesOnBackground' --max-workers=2 --no-parallel --console=plain | tee "$evidence/receiver.log" || rc=$?
+adb logcat -d -s ActronOwnerDemo:I '*:S' > "$evidence/owner-device.log" || true
 report=examples/weather/debugTools/build/test-results/jvmTest/TEST-actron.example.weather.app.debug.DeveloperWeatherProtectedAndroidTest.xml
-cp "$report" "$evidence/owner-ui.xml"
+if [[ -f "$report" ]]; then cp "$report" "$evidence/owner-ui.xml"; fi
+if (( rc != 0 )); then
+  cat "$evidence/owner-device.log"
+  exit "$rc"
+fi
 python3 - "$report" <<'PY'
 import sys
 import xml.etree.ElementTree as ET

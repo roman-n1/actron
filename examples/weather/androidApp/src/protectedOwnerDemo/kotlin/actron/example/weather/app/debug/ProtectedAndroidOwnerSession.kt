@@ -11,6 +11,7 @@ import actron.statechart.machine.Decision
 import actron.statechart.machine.DecisionObserver
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineStore
+import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +76,7 @@ internal class ProtectedAndroidOwnerSession(
 
     fun connect() {
         if (!consent.connect()) return
+        Log.i("ActronOwnerDemo", "Connection requested by local owner")
         scope.launch(Dispatchers.IO) {
             try {
                 val endpoint = setup
@@ -84,24 +86,35 @@ internal class ProtectedAndroidOwnerSession(
                     try {
                         val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
                         socket.connect(InetSocketAddress(loopback, endpoint.port), 5_000)
+                        Log.i("ActronOwnerDemo", "Loopback socket connected")
                         socket.enabledProtocols = arrayOf("TLSv1.3")
                         ProtectedOfflineWeatherViewer.provideOverReverseTunnel(socket, router) { request ->
-                            runBlocking { consent.await(request) }
+                            Log.i("ActronOwnerDemo", "Negotiated local consent request")
+                            runBlocking { consent.await(request) }.also { allowed ->
+                                Log.i("ActronOwnerDemo", if (allowed) "Owner allowed" else "Owner refused")
+                            }
                         }
                     } finally {
                         transport.release(socket)
                     }
                 }
                 connectionMessage.value = "Local viewer disconnected"
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                // Synthetic developer diagnostics: no exception message, endpoint, payload or identity material.
+                Log.w(
+                    "ActronOwnerDemo",
+                    "Connection failed: ${failure.javaClass.name}: ${failure.stackTrace.take(6).joinToString(" | ")}",
+                )
                 connectionMessage.value = "Local viewer unavailable"
             } finally {
                 consent.disconnected()
+                Log.i("ActronOwnerDemo", "Connection ended")
             }
         }
     }
 
     override fun close() {
+        Log.i("ActronOwnerDemo", "Owner session closing")
         consent.close()
         router.close()
         transport.close()
