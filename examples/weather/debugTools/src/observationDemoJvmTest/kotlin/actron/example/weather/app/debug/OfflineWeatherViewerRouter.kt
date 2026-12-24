@@ -1,12 +1,5 @@
 package actron.example.weather.app.debug
 
-internal enum class OfflineObservationMode(
-    val version: Int,
-) {
-    Phase(1),
-    Display(2),
-}
-
 /** Test fixture. Each attachment owns its queue and view; the Store owns this stable reducer. */
 internal class OfflineWeatherViewerRouter(
     private val mode: OfflineObservationMode = OfflineObservationMode.Phase,

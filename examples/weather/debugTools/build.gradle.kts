@@ -74,6 +74,9 @@ kotlin {
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
         }
+        named("commonTest") {
+            kotlin.srcDir("src/observationWire/kotlin")
+        }
         named("jvmTest") {
             kotlin.srcDir("src/observationDemoJvmTest/kotlin")
         }
