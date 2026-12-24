@@ -12,6 +12,7 @@ import actron.statechart.machine.DecisionObserver
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineStore
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +24,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import javax.net.ssl.SSLContext
+import java.security.GeneralSecurityException
 import javax.net.ssl.SSLSocket
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -77,40 +79,66 @@ internal class ProtectedAndroidOwnerSession(
     fun connect() {
         if (!consent.connect()) return
         Log.i("ActronOwnerDemo", "Connection requested by local owner")
-        scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) { runConnection() }
+    }
+
+    private fun runConnection() {
+        try {
+            serveViewer(setup)
+            connectionMessage.value = "Local viewer disconnected"
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: IOException) {
+            reportConnectionFailure(failure)
+        } catch (failure: GeneralSecurityException) {
+            reportConnectionFailure(failure)
+        } catch (failure: IllegalArgumentException) {
+            reportConnectionFailure(failure)
+        } catch (failure: IllegalStateException) {
+            reportConnectionFailure(failure)
+        } finally {
+            consent.disconnected()
+            Log.i("ActronOwnerDemo", "Connection ended")
+        }
+    }
+
+    private fun serveViewer(endpoint: Endpoint) {
+        // Android's resumed TLS 1.3 sessions need not expose the original local certificate.
+        // A separate context per connection authenticates the same pinned identities afresh;
+        // never relax the certificate check or inherit the previous viewer's session cache.
+        val socket =
+            endpoint.identity
+                .freshContext()
+                .socketFactory
+                .createSocket() as SSLSocket
+        socket.use {
+            if (!transport.claim(socket)) return
             try {
-                val endpoint = setup
-                val socket = endpoint.tls.socketFactory.createSocket() as SSLSocket
-                socket.use {
-                    if (!transport.claim(socket)) return@launch
-                    try {
-                        val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
-                        socket.connect(InetSocketAddress(loopback, endpoint.port), 5_000)
-                        Log.i("ActronOwnerDemo", "Loopback socket connected")
-                        socket.enabledProtocols = arrayOf("TLSv1.3")
-                        ProtectedOfflineWeatherViewer.provideOverReverseTunnel(socket, router) { request ->
-                            Log.i("ActronOwnerDemo", "Negotiated local consent request")
-                            runBlocking { consent.await(request) }.also { allowed ->
-                                Log.i("ActronOwnerDemo", if (allowed) "Owner allowed" else "Owner refused")
-                            }
-                        }
-                    } finally {
-                        transport.release(socket)
-                    }
-                }
-                connectionMessage.value = "Local viewer disconnected"
-            } catch (failure: Exception) {
-                // Synthetic developer diagnostics: no exception message, endpoint, payload or identity material.
-                Log.w(
-                    "ActronOwnerDemo",
-                    "Connection failed: ${failure.javaClass.name}: ${failure.stackTrace.take(6).joinToString(" | ")}",
-                )
-                connectionMessage.value = "Local viewer unavailable"
+                val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+                socket.connect(InetSocketAddress(loopback, endpoint.port), 5_000)
+                Log.i("ActronOwnerDemo", "Loopback socket connected")
+                socket.enabledProtocols = arrayOf("TLSv1.3")
+                ProtectedOfflineWeatherViewer.provideOverReverseTunnel(socket, router, ::awaitConsent)
             } finally {
-                consent.disconnected()
-                Log.i("ActronOwnerDemo", "Connection ended")
+                transport.release(socket)
             }
         }
+    }
+
+    private fun awaitConsent(request: OfflineViewerRequest): Boolean {
+        Log.i("ActronOwnerDemo", "Negotiated local consent request")
+        return runBlocking { consent.await(request) }.also { allowed ->
+            Log.i("ActronOwnerDemo", if (allowed) "Owner allowed" else "Owner refused")
+        }
+    }
+
+    private fun reportConnectionFailure(failure: Exception) {
+        // Synthetic developer diagnostics: no exception message, endpoint, payload or identity material.
+        Log.w(
+            "ActronOwnerDemo",
+            "Connection failed: ${failure.javaClass.name}: ${failure.stackTrace.take(6).joinToString(" | ")}",
+        )
+        connectionMessage.value = "Local viewer unavailable"
     }
 
     override fun close() {
@@ -128,12 +156,12 @@ internal class ProtectedAndroidOwnerSession(
         val port = portFile.readText().trim().toInt()
         require(port in 1..65535)
         check(portFile.delete())
-        return Endpoint(port, loadOfflineDeviceIdentity(folder))
+        return Endpoint(port, loadOfflineDeviceViewerIdentity(folder))
     }
 
     private data class Endpoint(
         val port: Int,
-        val tls: SSLContext,
+        val identity: OfflineDeviceViewerIdentity,
     )
 }
 
