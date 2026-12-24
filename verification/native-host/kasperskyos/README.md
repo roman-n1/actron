@@ -76,3 +76,7 @@ next acceptance gate is a real KOS-built runtime that can package and execute
 Actron's state, event, cancellation and close smoke scenario on the vendor
 QEMU guest without weakening its policy. Do not add a published KMP target
 until that is demonstrated.
+
+A separate [JavaScript feasibility path](js-probe/README.md) has a working
+bounded interpreter control on the KOS guest. Its actual Actron JavaScript
+artifact and guest run still need verification; it is not a native port.
