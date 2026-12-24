@@ -82,7 +82,9 @@ ArkTS, build a HAP, or verify target execution.
 Use a disposable native DevEco project for ARM64 and copy the overlay's
 `entry/` contents into it. Add the dependency below to the `dependencies`
 object in the DevEco module's `entry/oh-package.json5` (do not replace other
-entries), and register `pages/SmokePage` as a page in the module's page profile.
+entries), and register `pages/SmokePage` as a page in the module's page profile. Set
+`EntryAbility.onWindowStageCreate` to load `pages/SmokePage` rather than the
+template's original page, and select the phone device type for this ARM64 fixture.
 
 ```json
 "libactron_smoke_napi.so": "file:./src/main/cpp/types/libactron_smoke_napi"
@@ -90,8 +92,9 @@ entries), and register `pages/SmokePage` as a page in the module's page profile.
 
 See Huawei's [third-party .so integration guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/integrate-third-party-dlls/)
 and [command line build guide](https://developer.huawei.com/consumer/en/doc/harmonyos-guides/ide-command-line-building-app/).
-After building a **development-signed** HAP in your local DevEco project, check
-the actual package before installing it:
+After building a HAP in your local DevEco project, check the actual package.
+An unsigned package can be verified, but a **development-signed** HAP is needed
+for installation. Verify the signed package again before installing it:
 
 ```sh
 python3 verification/native-host/ohos/verify_hap.py \
@@ -102,9 +105,32 @@ This checks that the two native files under `libs/arm64-v8a` match the
 staged, previously checked libraries byte for byte. It rejects a package with
 duplicate verified members or copies of the smoke libraries under a different ABI.
 Keep these two prebuilt libraries unmodified in your packaging setup: if the
-SDK strips or replaces them, the exact-byte check will not pass. The JSON
-output records the HAP and native hashes, the bundle/module/ability, and all
-three API fields from the actual manifest. It does **not** check the
+SDK strips or replaces them, the exact-byte check will not pass. In the
+disposable module's `entry/build-profile.json5`, keep native stripping enabled
+and exclude only the two verified fixture libraries:
+
+```json5
+"buildOption": {
+  "nativeLib": {
+    "debugSymbol": {
+      "strip": true,
+      "exclude": ["**/libactron_smoke.so", "**/libactron_smoke_napi.so"]
+    }
+  }
+}
+```
+
+This was verified with DevEco Studio 6.1.1 Release (SDK 6.1.1.125/API 24)
+on macOS ARM64, using the CPF toolchain's own pinned OHOS sysroot
+`sysroot-ohos-26.0.0.38-01` for the Kotlin library and N-API bridge. The
+unsigned ARM64 HAP assembled successfully; its manifest and both native
+library hashes passed `verify_hap.py`. The unmodified default strip step
+changed the library bytes and correctly failed verification. This records
+packaging evidence only: signing and execution on a HarmonyOS NEXT device
+or emulator remain unverified.
+
+The JSON output records the HAP and native hashes, the bundle/module/ability,
+and all three API fields from the actual manifest. It does **not** check the
 signature or launch the app.
 
 On a development-enabled HarmonyOS NEXT ARM64 device or emulator, use the SDK's
