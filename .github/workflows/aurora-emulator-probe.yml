@@ -45,28 +45,64 @@ jobs:
           devices=$(timeout 25 "$adt" device list --emulators-only)
           printf '%s\n' "$devices"
           grep -Eq '^#[0-9]+[[:space:]]+emulator-5\.2\.1\.200([[:space:]]|$)' <<<"$devices"
-          # The accelerated run exited before the guest was ready. Try the
-          # vendor's software mode independently; no host KVM is required.
+          # ADT 5.2.1.200 reports acceleration off but still generated
+          # -cpu host --enable-kvm on a cloud runner. Use the same vendor
+          # image, QEMU, and installer-created configuration via explicit TCG.
           timeout 25 "$adt" emulator config --device "$name" set acceleration off
           timeout 25 "$adt" emulator config --device "$name" get acceleration
-          trap 'timeout 25 "$adt" emulator stop --device "$name" || true' EXIT
-          if ! timeout 240 "$adt" emulator start --device "$name" --headless; then
-            qemu=$(find "$PWD" -type f -name qemu-system-x86_64 -print -quit)
-            if [[ -n "$qemu" ]]; then
-              file "$qemu"
-              if [[ $(file -b "$qemu") == ELF* ]]; then
-                ldd "$qemu" || true
-              fi
+          qemu="$PWD/tools/qemu/bin/qemu-system-x86_64"
+          guest="$PWD/emulators/5.2.1.200/DefaultEmulator"
+          test -x "$qemu"
+          test -f "$guest/image.qcow2"
+          test -d "$guest/vmshare"
+          test -d "$guest/ssh"
+          test -f "$PWD/ssh/id_rsa"
+          "$qemu" --version
+          # Only the disposable installer-created guest shares are mounted,
+          # read-only. Network, SSH, and VNC are restricted to loopback.
+          "$qemu" -cpu max -accel tcg,thread=multi -m 4096M -smp 4 \
+            -name "$name" -device virtio-vga,xres=360,yres=800,id=video \
+            -display none -vnc 127.0.0.1:3 -M q35,i8042=off \
+            -device virtio-tablet-pci,display=video,head=0 \
+            -audiodev none,id=audiodev0 -device intel-hda \
+            -device hda-duplex,audiodev=audiodev0 \
+            -device ahci,id=ahci -device ide-hd,drive=disk,bus=ahci.0 \
+            -nodefaults -drive "id=disk,file=$guest/image.qcow2,if=none" \
+            -nic user,mac=52:54:00:12:34:56,restrict=on,hostfwd=tcp:127.0.0.1:2223-:22 \
+            -virtfs "local,path=$guest/vmshare,mount_tag=configs,security_model=mapped,readonly=on" \
+            -virtfs "local,path=$guest/ssh,mount_tag=ssh,security_model=mapped,readonly=on" \
+            -serial "file:$work/serial.log" >"$work/qemu.log" 2>&1 &
+          qemu_pid=$!
+          cleanup() {
+            kill "$qemu_pid" 2>/dev/null || true
+            wait "$qemu_pid" 2>/dev/null || true
+            tail -80 "$work/qemu.log" || true
+            tail -80 "$work/serial.log" || true
+          }
+          trap cleanup EXIT
+          # Trust-on-first-use is limited to this newly created isolated guest.
+          # Subsequent authentication checks use the saved host key strictly.
+          known="$work/known_hosts"
+          touch "$known"
+          ssh_args=(-F /dev/null -o BatchMode=yes -o ConnectTimeout=5
+            -o IdentitiesOnly=yes -o "UserKnownHostsFile=$known"
+            -i "$PWD/ssh/id_rsa" -p 2223)
+          target=defaultuser@127.0.0.1
+          for i in {1..40}; do
+            if ! kill -0 "$qemu_pid" 2>/dev/null; then
+              echo 'Vendor QEMU exited before the guest was ready.' >&2
+              exit 1
             fi
-            exit 1
-          fi
-          for i in {1..20}; do
-            if timeout 8 "$adt" device exec --device "$name" -- uname -m >guest-arch.txt 2>guest-error.txt; then
+            if timeout 8 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=accept-new \
+                "$target" uname -m >guest-arch.txt 2>guest-error.txt; then
               cat guest-arch.txt
               grep -Fx x86_64 guest-arch.txt
-              timeout 8 "$adt" device exec --device "$name" -- cat /etc/os-release >guest-release.txt
-              grep -E '^NAME=.+' guest-release.txt
+              timeout 12 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes \
+                "$target" cat /etc/os-release >guest-release.txt
               cat guest-release.txt
+              grep -Eq '^ID="?auroraos"?$' guest-release.txt
+              grep -Eq '^VERSION_ID="?5\.2\.1\.200"?$' guest-release.txt
+              echo 'Actual Aurora 5.2.1.200 x86_64 guest confirmed (boot only).'
               exit 0
             fi
             sleep 5
