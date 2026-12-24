@@ -1,4 +1,5 @@
 #include "InspectorAdapter.h"
+#include "InspectorNative.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -8,13 +9,6 @@
 
 #include <limits>
 #include <memory>
-
-extern "C" {
-void *actron_verify_inspector_open(const char *data, int count);
-void actron_verify_inspector_close(void *session);
-int actron_verify_inspector_dispatch(void *session, int action, const char *id,
-    ActronPublishInspector publish, void *context);
-}
 
 static int dispatch(void *session, ActronInspectorAction action, const char *id,
     ActronPublishInspector publish, void *context) {
@@ -49,6 +43,11 @@ static bool assertReplay(const QByteArray &bytes, const QString &first, const QS
 
 int main(int argc, char **argv) {
     const QCoreApplication app(argc, argv);
+    // The true native boundary reports invalid input without allocating a session.
+    if (actron_verify_inspector_open(nullptr, 1) || actron_verify_inspector_open("x", 0)
+        || actron_verify_inspector_open("x", 8 * 1024 * 1024 + 1)
+        || actron_verify_inspector_open("not a recording", 15)) return 6;
+    actron_verify_inspector_close(nullptr);
     const QByteArray fixture = R"({
       "schema":"actron.verification.weather-screen/1",
       "metadata":{"projectName":"Actron","exportedAt":"2026-01-01T00:00:00Z"},

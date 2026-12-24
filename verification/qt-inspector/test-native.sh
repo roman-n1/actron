@@ -24,11 +24,18 @@ done
 "$KONANC" -target linux_x64 -produce dynamic "${libraries[@]}" \
     -o "$out/libactron_qt_inspector" "$adapter/NativeInspector.kt"
 
+# Verify the C ABI without Qt, and compile the same shim into the real host.
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror -I"$adapter" \
+    "$adapter/InspectorNative.c" "$adapter/native-boundary-test.c" -o "$out/native-boundary-test"
+"$out/native-boundary-test"
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror -fPIC -I"$adapter" \
+    -c "$adapter/InspectorNative.c" -o "$out/InspectorNative.o"
+
 read -r -a flags <<< "$(pkg-config --cflags Qt5Core)"
 read -r -a libs <<< "$(pkg-config --libs Qt5Core)"
 moc "$adapter/InspectorAdapter.h" -o "$out/moc_InspectorAdapter.cpp"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -fPIC -I"$adapter" "${flags[@]}" \
-    "$adapter/InspectorAdapter.cpp" "$adapter/native-test.cpp" "$out/moc_InspectorAdapter.cpp" \
+    "$adapter/InspectorAdapter.cpp" "$adapter/native-test.cpp" "$out/moc_InspectorAdapter.cpp" "$out/InspectorNative.o" \
     "${libs[@]}" -L"$out" '-Wl,-rpath,$ORIGIN' -lactron_qt_inspector -o "$out/qt-native-inspector"
 "$out/qt-native-inspector" "$recording"
 echo "QtCore + Actron native: adjacent IDs, live/re-preview and Weather Retry recording passed"

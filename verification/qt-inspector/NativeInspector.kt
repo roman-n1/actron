@@ -6,6 +6,7 @@ import actron.timetravel.HistoryTimeline
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.StableRef
@@ -13,8 +14,10 @@ import kotlinx.cinterop.asStableRef
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.invoke
 import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.pointed
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.toKString
+import kotlinx.cinterop.value
 import kotlinx.serialization.json.JsonElement
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.CName
@@ -35,44 +38,45 @@ private class InspectorSession(
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private typealias Publish = CPointer<CFunction<(COpaquePointer?, CPointer<ByteVar>, CPointer<ByteVar>, CPointer<ByteVar>) -> Unit>>
+private typealias Publish = CPointer<CFunction<(COpaquePointer, CPointer<ByteVar>, CPointer<ByteVar>, CPointer<ByteVar>) -> Unit>>
 
-// Verification-only C exports. Use one thread per session; the host must close each handle once.
+// Verification-only, non-null exports behind InspectorNative.c. The host owns each session.
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
-@CName("actron_verify_inspector_open")
+@CName("actron_inspector_open_checked")
 fun openInspector(
-    bytes: CPointer<ByteVar>?,
+    bytes: CPointer<ByteVar>,
     count: Int,
-): COpaquePointer? {
-    if (count !in 1..MAX_RECORDING_BYTES || bytes == null) return null
+    result: CPointer<COpaquePointerVar>,
+): Int {
+    if (count !in 1..MAX_RECORDING_BYTES) return 1
     return try {
-        StableRef.create(InspectorSession(bytes.readBytes(count))).asCPointer()
+        result.pointed.value = StableRef.create(InspectorSession(bytes.readBytes(count))).asCPointer()
+        0
     } catch (failure: Exception) {
-        null
+        1
     }
 }
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
-@CName("actron_verify_inspector_close")
-fun closeInspector(handle: COpaquePointer?) {
-    handle?.asStableRef<InspectorSession>()?.dispose()
+@CName("actron_inspector_close_checked")
+fun closeInspector(handle: COpaquePointer) {
+    handle.asStableRef<InspectorSession>().dispose()
 }
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
-@CName("actron_verify_inspector_dispatch")
+@CName("actron_inspector_dispatch_checked")
 fun dispatchInspector(
-    handle: COpaquePointer?,
+    handle: COpaquePointer,
     action: Int,
-    frameId: CPointer<ByteVar>?,
-    publish: Publish?,
-    context: COpaquePointer?,
+    frameId: CPointer<ByteVar>,
+    publish: Publish,
+    context: COpaquePointer,
 ): Int {
-    if (handle == null || publish == null) return 1
     val session = handle.asStableRef<InspectorSession>().get()
     val next =
         when (action) {
             0 -> {
-                val entry = session.entries[frameId?.toKString()] ?: return 1
+                val entry = session.entries.getOrElse(frameId.toKString()) { return 1 }
                 session.selection.select(entry)
             }
 
