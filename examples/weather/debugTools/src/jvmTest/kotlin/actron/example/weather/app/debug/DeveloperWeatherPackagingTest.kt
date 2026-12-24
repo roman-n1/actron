@@ -14,6 +14,14 @@ class DeveloperWeatherPackagingTest {
             listOf(
                 "actron.example.weather.app.debug.DeveloperWeatherReceiver",
                 "actron.example.weather.app.debug.DeveloperWeatherInspectorKt",
+                "actron.example.weather.app.debug.OfflineWeatherDemoInspector",
+                "actron.example.weather.app.debug.OfflineWeatherDemoSession",
+                "actron.example.weather.app.debug.OfflineWeatherViewerRouter",
+                "actron.example.weather.app.debug.ProtectedOfflineWeatherViewer",
+                "actron.example.weather.app.debug.ProtectedOfflineWeatherDemoInspector",
+                "actron.example.weather.app.debug.ProtectedOfflineWeatherDemoPeer",
+                "actron.example.weather.app.debug.OfflineDeviceViewerIdentityKt",
+                "actron.example.weather.app.debug.DisposableOfflineViewerIdentities",
             )
         for (name in namesToCheck) {
             Class.forName(name)

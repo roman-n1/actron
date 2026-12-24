@@ -347,7 +347,7 @@ See [Weather's recording and preview contract](examples/weather/README.md#sessio
 
 Start agents with [skills/README.md](skills/README.md). The repository provides three focused
 skills: [modeling and integration](skills/actron-model/SKILL.md),
-[testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
+[migration planning and implementation](skills/actron-migrate/SKILL.md), [testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
 Ask the agent to read the relevant `SKILL.md`; installation is optional.
 For a first test, start with the [Machine testing quick start](actron-test/statechart-testing.md#quick-start-test-the-machine-the-app-runs)
 and the executable Weather debounce scenario it links to.
@@ -410,6 +410,7 @@ Maven artifacts use the `io.github.roman-n1` group and Kotlin packages use `actr
 - [Kotlin code style](doc/guides/code-style.md): `./gradlew ktlintCheck` to verify, `./scripts/format-kotlin.sh` to format the entire repository.
 
 - [Machine MVI guide](doc/guides/machine-mvi.md): decisions, commands, lifetime and execution policies.
+- [State modeling cookbook](doc/guides/state-cookbook.md): what belongs in state, paged selection, and ViewModel migration.
 - [Absence policy](doc/guides/absence-policy.md): non-null API contracts, platform boundaries and CI enforcement.
 - [Device resource budgets](verification/resource-soak/README.md): required Android/iOS soak runs, resource cleanup, memory plateau and commit latency reports.
 - [Internal documentation](doc/internal/README.md): architecture, decisions, review evidence and roadmap.

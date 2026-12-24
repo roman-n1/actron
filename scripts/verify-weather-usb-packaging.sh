@@ -16,3 +16,12 @@ for class in actron.example.weather.android.UsbWeatherWriteKt actron.example.wea
   fi
 done
 echo "Weather debug APK contains the USB action and sender; the plain release APK does not"
+
+# The synthetic live observation fixture is test-source-only on Android as on Desktop.
+for class in actron.example.weather.app.debug.ProtectedOfflineWeatherViewer actron.example.weather.app.debug.OfflineWeatherViewerRouter actron.example.weather.app.debug.ProtectedAndroidObservationTest actron.example.weather.app.debug.OfflineDeviceViewerIdentityKt; do
+  if grep -Fq "$class" <<< "$debug" || grep -Fq "$class" <<< "$plain"; then
+    echo "Protected observation fixture leaked into an application APK: $class" >&2
+    exit 1
+  fi
+done
+echo "Weather debug and plain release APKs exclude the protected observation fixture"
