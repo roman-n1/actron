@@ -180,23 +180,31 @@ jobs:
             if grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"; then file_open=true; break; fi
           done
           $file_open || { echo 'The actual Weather source was not visible. See window evidence.'; exit 1; }
-          click_word() {
-            local name="$1" word="$2" minimum_y="$3"
+          click_refresh() {
+            local name="$1" point
             convert "$work/screens/$name.png" -resize 200% "$work/screens/$name-ocr.png"
-            tesseract "$work/screens/$name-ocr.png" stdout --psm 11 tsv 2>/dev/null >"$work/screens/$name.tsv"
-            local point
-            point=$(python3 - "$work/screens/$name.tsv" "$word" "$minimum_y" <<'PY'
-          import csv, sys
-          path, token, minimum_y = sys.argv[1:]
-          with open(path, newline="") as stream:
-              matches = [r for r in csv.DictReader(stream, delimiter="	")
-                         if r.get("text", "").casefold() == token.casefold()
-                         and int(r["top"]) >= 2 * int(minimum_y)]
+            tesseract "$work/screens/$name-ocr.png" stdout --psm 11 tsv 2>/dev/null > "$work/screens/$name.tsv"
+            point=$(python3 - "$work/screens/$name.tsv" <<'PY_REFRESH'
+          import collections, csv, sys
+          lines = collections.defaultdict(list)
+          with open(sys.argv[1], newline="") as stream:
+              for row in csv.DictReader(stream, delimiter="\t"):
+                  if row["text"].strip():
+                      lines[(row["block_num"], row["par_num"], row["line_num"])].append(row)
+          # The actual Refresh button is independent from the adjacent instruction
+          # "Run exportCitySearchPreview, then Refresh." in the observed split toolbar.
+          matches = [items[0] for items in lines.values()
+                     if len(items) == 1 and items[0]["text"].casefold() == "refresh"
+                     and float(items[0]["conf"]) >= 85]
           if len(matches) != 1:
-              sys.exit(f"Expected one visible {token!r} button or tab, found {len(matches)}")
+              sys.exit("Refresh button not uniquely identified apart from adjacent instruction")
           row = matches[0]
-          print((int(row["left"]) + int(row["width"]) // 2) // 2, (int(row["top"]) + int(row["height"]) // 2) // 2)
-          PY
+          x = (int(row["left"]) + int(row["width"])//2)//2
+          y = (int(row["top"]) + int(row["height"])//2)//2
+          if not (804 < x < 880 and 172 < y < 200):
+              sys.exit("Refresh label outside the observed toolbar button")
+          print(x,y)
+          PY_REFRESH
             ) || return 1
             read -r x y <<< "$point"
             xdotool mousemove "$x" "$y" click 1
@@ -260,7 +268,7 @@ jobs:
             sleep 1
           fi
           capture 03-actron-split
-          click_word 03-actron-split Refresh 0
+          click_refresh 03-actron-split
           sleep 2
           capture 04-city-search-graph
           grep -qi 'Double-click an unambiguous transition' "$work/screens/04-city-search-graph.txt"
@@ -367,4 +375,11 @@ jobs:
         with:
           name: weather-split-window
           path: ${{ runner.temp }}/actron-preview/screens/
+          if-no-files-found: warn
+      - name: Upload pinned synthetic graph and source map for local replay
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-split-preview-fixture
+          path: ${{ runner.temp }}/actron-preview/export/
           if-no-files-found: warn
