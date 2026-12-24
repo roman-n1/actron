@@ -72,3 +72,33 @@ with restricted user networking. It requires the exact two emitted messages
 and the post-evaluation memory check. The host needs the SDK's normal build
 dependencies (including parted, fdisk and mke2fs). No SDK, generated KPA or
 compiled JS is checked into this repository.
+
+## Experimental asynchronous Store follow-up
+
+The pure-decision baseline above remains a separate control. This follow-up
+also compiles a real `MachineStore` using the pinned Kotlin/JS coroutines
+runtime. It observes normal startup, a declared delayed transition and one
+emitted Finished event. A separate machine closes before its deadline, waits
+past that original deadline and proves there is no Done or Finished and the
+entry coroutine has stopped.
+
+The async host adds only bounded, single-threaded `setTimeout`,
+`clearTimeout` and monotonic `performance.now` to QuickJS. Promise jobs are
+drained before the next timer; callbacks are released on cancellation or
+before invocation. The fixture checks the actual timer queue drains to zero
+and retains the earlier memory/interrupt limit. It does not expose
+filesystem, network or OS modules. Its queue and event loop are verification
+infrastructure, not a production scheduler or Actron API.
+
+The same branch-scoped workflow now checks all four Kotlin/JS markers before
+uploading the exact bundle. For this later artifact use the optional async
+mode, after verifying the CI artifact and its internal checksum as above:
+
+```sh
+bash run-kos-actron.sh /path/to/sdk /path/to/quickjs-2026-06-04 \
+  /path/to/verified/artifact /path/to/new/scratch --async
+```
+
+The previous pure-only artifact and default host remain unchanged and can
+still be tested separately. The async target pass is pending until a real
+KOS ARM64 guest emits all four markers and confirms zero pending timers.

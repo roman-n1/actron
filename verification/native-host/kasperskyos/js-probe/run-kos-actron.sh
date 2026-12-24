@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 4 ]]; then
-    echo "usage: $0 SDK_ROOT QUICKJS_ROOT ARTIFACT_DIRECTORY NEW_SCRATCH_DIRECTORY" >&2
+if [[ $# != 4 && $# != 5 ]]; then
+    echo "usage: $0 SDK_ROOT QUICKJS_ROOT ARTIFACT_DIRECTORY NEW_SCRATCH_DIRECTORY [--async]" >&2
     exit 2
 fi
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -10,6 +10,12 @@ sdk=$(realpath -- "$1")
 quickjs=$(realpath -- "$2")
 artifact=$(realpath -- "$3")
 work=$(realpath -m -- "$4")
+mode=${5:-pure}
+case "$mode" in
+    pure) host=quickjs-kos-actron.c ;;
+    --async) host=quickjs-kos-async.c ;;
+    *) echo "unknown mode: $mode" >&2; exit 2 ;;
+esac
 [[ -f "$sdk/toolchain/share/toolchain-aarch64-kos.cmake" ]]
 [[ -f "$quickjs/kos-obj/libquickjs.a" ]]
 # A fresh directory avoids reusing an old generated header or disk image.
@@ -27,7 +33,7 @@ print("Verified JS SHA-256:", expected)
 PY
 )
 cp -a -- "$sdk/examples/hello" "$work/hello"
-cp -- "$here/quickjs-kos-actron.c" "$work/hello/hello/src/hello.c"
+cp -- "$here/$host" "$work/hello/hello/src/hello.c"
 python3 - "$artifact" "$work" <<'PY'
 from pathlib import Path
 import sys
@@ -54,7 +60,7 @@ export PATH="$sdk/toolchain/bin:$PATH"
     -D CMAKE_TOOLCHAIN_FILE="$sdk/toolchain/share/toolchain-aarch64-kos.cmake" \
     -D QUICKJS_ROOT="$quickjs"
 "$sdk/toolchain/bin/cmake" --build "$work/hello/build" --target qemu -j4
-python3 - "$sdk" "$work" <<'PY'
+python3 - "$sdk" "$work" "$mode" <<'PY'
 from pathlib import Path
 import os
 import select
@@ -63,7 +69,8 @@ import subprocess
 import sys
 import time
 
-sdk, work = map(Path, sys.argv[1:])
+sdk, work = map(Path, sys.argv[1:3])
+async_mode = sys.argv[3] == "--async"
 cmd = [
     str(sdk / "toolchain/qemu/bin/qemu-system-aarch64"),
     "-m", "2048", "-machine", "virt,gic-version=3,highmem=on,highmem-ecam=off",
@@ -79,6 +86,11 @@ markers = [
     b"ACTRON KOS JS RUN 2 Idle -> Loading -> Done; invalid Finish ignored; Finished observed",
     b"KOS Actron JS passed, memory limit rejected oversized allocation",
 ]
+if async_mode:
+    markers[2:2] = [
+        b"ACTRON KOS JS STORE Idle -> Loading -> Done; real timer; one Finished; entry stopped",
+        b"ACTRON KOS JS STORE CANCELED before deadline; no Done or Finished; entry stopped",
+    ]
 proc = subprocess.Popen(
     cmd, cwd=work / "hello/build/einit", stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT, start_new_session=True,
@@ -107,6 +119,10 @@ finally:
     (work / "guest-serial.log").write_bytes(data)
 assert all(data.count(m) == 1 for m in markers), "missing or repeated KOS guest output"
 assert b"Actron JS exception:" not in data
+if async_mode:
+    import re
+    match = re.search(rb"KOS Actron JS timers drained; canceled=(\d+) fired=(\d+) active=0", data)
+    assert match and int(match[1]) > 0 and int(match[2]) > 0, "timer queue did not drain"
 for marker in markers:
     print(marker.decode())
 PY

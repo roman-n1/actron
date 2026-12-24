@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   kotlin-js-probe:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-kasperskyos-link-feasibility'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/actron-kasperskyos-link-feasibility' || github.head_ref == 'codex/actron-kasperskyos-async-store-probe')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -40,6 +40,8 @@ jobs:
           node "$RUNNER_TEMP/actron-kos-js/actron-probe.js" | tee "$RUNNER_TEMP/actron-kos-js/node-output.txt"
           grep -Fx 'ACTRON KOS JS RUN 1 Idle -> Loading -> Done; invalid Finish ignored; Finished observed' "$RUNNER_TEMP/actron-kos-js/node-output.txt"
           grep -Fx 'ACTRON KOS JS RUN 2 Idle -> Loading -> Done; invalid Finish ignored; Finished observed' "$RUNNER_TEMP/actron-kos-js/node-output.txt"
+          grep -Fx 'ACTRON KOS JS STORE Idle -> Loading -> Done; real timer; one Finished; entry stopped' "$RUNNER_TEMP/actron-kos-js/node-output.txt"
+          grep -Fx 'ACTRON KOS JS STORE CANCELED before deadline; no Done or Finished; entry stopped' "$RUNNER_TEMP/actron-kos-js/node-output.txt"
           (cd "$RUNNER_TEMP/actron-kos-js" && sha256sum actron-probe.js > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
