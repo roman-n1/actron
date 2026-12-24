@@ -33,6 +33,84 @@ class DeveloperWeatherProtectedAndroidTest {
         println("Actual Android CitySearch sends a redacted committed display graph after fresh consent")
     }
 
+    @Test
+    fun actualAndroidOwnerUiApprovesEachConnectionAndClosesOnBackground() {
+        if (System.getenv("ACTRON_WEATHER_OWNER_UI_E2E").orEmpty() != "1") return
+        val serial = adb("get-serialno").trim()
+        check(serial.matches(Regex("emulator-[0-9]+"))) { "Use one disposable emulator" }
+        check(adb("-s", serial, "shell", "getprop", "ro.kernel.qemu").trim() == "1")
+        val owner = EmulatorOwner(serial, "actron-protected-owner")
+        owner.run {
+            val tls = DisposableOfflineViewerIdentities.viewerForDevice(owner::provision)
+            val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+            val listener = tls.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
+            listener.use {
+                listener.needClientAuth = true
+                listener.enabledProtocols = arrayOf("TLSv1.3")
+                listener.soTimeout = 30_000
+                owner.withUiProvider(listener.localPort) { exerciseOwnerUi(listener, owner) }
+            }
+        }
+        println("Actual Android owner UI grants fresh consent and closes the authorized protected connection on background")
+    }
+
+    private fun exerciseOwnerUi(
+        listener: SSLServerSocket,
+        owner: EmulatorOwner,
+    ) {
+        val mode = OfflineObservationMode.Display
+        withViewer(listener) { socket, input, output ->
+            requestConsent(socket, input, output, mode)
+            owner.signal("host-first")
+            assertEquals(0, input.readUnsignedByte(), "Owner canceled through the visible UI")
+            assertEquals(-1, input.read())
+        }
+        withViewer(listener) { socket, input, output ->
+            requestConsent(socket, input, output, mode)
+            owner.signal("host-consent")
+            assertEquals(2, input.readUnsignedByte(), "Owner approved through the visible UI")
+            output.writeByte(1)
+            assertLoading(assertIs<OfflineObservationPoll.Ready>(ProtectedOfflineWeatherViewer.readObservation(input, mode)).observation, mode)
+        }
+        withViewer(listener) { socket, input, output ->
+            requestConsent(socket, input, output, mode)
+            owner.signal("host-again")
+            assertEquals(2, input.readUnsignedByte(), "Fresh visible approval")
+            output.writeByte(1)
+            val latest = assertIs<OfflineObservationPoll.Ready>(ProtectedOfflineWeatherViewer.readObservation(input, mode))
+            assertLoading(latest.observation, mode)
+            val view = OfflineWeatherObservationView()
+            view.accept(latest)
+            owner.signal("host-complete")
+            awaitSuccess(input, output, view, mode)
+            assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Success, 0), view.status)
+            owner.signal("host-success")
+            assertOwnerBackgroundClosed(socket, input, output)
+        }
+    }
+
+    private fun assertOwnerBackgroundClosed(
+        socket: SSLSocket,
+        input: DataInputStream,
+        output: DataOutputStream,
+    ) {
+        val deadline = TimeSource.Monotonic.markNow() + 10.seconds
+        socket.soTimeout = 2_000
+        while (deadline.hasNotPassedNow()) {
+            try {
+                output.writeByte(1)
+                if (ProtectedOfflineWeatherViewer.readObservation(input, OfflineObservationMode.Display) == OfflineObservationPoll.Closed) return
+            } catch (_: SocketTimeoutException) {
+                // Silence is not a terminal close; require a protocol close, EOF or broken connection.
+            } catch (_: java.io.EOFException) {
+                return
+            } catch (_: java.net.SocketException) {
+                return
+            }
+        }
+        error("Backgrounding the owner kept the protected connection alive")
+    }
+
     private fun verify(mode: OfflineObservationMode) {
         val serial = adb("get-serialno").trim()
         check(serial.matches(Regex("emulator-[0-9]+"))) { "Use one disposable emulator" }
@@ -194,7 +272,7 @@ private class EmulatorOwner(
     }
 
     fun signal(name: String) {
-        check(name in setOf("allow", "allow-again", "complete"))
+        check(name in setOf("allow", "allow-again", "complete", "host-first", "host-consent", "host-again", "host-complete", "host-success"))
         shell("touch $path/$name")
     }
 
@@ -203,36 +281,8 @@ private class EmulatorOwner(
         mode: OfflineObservationMode,
         block: () -> Unit,
     ) {
-        val tunnel = "tcp:$port"
-        adb("-s", serial, "reverse", "--no-rebind", tunnel, tunnel)
-        try {
-            val log: File = File.createTempFile("actron-protected-emulator", ".log")
-            try {
-                runInstrumentation(port, mode, log, block)
-            } finally {
-                log.delete()
-            }
-        } finally {
-            adb("-s", serial, "reverse", "--remove", tunnel)
-        }
-    }
-
-    private fun runInstrumentation(
-        port: Int,
-        mode: OfflineObservationMode,
-        log: File,
-        block: () -> Unit,
-    ) {
-        val process: Process =
-            ProcessBuilder(
-                "adb",
-                "-s",
-                serial,
-                "shell",
-                "am",
-                "instrument",
-                "-w",
-                "-r",
+        val args =
+            listOf(
                 "-e",
                 "class",
                 "actron.example.weather.app.debug.ProtectedAndroidObservationTest",
@@ -248,22 +298,64 @@ private class EmulatorOwner(
                 "-e",
                 "actronProtectedMode",
                 mode.name,
-                "actron.example.weather.test/androidx.test.runner.AndroidJUnitRunner",
+            )
+        val expected =
+            when (mode) {
+                OfflineObservationMode.Phase -> "same-request"
+                OfflineObservationMode.Display -> "same-request-redacted"
+            }
+        withInstrumentation(port, args, "actronProtectedResult=$expected", block)
+    }
+
+    fun withUiProvider(
+        port: Int,
+        block: () -> Unit,
+    ) {
+        require(port in 1..65535)
+        shell("sh -c 'umask 077; printf %s $port > $path/port'")
+        val args = listOf("-e", "class", "actron.example.weather.app.debug.ProtectedAndroidOwnerUiTest", "-e", "actronOwnerUiE2e", "true")
+        withInstrumentation(port, args, "actronProtectedOwnerUiResult=same-request-closed", block)
+    }
+
+    private fun withInstrumentation(
+        port: Int,
+        args: List<String>,
+        receipt: String,
+        block: () -> Unit,
+    ) {
+        val tunnel = "tcp:$port"
+        adb("-s", serial, "reverse", "--no-rebind", tunnel, tunnel)
+        try {
+            val log: File = File.createTempFile("actron-protected-emulator", ".log")
+            try {
+                runInstrumentation(args, receipt, log, block)
+            } finally {
+                log.delete()
+            }
+        } finally {
+            adb("-s", serial, "reverse", "--remove", tunnel)
+        }
+    }
+
+    private fun runInstrumentation(
+        args: List<String>,
+        receipt: String,
+        log: File,
+        block: () -> Unit,
+    ) {
+        val process: Process =
+            ProcessBuilder(
+                listOf("adb", "-s", serial, "shell", "am", "instrument", "-w", "-r") +
+                    args + listOf("actron.example.weather.test/androidx.test.runner.AndroidJUnitRunner"),
             ).redirectErrorStream(true).redirectOutput(log).start()
         try {
             block()
             check(process.waitFor(25, TimeUnit.SECONDS)) { "Android owner did not finish" }
             val report = log.readText()
-            val expected =
-                when (mode) {
-                    OfflineObservationMode.Phase -> "same-request"
-                    OfflineObservationMode.Display -> "same-request-redacted"
-                }
-            check(process.exitValue() == 0 && "INSTRUMENTATION_CODE: -1" in report && report.lineSequence().any { it.trim() == "INSTRUMENTATION_STATUS: actronProtectedResult=$expected" } && "FAILURES!!!" !in report) {
+            check(process.exitValue() == 0 && "INSTRUMENTATION_CODE: -1" in report && report.lineSequence().any { it.trim() == "INSTRUMENTATION_STATUS: $receipt" } && "FAILURES!!!" !in report) {
                 "Protected Android instrumentation did not pass"
             }
         } catch (failure: Exception) {
-            // The test runner receives only the temporary folder and port, never the key or password.
             val diagnostics = log.readLines().filter { it.startsWith("INSTRUMENTATION_STATUS: stack=") || it.startsWith("INSTRUMENTATION_FAILED") }.take(8)
             failure.addSuppressed(AssertionError("Android owner diagnostic: ${diagnostics.joinToString(" | ")}"))
             throw failure

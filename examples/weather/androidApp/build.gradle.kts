@@ -14,13 +14,29 @@ require(citySearchFixture in setOf("off", "retry") && (citySearchFixture == "off
     "Weather city search fixture requires a release verification build"
 }
 
+// Only this explicit developer build includes the local protected owner screen.
+val protectedOwnerDemo = providers.gradleProperty("actron.weather.protectedOwnerDemo").orElse("off").get()
+require(protectedOwnerDemo in setOf("off", "on") && (protectedOwnerDemo == "off" || releaseVerification == "off")) {
+    "The protected owner demo is not a release verification build"
+}
+
 android {
     sourceSets.named("main") {
         kotlin.directories += if (citySearchFixture == "retry") "src/verifyCitySearch/kotlin" else "src/onlineCitySearch/kotlin"
     }
-    // The protected observation protocol is a synthetic fixture shared only by JVM and Android tests.
-    sourceSets.named("androidTest") {
-        kotlin.directories += "../debugTools/src/observationDemoJvmTest/kotlin"
+    // Normal builds keep the synthetic protocol test-only; the explicit debug demo owns its copy.
+    if (protectedOwnerDemo == "on") {
+        sourceSets.named("debug") {
+            kotlin.directories += listOf("src/protectedOwnerDemo/kotlin", "../debugTools/src/observationDemoJvmTest/kotlin")
+            manifest.srcFile("src/protectedOwnerDemo/AndroidManifest.xml")
+        }
+        sourceSets.named("androidTest") {
+            kotlin.directories += "src/protectedOwnerDemoAndroidTest/kotlin"
+        }
+    } else {
+        sourceSets.named("androidTest") {
+            kotlin.directories += "../debugTools/src/observationDemoJvmTest/kotlin"
+        }
     }
     namespace = "actron.example.weather.android"
     compileSdk =
@@ -75,6 +91,9 @@ dependencies {
     implementation("io.ktor:ktor-client-core:3.5.0")
     if (citySearchFixture == "retry") {
         implementation(libs.coroutines.core)
+    }
+    if (protectedOwnerDemo == "on") {
+        debugImplementation(libs.coroutines.core)
     }
     implementation(libs.compose.material3)
 }

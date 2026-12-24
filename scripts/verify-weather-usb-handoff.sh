@@ -26,7 +26,8 @@ print("Weather emulator handoff opened the exact redacted Retry graph")
 PYTHON
 
 ACTRON_WEATHER_PROTECTED_ANDROID_E2E=1 ./gradlew :weather:debugTools:jvmTest --rerun \
-  --tests '*DeveloperWeatherProtectedAndroidTest' --max-workers=2 --no-parallel --console=plain |
+  --tests '*DeveloperWeatherProtectedAndroidTest.actualAndroidProviderRequiresIndependentOwnerApprovalAcrossTheProtectedTunnel' \
+  --tests '*DeveloperWeatherProtectedAndroidTest.actualAndroidDisplaySnapshotCarriesRedactedCommittedGraph' --max-workers=2 --no-parallel --console=plain |
   tee "$evidence/protected-viewer.log"
 report=examples/weather/debugTools/build/test-results/jvmTest/TEST-actron.example.weather.app.debug.DeveloperWeatherProtectedAndroidTest.xml
 python3 - "$report" <<'PY'
