@@ -55,7 +55,7 @@ jobs:
           )
           archive="$work/android-studio-panda3-patch1-linux.tar.gz"
           url=https://edgedl.me.gvt1.com/android/studio/ide-zips/2025.3.3.7/android-studio-panda3-patch1-linux.tar.gz
-          curl --fail --location --silent --show-error --max-time 360 --max-filesize 1442787784 --output "$archive" "$url"
+          curl --http1.1 --fail --location --silent --show-error --retry 1 --retry-all-errors --retry-delay 10 --retry-max-time 420 --max-time 360 --max-filesize 1442787784 --output "$archive" "$url"
           echo "153009f6b64fc0b80803fb8f2a5e1df61681c4b2f83b667e1fcb18e91a9a78e0  $archive" | sha256sum --check
           tar --extract --gzip --file "$archive" --directory "$work" --no-same-owner --no-same-permissions
           test "$(git rev-parse HEAD)" = 0642c6d35a73eaf922e5e1a56a51d7dd3d10752c
