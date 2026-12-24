@@ -343,22 +343,22 @@ jobs:
           echo 'Both real parallel arrows reached distinct source lines in the same split Kotlin editor.'
           # Modify only the unsaved buffer in the disposable editor and try the same route.
           checksum=$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")
-          # Focus a visible Kotlin editor token to the left of the observed graph.
-          convert "$work/screens/06-retry.png" -resize 200% "$work/screens/06-retry-ocr.png"
+          # Focus the actual Retry declaration below the sticky editor header.
+          # Clicking a sticky header moves navigation but does not focus an editable line.
+          convert "$work/screens/06-retry.png" -crop "$((gx-180))x700+170+210" +repage -resize 300% "$work/screens/06-retry-ocr.png"
           tesseract "$work/screens/06-retry-ocr.png" stdout --psm 11 tsv 2>/dev/null > "$work/screens/06-retry.tsv"
-          point=$(python3 - "$work/screens/06-retry.tsv" "$gx" <<'PY_FOCUS'
+          point=$(python3 - "$work/screens/06-retry.tsv" <<'PY_FOCUS'
           import csv,sys
-          path,gx=sys.argv[1:];gx=int(gx)
-          with open(path,newline="") as f:
-              rows=[r for r in csv.DictReader(f,delimiter="\t") if r["text"].strip() and 200<=int(r["top"])<=1600 and 80<=int(r["left"]) and int(r["left"])+int(r["width"])<2*(gx-20) and "CitySearch" in r["text"]]
-          if not rows:sys.exit("No visible Kotlin source token to focus")
-          row=rows[0];print((int(row["left"])+int(row["width"])//2)//2,(int(row["top"])+int(row["height"])//2)//2)
+          with open(sys.argv[1],newline="") as f:
+              rows=[r for r in csv.DictReader(f,delimiter="\t") if "CitySearchAction.Retry" in r["text"] and float(r["conf"])>=75]
+          if len(rows)!=1:sys.exit("No unique visible Retry source declaration to focus")
+          row=rows[0];print(170+(int(row["left"])+int(row["width"])//2)//3,210+(int(row["top"])+int(row["height"])//2)//3)
           PY_FOCUS
           )
           read -r tx ty <<< "$point"
           xdotool mousemove "$tx" "$ty" click 1
-          xdotool key --clearmodifiers ctrl+Home
-          xdotool type --clearmodifiers '// unsaved smoke fixture'
+          xdotool key --clearmodifiers End
+          xdotool type --clearmodifiers ' // unsaved smoke fixture'
           capture 06-unsaved-kotlin
           grep -qi 'unsaved smoke fixture' "$work/screens/06-unsaved-kotlin.txt"
           test "$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")" = "$checksum"
