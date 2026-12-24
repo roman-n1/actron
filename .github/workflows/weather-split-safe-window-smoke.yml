@@ -201,18 +201,64 @@ jobs:
             read -r x y <<< "$point"
             xdotool mousemove "$x" "$y" click 1
           }
-          # Hide the project and What's New tool windows without changing any persisted user setting.
-          xdotool key --clearmodifiers ctrl+shift+F12
+          click_split_tab() {
+            local name="$1" point
+            # The actual tab is visible at the bottom of the narrow ordinary editor,
+            # even in Safe Mode. Crop the real label strip rather than the whole page.
+            convert "$work/screens/$name.png" -crop 1600x95+0+900 +repage -resize 300% -colorspace gray -negate "$work/screens/$name-tabs.png"
+            tesseract "$work/screens/$name-tabs.png" stdout --psm 11 tsv 2>/dev/null > "$work/screens/$name-tabs.tsv"
+            point=$(python3 - "$work/screens/$name-tabs.tsv" <<'PY_TAB'
+          import collections, csv, sys
+          lines = collections.defaultdict(list)
+          with open(sys.argv[1], newline="") as stream:
+              for row in csv.DictReader(stream, delimiter="\t"):
+                  if row["text"].strip():
+                      lines[(row["block_num"], row["par_num"], row["line_num"])].append(row)
+          matches = [items for items in lines.values()
+                     if [x["text"].casefold() for x in items] == ["actron", "split"]]
+          if len(matches) != 1 or any(float(x["conf"]) < 75 for x in matches[0]):
+              sys.exit("The actual Actron Split label was not uniquely readable")
+          items = matches[0]
+          left = min(int(x["left"]) for x in items)
+          right = max(int(x["left"]) + int(x["width"]) for x in items)
+          top = min(int(x["top"]) for x in items)
+          bottom = max(int(x["top"]) + int(x["height"]) for x in items)
+          x, y = (left+right)//6, 900+(top+bottom)//6
+          if not (100 < x < 1500 and 900 < y < 960):
+              sys.exit("Actron Split label outside the editor tab strip")
+          print(x,y)
+          PY_TAB
+            ) || return 1
+            read -r x y <<< "$point"
+            xdotool mousemove "$x" "$y" click 1
+          }
           tab=false
           for i in {1..18}; do
             sleep 3
             capture 02-ready-editor
             if ! grep -qiE 'Analyzing project|Indexing|Resolving' "$work/screens/02-ready-editor.txt" &&
-                grep -qi 'Actron Split' "$work/screens/02-ready-editor.txt" &&
-                click_word 02-ready-editor Split 800; then tab=true; break; fi
+                click_split_tab 02-ready-editor; then tab=true; break; fi
           done
           $tab || { echo 'Actron was not found in the ordinary editor.'; exit 1; }
+          echo 'Clicked the uniquely recognized Actron Split tab in the ordinary Safe Mode editor.'
           sleep 2
+          capture 03-tab-open
+          # With the editor now focused, ask the IDE to hide its tool windows.
+          # If the project or What's New still occupies space, only close its observed tool-window icon.
+          xdotool key --clearmodifiers ctrl+shift+F12
+          sleep 2
+          capture 03-after-hide
+          if grep -qi 'Scratches and Consoles' "$work/screens/03-after-hide.txt" &&
+              grep -qi 'External Libraries' "$work/screens/03-after-hide.txt"; then
+            xdotool mousemove 118 89 click 1
+            sleep 1
+          fi
+          capture 03-before-hide-news
+          if grep -qi "What's New in Panda 3" "$work/screens/03-before-hide-news.txt" &&
+              grep -qi 'Studio Labs features available' "$work/screens/03-before-hide-news.txt"; then
+            xdotool mousemove 1482 249 click 1
+            sleep 1
+          fi
           capture 03-actron-split
           click_word 03-actron-split Refresh 0
           sleep 2
