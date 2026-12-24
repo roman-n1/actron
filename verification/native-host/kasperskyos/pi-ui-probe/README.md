@@ -42,14 +42,33 @@ bash build-pi-kpa.sh /path/to/pi-sdk /path/to/quickjs-2026-06-04 \
 
 The script generates a header from digest-checked exact bytes, stages the
 original Actron demo in a disposable copy of the vendor QR example,
-and builds only the native KPA (vendor template ID QrWriter). It does not
-build a boot image, flash hardware, or install software. The vendor
+and builds only the native ActronPiUi KPA. It renames the app EIID to
+actron_pi_ui.ActronPiUi, excludes the QR-only dependency, and omits the
+vendor boot-image CMake directory entirely. It does not build a boot image,
+flash hardware, or install software. The vendor
 example's permissive development security policy is **not appropriate for
 production**; a device deployment needs a reviewed, least-privilege
 solution policy and real target testing. The UI adapter itself exposes no
 JS filesystem/network/OS modules.
 
-The target gate is currently pending: compile the actual UI JS, validate
-the C bridge, build the native KPA, and ultimately verify visible button
-events on a real Raspberry Pi 4B. A valid package alone is not proof of
-working UI or an officially supported Actron distribution target.
+## Actual build evidence
+
+On December 24, 2026 [run 51552359106](https://github.com/roman-n1/actron/actions/runs/51552359106)
+at source commit `3d056677661fd18b16b2d2e5687da98bcda75b80` compiled and
+passed the Node UI-machine contract. The exact JS SHA-256 was
+`194030086a01d58a4c98f53f50eaa23772d3227e603351a92358f957cecf179a`.
+The actual C bridge exercised transitions, reset, invalid input and
+independent sessions against those bytes in Linux QuickJS. With the
+same verified artifact, the vendor Pi 2.0.0.179 SDK compiled the original
+native C/C++ UI, linked the real Pi QuickJS archive and packed/verified
+`ActronPiUi.kpa` (SHA-256
+`93fdecf0779624c6eab5c2068daf81817c75913a3c6e437e2808bfda3d363755`).
+The extracted AArch64 package binary matched its manifest digest and
+contained the exact JS once, app EIID matched, and QR-only dependencies
+were absent. No SD-image target was generated. The unsigned KPA and
+vendor libs remain local; they are not redistributed here.
+
+A physical Raspberry Pi GUI run, real input/presentation, and reviewed
+device provisioning policy remain unverified. A valid package alone
+is not proof of working UI or an officially supported Actron distribution
+target.
