@@ -1,0 +1,83 @@
+name: Aurora Compose with actual Actron
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/aurora-compose-actron.yml'
+      - 'verification/compose-ports/aurora/**'
+
+permissions:
+  contents: read
+
+jobs:
+  aurora-compose-actron:
+    name: Aurora Compose + Actron (${{ matrix.rpm_arch }})
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-aurora-compose-actual-core'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {native_target: linux_x64, rpm_arch: x86_64}
+          - {native_target: linux_arm64, rpm_arch: aarch64}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ec4934b83990801e4ad3c8c941f39dfb889aa7c3
+          path: .aurora-actron-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check the bridge contract with the isolated C test double
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd verification/compose-ports/aurora/actron
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -pthread -DACTRON_BRIDGE_TEST_DOUBLE \
+            bridge_contract_test.c aurora_actron_bridge.c -o "$RUNNER_TEMP/aurora-bridge-contract"
+          "$RUNNER_TEMP/aurora-bridge-contract"
+      - name: Build and verify the actual Actron shared bridge
+        shell: bash
+        env:
+          NATIVE_TARGET: ${{ matrix.native_target }}
+          RPM_ARCH: ${{ matrix.rpm_arch }}
+        run: |
+          set -euo pipefail
+          fixture="$GITHUB_WORKSPACE/.aurora-actron-source"
+          test "$(git -C "$fixture" rev-parse HEAD)" = ec4934b83990801e4ad3c8c941f39dfb889aa7c3
+          cd verification/compose-ports/aurora/actron
+          bash build-native-actron.sh "$fixture" "$NATIVE_TARGET"
+          bash build-aurora-actron-bridge.sh "$RPM_ARCH" \
+            "$fixture/build/native-host/$NATIVE_TARGET/libactron_smoke.a" "$RUNNER_TEMP/aurora-bridge"
+          if [[ "$RPM_ARCH" == x86_64 ]]; then
+            cc -std=c11 -Wall -Wextra -Werror -pedantic -pthread bridge_contract_test.c \
+              -L"$RUNNER_TEMP/aurora-bridge" -lactron_aurora_bridge \
+              -Wl,-rpath,"$RUNNER_TEMP/aurora-bridge" -o "$RUNNER_TEMP/aurora-bridge-real"
+            "$RUNNER_TEMP/aurora-bridge-real"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and validate Aurora Compose RPM with bundled Actron bridge
+        shell: bash
+        env:
+          RPM_ARCH: ${{ matrix.rpm_arch }}
+        run: |
+          set -euo pipefail
+          bash verification/compose-ports/aurora/build-aurora-compose-control.sh \
+            "$RPM_ARCH" "$RUNNER_TEMP/aurora-compose-actron" \
+            "$RUNNER_TEMP/aurora-bridge/libactron_aurora_bridge.so" \
+            ec4934b83990801e4ad3c8c941f39dfb889aa7c3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurora-compose-actron-${{ matrix.rpm_arch }}-rpm
+          path: ${{ runner.temp }}/aurora-compose-actron/
+          if-no-files-found: error
+          retention-days: 7

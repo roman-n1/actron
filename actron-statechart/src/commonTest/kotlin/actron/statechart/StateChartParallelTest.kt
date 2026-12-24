@@ -249,6 +249,52 @@ class StateChartParallelTest {
         assertEquals(listOf(drop), walk(online(), WorkspaceAction.Drop).single().transitions)
     }
 
+    private enum class WorkspaceTag { Online, Synchronizing }
+
+    @Test
+    fun typedStatusCanBeProjectedFromTheSameConfigurationAcrossParallelHistory() {
+        // Compare an ordinary typed projection with a declarative, definitions-only alternative.
+        val declarations =
+            mapOf(
+                online to setOf(WorkspaceTag.Online),
+                reconnecting to setOf(WorkspaceTag.Synchronizing),
+                syncing to setOf(WorkspaceTag.Synchronizing),
+                paused to setOf(WorkspaceTag.Synchronizing),
+            )
+        val expected =
+            listOf(
+                setOf(WorkspaceTag.Online),
+                setOf(WorkspaceTag.Online, WorkspaceTag.Synchronizing),
+                setOf(WorkspaceTag.Online, WorkspaceTag.Synchronizing),
+                emptySet(),
+                setOf(WorkspaceTag.Online, WorkspaceTag.Synchronizing),
+                setOf(WorkspaceTag.Online, WorkspaceTag.Synchronizing),
+                setOf(WorkspaceTag.Online),
+            )
+        val snapshots =
+            walk(
+                runtime.initialConfiguration(),
+                WorkspaceAction.Connect,
+                WorkspaceAction.Sync,
+                WorkspaceAction.Drop,
+                WorkspaceAction.Logout,
+                WorkspaceAction.Resume,
+                WorkspaceAction.Restore,
+                WorkspaceAction.Synced,
+            )
+        val declared = snapshots.map { step -> step.configuration.active.flatMapTo(mutableSetOf()) { declarations[it].orEmpty() } }
+        val projected =
+            snapshots.map { step ->
+                val active = step.configuration.active
+                buildSet {
+                    if (online in active) add(WorkspaceTag.Online)
+                    if (reconnecting in active || syncing in active || paused in active) add(WorkspaceTag.Synchronizing)
+                }
+            }
+        assertEquals(expected, declared)
+        assertEquals(expected, projected)
+    }
+
     @Test
     fun transitionOfTheParallelStateExitsEveryRegionOnce() {
         val result = walk(online(WorkspaceAction.Sync, WorkspaceAction.Open), WorkspaceAction.Logout).single()

@@ -21,17 +21,27 @@ internal sealed interface OfflineObservationPoll {
         val observation: OfflineSearchObservation,
     ) : OfflineObservationPoll
 
-    data object Empty : OfflineObservationPoll
+    data class Drained(
+        val through: Long,
+    ) : OfflineObservationPoll
 
     data object Closed : OfflineObservationPoll
+}
+
+/** Ordered observations retain the waiting sequence; latest snapshots replace an unseen phase. */
+internal enum class OfflineObservationDelivery {
+    Ordered,
+    LatestSnapshot,
 }
 
 /** A local proof for a forward-only simulator. This is not a HistoryTimeline subscriber or a network protocol. */
 internal class OfflineWeatherObservationPipe(
     private val capacity: Int,
+    private val delivery: OfflineObservationDelivery = OfflineObservationDelivery.Ordered,
 ) : AutoCloseable {
     init {
         require(capacity in 1..128)
+        require(delivery != OfflineObservationDelivery.LatestSnapshot || capacity == 1)
     }
 
     private val pending = ArrayDeque<OfflineSearchObservation>()
@@ -43,22 +53,27 @@ internal class OfflineWeatherObservationPipe(
     val droppedCount: Long get() = dropped
 
     /** This critical section never waits for space, calls the viewer or performs I/O. */
+    fun observe(state: CitySearchState) = offerPhase(state.offlinePhase())
+
     @Synchronized
-    fun observe(state: CitySearchState) {
+    fun offerPhase(phase: OfflineSearchPhase) {
         if (closed) return
         val ordinal = ++count
         if (pending.size == capacity) {
             dropped++
-        } else {
-            pending.addLast(OfflineSearchObservation(ordinal, state.offlinePhase()))
+            when (delivery) {
+                OfflineObservationDelivery.Ordered -> return
+                OfflineObservationDelivery.LatestSnapshot -> pending.removeFirst()
+            }
         }
+        pending.addLast(OfflineSearchObservation(ordinal, phase))
     }
 
     @Synchronized
     fun poll(): OfflineObservationPoll =
         when {
             closed -> OfflineObservationPoll.Closed
-            pending.isEmpty() -> OfflineObservationPoll.Empty
+            pending.isEmpty() -> OfflineObservationPoll.Drained(count)
             else -> OfflineObservationPoll.Ready(pending.removeFirst())
         }
 
@@ -69,7 +84,7 @@ internal class OfflineWeatherObservationPipe(
     }
 }
 
-private fun CitySearchState.offlinePhase(): OfflineSearchPhase =
+internal fun CitySearchState.offlinePhase(): OfflineSearchPhase =
     when (this) {
         is CitySearchState.Idle -> OfflineSearchPhase.Idle
         is CitySearchState.QueryChanged -> OfflineSearchPhase.QueryChanged
