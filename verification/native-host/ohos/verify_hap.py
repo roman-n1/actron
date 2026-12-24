@@ -9,7 +9,7 @@ import stat
 import sys
 import zipfile
 
-from stage_deveco import BRIDGE, CORE
+from stage_deveco import LIBRARIES
 
 ARM64 = "libs/arm64-v8a"
 MANIFEST_LIMIT = 1024 * 1024
@@ -52,7 +52,10 @@ def manifest(archive):
         "bundleName": required_text(app.get("bundleName"), "bundleName"),
         "moduleName": required_text(module.get("name"), "module name"),
         "mainElement": required_text(module.get("mainElement"), "mainElement"),
+        "compileSdkType": required_text(app.get("compileSdkType"), "compileSdkType"),
     }
+    if result["compileSdkType"] not in ("OpenHarmony", "HarmonyOS"):
+        raise ValueError("module.json: expected HarmonyOS or OpenHarmony compileSdkType")
     for field in ("compileSdkVersion", "targetAPIVersion", "minAPIVersion"):
         value = app.get(field)
         if isinstance(value, str) and value.strip():
@@ -70,7 +73,7 @@ def verify(hap, overlay):
         with zipfile.ZipFile(package) as archive:
             result = manifest(archive)
             digests = {}
-            for name in (CORE, BRIDGE):
+            for name in LIBRARIES:
                 path = expected / name
                 if not path.is_file() or not 0 < path.stat().st_size <= LIBRARY_LIMIT:
                     raise ValueError(f"missing or invalid staged library: {path}")

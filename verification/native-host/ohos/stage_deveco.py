@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check two OHOS native smoke libraries and prepare an isolated DevEco overlay."""
+"""Check OHOS native smoke libraries and C++ runtime and prepare an isolated DevEco overlay."""
 
 import argparse
 import json
@@ -13,6 +13,8 @@ import tempfile
 
 CORE = "libactron_smoke.so"
 BRIDGE = "libactron_smoke_napi.so"
+CXX_RUNTIME = "libc++_shared.so"
+LIBRARIES = (CORE, BRIDGE, CXX_RUNTIME)
 FIXTURE = Path(__file__).resolve().parent
 
 
@@ -69,7 +71,7 @@ def matching_symbol(symbols, name, defined):
     return False
 
 
-def stage(tool, native_dir, output):
+def stage(tool, native_dir, cxx_runtime, output):
     output = output.absolute()
     if output.exists() or output.is_symlink():
         raise ValueError(f"overlay output already exists: {output}")
@@ -82,15 +84,16 @@ def stage(tool, native_dir, output):
         overlay = Path(temp) / "overlay"
         libs = overlay / "entry" / "libs" / "arm64-v8a"
         libs.mkdir(parents=True)
-        for name in (CORE, BRIDGE):
-            source = native_dir / name
+        for name in LIBRARIES:
+            source = cxx_runtime if name == CXX_RUNTIME else native_dir / name
             if not source.is_file():
                 raise ValueError(f"missing library: {source}")
             shutil.copyfile(source, libs / name)
 
         core_needed, core_symbols = check_elf(tool, libs / CORE)
         bridge_needed, bridge_symbols = check_elf(tool, libs / BRIDGE)
-        if not {"libffrt.z.so", "libhilog_ndk.z.so"}.issubset(core_needed):
+        check_elf(tool, libs / CXX_RUNTIME)
+        if not {"libffrt.z.so", "libhilog_ndk.z.so", CXX_RUNTIME}.issubset(core_needed):
             raise ValueError(f"{CORE}: missing dependencies from the pinned OHOS build")
         if not {CORE, "libace_napi.z.so"}.issubset(bridge_needed):
             raise ValueError(f"{BRIDGE}: missing Actron or OHOS N-API dependency")
@@ -119,10 +122,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--readelf", default="readelf", help="GNU readelf executable")
     parser.add_argument("--native-dir", required=True, type=Path)
+    parser.add_argument("--cxx-runtime", required=True, type=Path, help="ARM64 libc++_shared.so from the matching OHOS compiler")
     parser.add_argument("--output", required=True, type=Path, help="new directory, outside the DevEco checkout")
     args = parser.parse_args()
     try:
-        stage(args.readelf, args.native_dir, args.output)
+        stage(args.readelf, args.native_dir, args.cxx_runtime, args.output)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"Could not stage HarmonyOS smoke overlay: {error}", file=sys.stderr)
         return 1

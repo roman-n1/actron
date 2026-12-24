@@ -25,6 +25,11 @@ class StageDevEcoTest(unittest.TestCase):
         self.build("libffrt.z.so", "int ffrt(void) { return 0; }")
         self.build("libhilog_ndk.z.so", "int hilog(void) { return 0; }")
         self.build("libace_napi.z.so", "int napi_register(void) { return 0; }")
+        self.build("libc++_shared.so", "int cxx_runtime(void) { return 0; }")
+        self.runtime = self.root / "libc++_shared.so"
+        raw = bytearray((self.native / self.runtime.name).read_bytes())
+        raw[18:20] = (183).to_bytes(2, "little")
+        self.runtime.write_bytes(raw)
         self.make_core()
         self.make_bridge()
 
@@ -46,8 +51,8 @@ class StageDevEcoTest(unittest.TestCase):
     def make_core(self, aarch64=True):
         self.build(
             "libactron_smoke.so",
-            "int ffrt(void); int hilog(void); int actron_native_smoke(void) { return ffrt() + hilog(); }",
-            "-l:libffrt.z.so", "-l:libhilog_ndk.z.so", aarch64=aarch64,
+            "int ffrt(void); int hilog(void); int cxx_runtime(void); int actron_native_smoke(void) { return ffrt() + hilog() + cxx_runtime(); }",
+            "-l:libffrt.z.so", "-l:libhilog_ndk.z.so", "-l:libc++_shared.so", aarch64=aarch64,
         )
 
     def make_bridge(self, *extra_flags, aarch64=True, with_napi=True):
@@ -66,7 +71,7 @@ class StageDevEcoTest(unittest.TestCase):
 
     def run_stager(self):
         return subprocess.run(
-            [sys.executable, str(SCRIPT), "--native-dir", str(self.native), "--output", str(self.result)],
+            [sys.executable, str(SCRIPT), "--native-dir", str(self.native), "--cxx-runtime", str(self.runtime), "--output", str(self.result)],
             text=True, capture_output=True,
         )
 
@@ -82,16 +87,28 @@ class StageDevEcoTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("no HAP built or tested", result.stdout)
         libs = self.result / "entry" / "libs" / "arm64-v8a"
-        expected = {"libactron_smoke.so", "libactron_smoke_napi.so"}
+        expected = {"libactron_smoke.so", "libactron_smoke_napi.so", "libc++_shared.so"}
         self.assertEqual({p.name for p in libs.iterdir()}, expected)
         for name in expected:
-            self.assertEqual((libs / name).read_bytes(), (self.native / name).read_bytes())
+            self.assertEqual((libs / name).read_bytes(), self.expected_bytes(name))
         main = self.result / "entry" / "src" / "main"
         types = main / "cpp" / "types" / "libactron_smoke_napi"
         package = json.loads((types / "oh-package.json5").read_text())
         self.assertEqual(package["name"], "libactron_smoke_napi.so")
         self.assertTrue((types / package["types"]).is_file())
         self.assertIn("libactron_smoke_napi.so", (main / "ets" / "pages" / "SmokePage.ets").read_text())
+
+    def expected_bytes(self, name):
+        path = self.runtime if name == self.runtime.name else self.native / name
+        return path.read_bytes()
+
+    def test_missing_cxx_runtime_is_rejected(self):
+        self.runtime.unlink()
+        self.check_rejected("missing library")
+
+    def test_unmatched_cxx_runtime_architecture_is_rejected(self):
+        self.runtime.write_bytes((self.native / self.runtime.name).read_bytes())
+        self.check_rejected("libc++_shared.so: expected an AArch64")
 
     def test_unmatched_core_architecture_is_rejected(self):
         self.make_core(aarch64=False)
@@ -144,6 +161,7 @@ class StageDevEcoTest(unittest.TestCase):
             profile = {
                 "app": {
                     "bundleName": "io.github.romann1.actronsmoke",
+                    "compileSdkType": "OpenHarmony",
                     "compileSdkVersion": "5.0.3.135",
                     "targetAPIVersion": 15,
                     "minAPIVersion": 12,
@@ -176,28 +194,44 @@ class StageDevEcoTest(unittest.TestCase):
         self.assertEqual(evidence["bundleName"], "io.github.romann1.actronsmoke")
         self.assertEqual(evidence["moduleName"], "entry")
         self.assertEqual(evidence["mainElement"], "EntryAbility")
+        self.assertEqual(evidence["compileSdkType"], "OpenHarmony")
         self.assertEqual(evidence["compileSdkVersion"], "5.0.3.135")
         self.assertEqual(evidence["targetAPIVersion"], 15)
         self.assertEqual(evidence["minAPIVersion"], 12)
         self.assertEqual(evidence["hapSha256"], hashlib.sha256(hap.read_bytes()).hexdigest())
         for name, reported_digest in evidence["nativeSha256"].items():
-            self.assertEqual(reported_digest, hashlib.sha256((self.native / name).read_bytes()).hexdigest())
-        self.assertEqual(set(evidence["nativeSha256"]), {"libactron_smoke.so", "libactron_smoke_napi.so"})
+            self.assertEqual(reported_digest, hashlib.sha256(self.expected_bytes(name)).hexdigest())
+        self.assertEqual(set(evidence["nativeSha256"]), {"libactron_smoke.so", "libactron_smoke_napi.so", "libc++_shared.so"})
+
+    def hap_payloads(self):
+        return {f"libs/arm64-v8a/{name}": self.expected_bytes(name) for name in ("libactron_smoke.so", "libactron_smoke_napi.so", "libc++_shared.so")}
+
+    def test_hap_rejects_missing_cxx_runtime(self):
+        payloads = self.hap_payloads()
+        del payloads["libs/arm64-v8a/libc++_shared.so"]
+        checked = self.run_hap_verifier(self.pack_hap(payloads=payloads))
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("libc++_shared.so: expected exactly one archive member", checked.stderr)
+
+    def test_hap_rejects_replaced_cxx_runtime(self):
+        payloads = self.hap_payloads()
+        payloads["libs/arm64-v8a/libc++_shared.so"] += b"changed"
+        checked = self.run_hap_verifier(self.pack_hap(payloads=payloads))
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("packaged bytes differ", checked.stderr)
 
     def test_hap_rejects_replaced_actron_binary(self):
-        hap = self.pack_hap(payloads={
-            "libs/arm64-v8a/libactron_smoke.so": (self.native / "libactron_smoke.so").read_bytes() + b"changed",
-            "libs/arm64-v8a/libactron_smoke_napi.so": (self.native / "libactron_smoke_napi.so").read_bytes(),
-        })
+        payloads = self.hap_payloads()
+        payloads["libs/arm64-v8a/libactron_smoke.so"] += b"changed"
+        hap = self.pack_hap(payloads=payloads)
         checked = self.run_hap_verifier(hap)
         self.assertEqual(checked.returncode, 1)
         self.assertIn("packaged bytes differ", checked.stderr)
 
     def test_hap_rejects_libraries_in_the_wrong_abi(self):
-        hap = self.pack_hap(payloads={
-            "libs/x86_64/libactron_smoke.so": (self.native / "libactron_smoke.so").read_bytes(),
-            "libs/arm64-v8a/libactron_smoke_napi.so": (self.native / "libactron_smoke_napi.so").read_bytes(),
-        })
+        payloads = self.hap_payloads()
+        payloads["libs/x86_64/libactron_smoke.so"] = payloads.pop("libs/arm64-v8a/libactron_smoke.so")
+        hap = self.pack_hap(payloads=payloads)
         checked = self.run_hap_verifier(hap)
         self.assertEqual(checked.returncode, 1)
         self.assertIn("another copy exists outside libs/arm64-v8a", checked.stderr)
@@ -211,9 +245,30 @@ class StageDevEcoTest(unittest.TestCase):
         self.assertEqual(checked.returncode, 1)
         self.assertIn("module.json: expected exactly one archive member", checked.stderr)
 
+    def test_hap_rejects_unknown_sdk_type(self):
+        hap = self.pack_hap(profile={
+            "app": {"bundleName": "io.github.romann1.actronsmoke", "compileSdkType": "Unknown"},
+            "module": {"type": "entry", "name": "entry", "mainElement": "EntryAbility"},
+        })
+        checked = self.run_hap_verifier(hap)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("expected HarmonyOS or OpenHarmony compileSdkType", checked.stderr)
+
+    def test_hap_keeps_harmonyos_type_distinct(self):
+        hap = self.pack_hap(profile={
+            "app": {
+                "bundleName": "io.github.romann1.actronsmoke", "compileSdkType": "HarmonyOS",
+                "compileSdkVersion": "6.1.1.125", "targetAPIVersion": 60101024, "minAPIVersion": 60101024,
+            },
+            "module": {"type": "entry", "name": "entry", "mainElement": "EntryAbility"},
+        })
+        checked = self.run_hap_verifier(hap)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.assertEqual(json.loads(checked.stdout)["compileSdkType"], "HarmonyOS")
+
     def test_hap_rejects_missing_api_fields(self):
         hap = self.pack_hap(profile={
-            "app": {"bundleName": "io.github.romann1.actronsmoke"},
+            "app": {"bundleName": "io.github.romann1.actronsmoke", "compileSdkType": "OpenHarmony"},
             "module": {"type": "entry", "name": "entry", "mainElement": "EntryAbility"},
         })
         checked = self.run_hap_verifier(hap)
