@@ -1,0 +1,322 @@
+name: Weather Split safe-window smoke
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - '.github/workflows/weather-split-safe-window-smoke.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  preview-window:
+    if: >-
+      github.repository == 'roman-n1/actron' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/actron-city-search-safe-window' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0642c6d35a73eaf922e5e1a56a51d7dd3d10752c
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: actron-intellij-plugin
+          run-id: 51645733154
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/actron-preview/plugin
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Explicitly export the real City Search preview from the pinned source
+        run: ./gradlew :weather:debugTools:exportCitySearchPreview -PactronCitySearchPreview=retry --max-workers=2 --no-parallel
+      - name: Install window test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick openbox tesseract-ocr tesseract-ocr-eng
+      - name: Launch pinned Android Studio on the exact Weather source
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/actron-preview"
+          mkdir -p "$work/project" "$work/config" "$work/plugins" "$work/screens"
+          (
+            cd "$work"
+            sha256sum --check <<'HASHES'
+          c97bcd5233f7def71630a6d0cf53db8d7361aa711e7274b31f7dcb1938361273  plugin/actron-intellij-0.1.0.zip
+          HASHES
+          )
+          archive="$work/android-studio-panda3-patch1-linux.tar.gz"
+          url=https://edgedl.me.gvt1.com/android/studio/ide-zips/2025.3.3.7/android-studio-panda3-patch1-linux.tar.gz
+          curl --fail --location --silent --show-error --max-time 360 --max-filesize 1442787784 --output "$archive" "$url"
+          echo "153009f6b64fc0b80803fb8f2a5e1df61681c4b2f83b667e1fcb18e91a9a78e0  $archive" | sha256sum --check
+          tar --extract --gzip --file "$archive" --directory "$work" --no-same-owner --no-same-permissions
+          test "$(git rev-parse HEAD)" = 0642c6d35a73eaf922e5e1a56a51d7dd3d10752c
+          src=examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt
+          export_dir=examples/weather/debugTools/build/city-search-preview
+          install -D "$src" "$work/project/$src"
+          install -d "$work/project/$export_dir" "$work/export"
+          install -m 0644 "$export_dir/city-search.actron.json" "$export_dir/city-search.actron.json.sources.txt" "$work/export/"
+          install -m 0644 "$work/export/city-search.actron.json" "$work/export/city-search.actron.json.sources.txt" "$work/project/$export_dir/"
+          python3 - "$work" "$src" <<'PY'
+          from hashlib import sha256
+          import json, pathlib, sys
+          work, source = pathlib.Path(sys.argv[1]), sys.argv[2]
+          product = json.loads((work / "android-studio/product-info.json").read_text())
+          assert (product["productCode"], product["buildNumber"]) == ("AI", "253.31033.145.2533.15176040")
+          stamp = (work / "export/city-search.actron.json.sources.txt").read_text().splitlines()
+          assert stamp[0] == "actron-source-map-v1"
+          assert sha256((work / "export/city-search.actron.json").read_bytes()).hexdigest() == stamp[1]
+          expected = sha256((work / "project" / source).read_bytes()).hexdigest()
+          assert source + "\t" + expected in stamp[2:]
+          project = work / "project"
+          expected_files = {
+              source,
+              "examples/weather/debugTools/build/city-search-preview/city-search.actron.json",
+              "examples/weather/debugTools/build/city-search-preview/city-search.actron.json.sources.txt",
+          }
+          assert {str(p.relative_to(project)) for p in project.rglob("*") if p.is_file()} == expected_files
+          assert all(not p.is_symlink() for p in project.rglob("*"))
+          graph = json.loads((work / "export/city-search.actron.json").read_text())
+          assert [n["id"] for n in graph["model"]["states"]] == ["Idle", "QueryChanged", "Debouncing", "Loading", "Success", "Error"]
+          assert [(graph["sources"][e]["path"], graph["sources"][e]["line"]) for e in ("transition:9", "transition:10")] == [(source, 151), (source, 154)]
+          assert [(e["id"], e["source"], e["target"], e["trigger"]) for e in graph["model"]["transitions"][-2:]] == [
+              ("transition:9", "Error", "QueryChanged", "action:ChangeQuery"),
+              ("transition:10", "Error", "QueryChanged", "action:Retry"),
+          ]
+          PY
+          unzip -q "$work/plugin/actron-intellij-0.1.0.zip" -d "$work/plugins"
+          export STUDIO_PROPERTIES="$work/studio.properties"
+          {
+            echo "idea.config.path=$work/config"
+            echo "idea.system.path=$work/system"
+            echo "idea.plugins.path=$work/plugins"
+            echo "idea.log.path=$work/log"
+            echo "idea.initially.ask.config=never"
+            # No Android SDK installation is needed for this isolated editor test.
+            echo "disable.android.first.run=true"
+            echo "idea.trust.all.projects=false"
+          } > "$STUDIO_PROPERTIES"
+          export ACTRON_SMOKE_ROOT="$work" ACTRON_SMOKE_SOURCE="$src"
+          xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' bash <<'BASH'
+          set -euo pipefail
+          work="$ACTRON_SMOKE_ROOT"
+          openbox --sm-disable >"$work/screens/window-manager.log" 2>&1 &
+          wm=$!
+          "$work/android-studio/bin/studio.sh" "$work/project" >"$work/screens/startup.log" 2>&1 &
+          ide=$!
+          trap 'kill "$ide" "$wm" 2>/dev/null || true' EXIT
+          capture() {
+            local name="$1"
+            import -window root "$work/screens/$name.png"
+            tesseract "$work/screens/$name.png" stdout --psm 11 >"$work/screens/$name.txt" 2>/dev/null
+          }
+          declined=false
+          safe_mode=false
+          for i in {1..17}; do
+            kill -0 "$ide"
+            capture 01-project
+            if ! $declined && grep -q 'Help improve Android Studio' "$work/screens/01-project.txt" &&
+                grep -q "Don't send" "$work/screens/01-project.txt"; then
+              cp "$work/screens/01-project.png" "$work/screens/00-optional-telemetry.png"
+              # This is the observed negative button in the pinned 1600x1000 VM.
+              xdotool mousemove 826 632 click 1
+              declined=true
+            elif ! $safe_mode && grep -qi 'open project.*project' "$work/screens/01-project.txt"; then
+              # Read actual button labels; do not select Trust Project or a trust-all option.
+              # The safe-mode button must be a unique complete line in the dialog area.
+              convert "$work/screens/01-project.png" -resize 200% "$work/screens/00-safe-mode-ocr.png"
+              tesseract "$work/screens/00-safe-mode-ocr.png" stdout --psm 11 tsv 2>/dev/null > "$work/screens/00-safe-mode.tsv"
+              if point=$(python3 - "$work/screens/00-safe-mode.tsv" <<'PY_SAFE'
+          import csv, collections, sys
+          lines = collections.defaultdict(list)
+          with open(sys.argv[1], newline="") as stream:
+              for row in csv.DictReader(stream, delimiter="\t"):
+                  if row["text"].strip() and 850 <= int(row["top"]) <= 1400:
+                      lines[(row["block_num"], row["par_num"], row["line_num"])].append(row)
+          matches = [items for items in lines.values() if " ".join(x["text"].casefold() for x in items) in ("open in safe mode", "preview in safe mode", "safe mode")]
+          if len(matches) != 1:
+              sys.exit("Safe-mode button not uniquely identified; no trust action performed")
+          items = matches[0]
+          left = min(int(x["left"]) for x in items)
+          right = max(int(x["left"]) + int(x["width"]) for x in items)
+          top = min(int(x["top"]) for x in items)
+          bottom = max(int(x["top"]) + int(x["height"]) for x in items)
+          print((left+right)//4, (top+bottom)//4)
+          PY_SAFE
+              ); then
+                read -r sx sy <<< "$point"
+                cp "$work/screens/01-project.png" "$work/screens/00-safe-mode-prompt.png"
+                xdotool mousemove "$sx" "$sy" click 1
+                safe_mode=true
+                echo 'Opened isolated fixture in Safe Mode; no trust setting changed.'
+              else
+                echo 'Safe Mode could not be identified. No trust action performed.'; exit 1
+              fi
+            elif xdotool search --onlyvisible --name 'project' >"$work/screens/windows.txt" 2>/dev/null && ! grep -qi 'open project.*project' "$work/screens/01-project.txt"; then
+              break
+            fi
+            sleep 3
+          done
+          capture 01-project
+          if grep -qiE 'Welcome to Android Studio|[Tt].st.*[Oo]pen [Pp]roject|license agreement|Setup Wizard|Data Sharing' "$work/screens/01-project.txt"; then
+            echo 'Android Studio did not open the project. See window evidence.'
+            exit 1
+          fi
+          timeout 25s "$work/android-studio/bin/studio.sh" --line 154 "$work/project/$ACTRON_SMOKE_SOURCE" >"$work/screens/open-file.log" 2>&1
+          file_open=false
+          for i in {1..7}; do
+            sleep 2
+            capture 02-weather-editor
+            if grep -qi 'CitySearchMachine' "$work/screens/02-weather-editor.txt"; then file_open=true; break; fi
+          done
+          $file_open || { echo 'The actual Weather source was not visible. See window evidence.'; exit 1; }
+          click_word() {
+            local name="$1" word="$2" minimum_y="$3"
+            convert "$work/screens/$name.png" -resize 200% "$work/screens/$name-ocr.png"
+            tesseract "$work/screens/$name-ocr.png" stdout --psm 11 tsv 2>/dev/null >"$work/screens/$name.tsv"
+            local point
+            point=$(python3 - "$work/screens/$name.tsv" "$word" "$minimum_y" <<'PY'
+          import csv, sys
+          path, token, minimum_y = sys.argv[1:]
+          with open(path, newline="") as stream:
+              matches = [r for r in csv.DictReader(stream, delimiter="	")
+                         if r.get("text", "").casefold() == token.casefold()
+                         and int(r["top"]) >= 2 * int(minimum_y)]
+          if len(matches) != 1:
+              sys.exit(f"Expected one visible {token!r} button or tab, found {len(matches)}")
+          row = matches[0]
+          print((int(row["left"]) + int(row["width"]) // 2) // 2, (int(row["top"]) + int(row["height"]) // 2) // 2)
+          PY
+            ) || return 1
+            read -r x y <<< "$point"
+            xdotool mousemove "$x" "$y" click 1
+          }
+          # Hide the project and What's New tool windows without changing any persisted user setting.
+          xdotool key --clearmodifiers ctrl+shift+F12
+          tab=false
+          for i in {1..18}; do
+            sleep 3
+            capture 02-ready-editor
+            if ! grep -qiE 'Analyzing project|Indexing|Resolving' "$work/screens/02-ready-editor.txt" &&
+                grep -qi 'Actron Split' "$work/screens/02-ready-editor.txt" &&
+                click_word 02-ready-editor Split 800; then tab=true; break; fi
+          done
+          $tab || { echo 'Actron was not found in the ordinary editor.'; exit 1; }
+          sleep 2
+          capture 03-actron-split
+          click_word 03-actron-split Refresh 0
+          sleep 2
+          capture 04-city-search-graph
+          grep -qi 'Double-click an unambiguous transition' "$work/screens/04-city-search-graph.txt"
+
+          # Locate the actual diagram from its two repeated 160x50 fills, not from assumed window bounds.
+          origin=$(python3 - "$work/screens/04-city-search-graph.png" <<'PY'
+          import itertools, subprocess, sys
+          rgb = subprocess.check_output(["convert", sys.argv[1], "-depth", "8", "rgb:-"])
+          w, h = 1600, 1000
+          colors = {bytes((235, 242, 250)), bytes((201, 236, 212))}
+          assert len(rgb) == w * h * 3
+          def spans_at(y):
+              row = rgb[y*w*3:(y+1)*w*3]
+              spans = []
+              for solid, run in itertools.groupby(range(w), lambda x: row[x*3:x*3+3] in colors):
+                  if not solid:
+                      continue
+                  xs = list(run)
+                  if 145 <= len(xs) <= 160:
+                      spans.append(xs[0])
+              return spans
+          for y in range(90, 800):
+              spans = spans_at(y)
+              if not spans or not any(x + 220 in spans for x in spans):
+                  continue
+              straight = spans_at(y + 9)
+              for x in straight:
+                  if x + 220 not in straight:
+                      continue
+                  # Recheck the second row to bound the actual viewport origin.
+                  below = spans_at(y + 149)
+                  if x not in below or x + 220 not in below:
+                      continue
+                  start = y
+                  while start > y - 9:
+                      i = ((start - 1) * w + x + 70) * 3
+                      if rgb[i:i+3] not in colors:
+                          break
+                      start -= 1
+                  print(x - 31, start - 41)
+                  sys.exit(0)
+          sys.exit("Could not locate two visible nodes on the same row")
+          PY
+          )
+          read -r gx gy <<< "$origin"
+          # Error (slot 5) and QueryChanged (slot 1) share x=330; parallel routes spread ±8 at y=135.
+          # The exact renderer sorts by ID, so :10 is left and :9 is right.
+          jump() {
+            local name="$1" x="$2" line="$3"
+            xdotool mousemove "$((gx+x))" "$((gy+135))" click --repeat 2 --delay 90 1
+            sleep 1
+            capture "$name"
+            grep -qi 'Opened the verified source location' "$work/screens/$name.txt"
+            convert "$work/screens/$name.png" -crop 1600x38+0+944 +repage -resize 250% "$work/screens/$name-caret.png"
+            tesseract "$work/screens/$name-caret.png" stdout --psm 11 >"$work/screens/$name-caret.txt" 2>/dev/null
+            grep -Eq "(^|[^0-9])${line}[[:space:]:-]*1([^0-9]|$)" "$work/screens/$name-caret.txt"
+            # The actual caret listener paints the corresponding route blue. Check near
+            # its observed shaft, not an arbitrary blue element elsewhere in the IDE.
+            python3 - "$work/screens/$name.png" "$((gx+x))" "$((gy+135))" <<'PY_BLUE'
+          import subprocess,sys
+          path,x,y=sys.argv[1:];x,y=int(x),int(y)
+          rgb=subprocess.check_output(["convert",path,"-depth","8","rgb:-"])
+          w,h=1600,1000
+          assert 6<x<w-6 and 14<y<h-14 and len(rgb)==w*h*3
+          blue=bytes((37,99,235))
+          count=sum(rgb[(yy*w+xx)*3:(yy*w+xx)*3+3]==blue for yy in range(y-14,y+15) for xx in range(x-4,x+5))
+          assert count>=3, f"Caret highlighted no blue shaft near the exact selected transition: {count}"
+          PY_BLUE
+          }
+          jump 05-change-query 338 151
+          jump 06-retry 322 154
+          echo 'Both real parallel arrows reached distinct source lines in the same split Kotlin editor.'
+          # Modify only the unsaved buffer in the disposable editor and try the same route.
+          checksum=$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")
+          # Focus a visible Kotlin editor token to the left of the observed graph.
+          convert "$work/screens/06-retry.png" -resize 200% "$work/screens/06-retry-ocr.png"
+          tesseract "$work/screens/06-retry-ocr.png" stdout --psm 11 tsv 2>/dev/null > "$work/screens/06-retry.tsv"
+          point=$(python3 - "$work/screens/06-retry.tsv" "$gx" <<'PY_FOCUS'
+          import csv,sys
+          path,gx=sys.argv[1:];gx=int(gx)
+          with open(path,newline="") as f:
+              rows=[r for r in csv.DictReader(f,delimiter="\t") if r["text"].strip() and 200<=int(r["top"])<=1600 and 80<=int(r["left"]) and int(r["left"])+int(r["width"])<2*(gx-20) and "CitySearch" in r["text"]]
+          if not rows:sys.exit("No visible Kotlin source token to focus")
+          row=rows[0];print((int(row["left"])+int(row["width"])//2)//2,(int(row["top"])+int(row["height"])//2)//2)
+          PY_FOCUS
+          )
+          read -r tx ty <<< "$point"
+          xdotool mousemove "$tx" "$ty" click 1
+          xdotool key --clearmodifiers ctrl+Home
+          xdotool type --clearmodifiers '// unsaved smoke fixture'
+          capture 06-unsaved-kotlin
+          grep -qi 'unsaved smoke fixture' "$work/screens/06-unsaved-kotlin.txt"
+          test "$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")" = "$checksum"
+          xdotool mousemove "$((gx+322))" "$((gy+135))" click --repeat 2 --delay 90 1
+          sleep 1
+          capture 07-stale-buffer
+          grep -qi 'Kotlin text no longer matches the export' "$work/screens/07-stale-buffer.txt"
+          test "$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")" = "$checksum"
+          echo 'An unsaved edit blocked a stale jump; the source file on disk never changed.'
+          BASH
+      - name: Upload ordinary Android Studio window evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-split-window
+          path: ${{ runner.temp }}/actron-preview/screens/
+          if-no-files-found: warn
