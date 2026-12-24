@@ -130,26 +130,28 @@ jobs:
               xdotool mousemove 826 632 click 1
               declined=true
             elif ! $safe_mode && grep -qi 'open project.*project' "$work/screens/01-project.txt"; then
-              # Read actual button labels; do not select Trust Project or a trust-all option.
-              # The safe-mode button must be a unique complete line in the dialog area.
-              convert "$work/screens/01-project.png" -resize 200% "$work/screens/00-safe-mode-ocr.png"
-              tesseract "$work/screens/00-safe-mode-ocr.png" stdout --psm 11 tsv 2>/dev/null > "$work/screens/00-safe-mode.tsv"
+              # The pinned 1600x1000 dialog has three adjacent buttons on one row.
+              # Read all three labels from the observed row; only click the middle, safe preview.
+              convert "$work/screens/01-project.png" -crop 430x65+680+535 +repage -resize 300% -colorspace gray -negate "$work/screens/00-safe-mode-ocr.png"
+              tesseract "$work/screens/00-safe-mode-ocr.png" stdout --psm 6 tsv 2>/dev/null > "$work/screens/00-safe-mode.tsv"
               if point=$(python3 - "$work/screens/00-safe-mode.tsv" <<'PY_SAFE'
-          import csv, collections, sys
-          lines = collections.defaultdict(list)
+          import csv, sys
           with open(sys.argv[1], newline="") as stream:
-              for row in csv.DictReader(stream, delimiter="\t"):
-                  if row["text"].strip() and 850 <= int(row["top"]) <= 1400:
-                      lines[(row["block_num"], row["par_num"], row["line_num"])].append(row)
-          matches = [items for items in lines.values() if " ".join(x["text"].casefold() for x in items) in ("open in safe mode", "preview in safe mode", "safe mode")]
-          if len(matches) != 1:
-              sys.exit("Safe-mode button not uniquely identified; no trust action performed")
-          items = matches[0]
+              words = [r for r in csv.DictReader(stream, delimiter="\t") if r["text"].strip() and r["text"] != "|"]
+          expected = ["trust", "project", "preview", "in", "safe", "mode", "don't", "open"]
+          if [x["text"].casefold() for x in words] != expected:
+              sys.exit("The three observed dialog buttons were not uniquely identified")
+          items = words[2:6]
+          if any(float(x["conf"]) < 85 for x in items):
+              sys.exit("Safe preview label is not sufficiently readable")
           left = min(int(x["left"]) for x in items)
           right = max(int(x["left"]) + int(x["width"]) for x in items)
           top = min(int(x["top"]) for x in items)
           bottom = max(int(x["top"]) + int(x["height"]) for x in items)
-          print((left+right)//4, (top+bottom)//4)
+          x, y = 680 + (left+right)//6, 535 + (top+bottom)//6
+          if not (823 < x < 987 and 553 < y < 581):
+              sys.exit("Safe preview label is outside its observed button")
+          print(x, y)
           PY_SAFE
               ); then
                 read -r sx sy <<< "$point"
