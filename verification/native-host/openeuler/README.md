@@ -43,7 +43,7 @@ Build the existing fixture using the matching `KONANC`,
 [native host instructions](../README.md), then run:
 
 ```sh
-python3 verification/native-host/openeuler/verify-guest.py \
+python3 verification/native-host/linux-distro/verify-guest.py --distribution openeuler-sp4 \
     --key /path/to/disposable-key --known-hosts /path/to/guest-known-hosts \
     --port 2222 --user actron --native-output build/native-host/linux_x64
 ```

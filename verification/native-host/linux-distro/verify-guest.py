@@ -1,4 +1,4 @@
-"""Verify the existing Linux x86_64 smoke on an actual openEuler guest.
+"""Verify the existing Linux x86_64 smoke on an actual selected Linux distribution guest.
 
 Provision a disposable guest normally with a non-root account and an SSH key
 first; this verifier neither knows nor alters any guest passwords.
@@ -13,6 +13,7 @@ import subprocess
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--distribution", choices=("openeuler-sp4", "alt-p11"), default="openeuler-sp4")
     parser.add_argument("--key", type=Path, required=True)
     parser.add_argument("--known-hosts", type=Path, required=True)
     parser.add_argument("--port", type=int, default=2222)
@@ -39,9 +40,17 @@ def main():
 
     release = ssh("cat", "/etc/os-release")
     details = dict(line.split("=", 1) for line in release.splitlines() if "=" in line)
-    assert details["ID"].strip('"') == "openEuler"
-    assert details["VERSION_ID"].strip('"') == "24.03"
-    assert "LTS-SP4" in details["VERSION"].strip('"')
+    if args.distribution == "openeuler-sp4":
+        assert details["ID"].strip('"') == "openEuler"
+        assert details["VERSION_ID"].strip('"') == "24.03"
+        assert "LTS-SP4" in details["VERSION"].strip('"')
+        label = "openEuler 24.03 LTS SP4"
+    else:
+        assert details["ID"].strip('"') == "altlinux"
+        assert details["VERSION_ID"].strip('"') == "11"
+        assert details["ALT_BRANCH_ID"].strip('"') == "p11"
+        label = "ALT p11"
+        print(ssh("cat", "/etc/altlinux-release").strip())
     assert ssh("uname", "-m").strip() == "x86_64"
     print(release.strip())
     print("Kernel:", ssh("uname", "-r").strip())
@@ -65,7 +74,7 @@ def main():
         print(observed, end="")
         assert "Actron native host: observed Idle, Loading and Done in two separate runs" in observed
         assert "Actron native host: state, event, cancellation and close OK" in observed
-        print("Verified openEuler native smoke in the actual guest.")
+        print(f"Verified {label} native smoke in the actual guest.")
     finally:
         # Only the directory allocated by our own mktemp, not user data.
         ssh("rm", "-rf", "--", remote)
