@@ -1,0 +1,32 @@
+name: Aurora Compose control
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/aurora-compose-control.yml'
+      - 'verification/compose-ports/aurora/**'
+
+permissions:
+  contents: read
+
+jobs:
+  aurora-compose-control:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-aurora-compose-control'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the vendor Compose UI control for Aurora x86-64
+        run: bash verification/compose-ports/aurora/build-aurora-compose-control.sh x86_64 "$RUNNER_TEMP/aurora-compose-control"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurora-compose-control-x64-rpm
+          path: ${{ runner.temp }}/aurora-compose-control/
+          if-no-files-found: error
+          retention-days: 7
