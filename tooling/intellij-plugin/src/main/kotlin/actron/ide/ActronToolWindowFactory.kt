@@ -15,14 +15,6 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.*
 
-private sealed interface ExportSelection {
-    data object AwaitingExport : ExportSelection
-
-    data class Opened(
-        val file: JsonFile,
-    ) : ExportSelection
-}
-
 class ActronToolWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(
         project: Project,
@@ -33,69 +25,72 @@ class ActronToolWindowFactory : ToolWindowFactory {
         val diagram = DiagramPanel()
         val rows = DefaultListModel<String>()
         val list: JList<String> = JList(rows)
-        var selection: ExportSelection = ExportSelection.AwaitingExport
+        var selection: RenderedModel = RenderedModel.Awaiting
         var keys = emptyList<String>()
+
+        fun withCurrentModel(accept: (JsonFile) -> Unit) {
+            val opened = selection as? RenderedModel.Open ?: return
+            if (!opened.withCurrent(accept)) status.text = "The exported model changed. Refresh before navigating or finding usages."
+        }
 
         fun navigate(key: String) {
             ReadAction.run<RuntimeException> {
-                val opened = selection as? ExportSelection.Opened ?: return@run
-                if (!ActronModel.source(project, opened.file, key) { it.navigate(true) }) {
-                    for (declaration in ActronModel.declarations(opened.file, key)) {
+                withCurrentModel { opened ->
+                    val outcome = ActronModel.source(project, opened, key) { it.navigate(true) }
+                    status.text =
+                        when (outcome) {
+                            SourceNavigation.Opened -> "Opened the verified source location."
+                            SourceNavigation.Unmapped -> "No source location recorded; showing the model declaration."
+                            SourceNavigation.Unverified -> "Source location is unverified; showing the model declaration."
+                            SourceNavigation.Stale -> "Source location is stale or invalid; showing the model declaration."
+                        }
+                    if (outcome != SourceNavigation.Opened) {
+                        val declaration = ActronModel.declarations(opened, key).singleOrNull() ?: return@withCurrentModel
                         OpenFileDescriptor(project, declaration.containingFile.virtualFile, declaration.textOffset).navigate(true)
-                        break
                     }
                 }
             }
         }
+
+        fun load(file: JsonFile) {
+            ActronModel.withModel(file) { model ->
+                selection = RenderedModel.capture(file)
+                if (selection == RenderedModel.Awaiting) {
+                    status.text = "Refresh again after the model changes are committed by the IDE."
+                    return@withModel
+                }
+                val graph = readDiagram(file, model)
+                diagram.load(graph.nodes, graph.edges, graph.active, ::navigate)
+                rows.clear()
+                graph.edges.forEach { rows.addElement("${it.id}: ${it.source} —${it.label}→ ${it.target}") }
+                keys = graph.edges.map { it.id }
+                status.text = "${graph.nodes.size} states, ${graph.edges.size} transitions; double-click a node or an unambiguous edge to navigate."
+            }
+        }
+
         val refresh =
             JButton("Refresh").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     ReadAction.run<RuntimeException> {
-                        selection = ExportSelection.AwaitingExport
-                        status.text = "Select a format-1 .actron.json export."
+                        selection = RenderedModel.Awaiting
+                        status.text = "Select a format-1 .actron.json export or the Weather CitySearchMachine.kt example."
                         diagram.load(emptyList(), emptyList(), emptySet(), ::navigate)
                         rows.clear()
                         keys = emptyList()
-                        val virtual =
+                        val selected =
                             FileEditorManager
                                 .getInstance(project)
                                 .selectedFiles
                                 .filterNotNull()
-                                .firstOrNull { it.name.endsWith(".actron.json") } ?: return@run
-                        val file = PsiManager.getInstance(project).findFile(virtual) as? JsonFile ?: return@run
-                        ActronModel.withModel(file) { model ->
-                            selection = ExportSelection.Opened(file)
-                            val nodes =
-                                buildList<String> {
-                                    for (entry in ActronModel.objects(model, "states")) ActronModel.text(entry, "id") { add(it) }
-                                }
-                            val edges =
-                                buildList<DiagramEdge> {
-                                    for (entry in ActronModel.objects(model, "transitions")) {
-                                        ActronModel.text(entry, "id") { id ->
-                                            ActronModel.text(entry, "source") { source ->
-                                                ActronModel.text(entry, "target") { target ->
-                                                    var label = ""
-                                                    ActronModel.text(entry, "trigger") { label = it }
-                                                    add(DiagramEdge(id, source, target, label))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            val active =
-                                buildSet<String> {
-                                    ActronModel.withRoot(file) { root ->
-                                        val array = root.findProperty("active")?.value as? JsonArray ?: return@withRoot
-                                        addAll(array.valueList.filterIsInstance<JsonStringLiteral>().map { it.value })
-                                    }
-                                }
-                            diagram.load(nodes, edges, active, ::navigate)
-                            rows.clear()
-                            edges.forEach { rows.addElement("${it.id}: ${it.source} —${it.label}→ ${it.target}") }
-                            keys = edges.map { it.id }
-                            status.text = "${nodes.size} states, ${edges.size} transitions; double-click to navigate."
+                        val activeFile = selected.firstOrNull() ?: return@run
+                        if (activeFile.name == "CitySearchMachine.kt") {
+                            status.text = "No matching City Search export. Run exportCitySearchPreview, then Refresh."
+                            withCitySearchPreview(project, activeFile, ::load)
+                            return@run
                         }
+                        val virtual = selected.firstOrNull { it.name.endsWith(".actron.json") } ?: return@run
+                        val file = PsiManager.getInstance(project).findFile(virtual) as? JsonFile ?: return@run
+                        load(file)
                     }
                 }
             }
@@ -103,11 +98,12 @@ class ActronToolWindowFactory : ToolWindowFactory {
             JButton("Find usages").apply {
                 addActionListener { _: java.awt.event.ActionEvent ->
                     val key = keys.getOrNull(list.selectedIndex) ?: return@addActionListener
-                    val opened = selection as? ExportSelection.Opened ?: return@addActionListener
-                    for (declaration in ActronModel.declarations(opened.file, key)) {
-                        FindManager.getInstance(project).findUsages(declaration)
-                        break
+                    val declarations = mutableListOf<JsonStringLiteral>()
+                    ReadAction.run<RuntimeException> {
+                        withCurrentModel { declarations.addAll(ActronModel.declarations(it, key)) }
                     }
+                    val declaration = declarations.singleOrNull() ?: return@addActionListener
+                    FindManager.getInstance(project).findUsages(declaration)
                 }
             }
         list.addMouseListener(
@@ -139,9 +135,29 @@ internal data class DiagramEdge(
 /** Native drawing only: model labels are text, no HTML/JavaScript or external renderer is executed. */
 internal class DiagramPanel : JPanel() {
     private var nodes = emptyList<String>()
-    private var edges = emptyList<DiagramEdge>()
+    private var routes = emptyList<DiagramRoute>()
     private var active = emptySet<String>()
     private var onNavigate: (String) -> Unit = {}
+
+    @Volatile
+    internal var highlightedTransition = ""
+        private set
+
+    @Volatile
+    internal var observedTransitions = emptySet<String>()
+        private set
+
+    fun showObservedTransitions(ids: Set<String>) {
+        if (observedTransitions == ids) return
+        observedTransitions = ids
+        repaint()
+    }
+
+    fun highlightTransition(id: String) {
+        if (highlightedTransition == id) return
+        highlightedTransition = id
+        repaint()
+    }
 
     private fun bounds(index: Int) = Rectangle(30 + (index % 4) * 220, 40 + (index / 4) * 140, 160, 50)
 
@@ -150,7 +166,13 @@ internal class DiagramPanel : JPanel() {
         addMouseListener(
             object : MouseAdapter() {
                 override fun mouseClicked(e: MouseEvent) {
-                    if (e.clickCount == 2) nodes.indexOfFirst { bounds(nodes.indexOf(it)).contains(e.point) }.takeIf { it >= 0 }?.let { onNavigate("state:${nodes[it]}") }
+                    if (e.clickCount != 2) return
+                    val node = nodes.indices.firstOrNull { bounds(it).contains(e.point) } ?: -1
+                    if (node >= 0) {
+                        onNavigate("state:${nodes[node]}")
+                        return
+                    }
+                    routes.singleOrNull { it.contains(e.point) }?.let { onNavigate(it.id) }
                 }
             },
         )
@@ -162,8 +184,10 @@ internal class DiagramPanel : JPanel() {
         active: Set<String>,
         navigate: (String) -> Unit,
     ) {
+        highlightedTransition = ""
+        observedTransitions = emptySet()
         this.nodes = nodes.take(200)
-        this.edges = edges
+        this.routes = diagramRoutes(this.nodes, edges, ::bounds)
         this.active = active
         this.onNavigate = navigate
         preferredSize = Dimension(920, maxOf(200, ((this.nodes.size + 3) / 4) * 140 + 80))
@@ -175,15 +199,24 @@ internal class DiagramPanel : JPanel() {
         super.paintComponent(g)
         val graphics = g as Graphics2D
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        for (edge in edges) {
-            val from = nodes.indexOf(edge.source)
-            val to = nodes.indexOf(edge.target)
-            if (from < 0 || to < 0) continue
-            val a = bounds(from)
-            val b = bounds(to)
-            graphics.color = Color.GRAY
-            graphics.drawLine(a.x + a.width / 2, a.y + a.height, b.x + b.width / 2, b.y)
-            graphics.fillPolygon(intArrayOf(b.x + b.width / 2 - 4, b.x + b.width / 2 + 4, b.x + b.width / 2), intArrayOf(b.y - 8, b.y - 8, b.y), 3)
+        graphics.color = Color.GRAY
+        routes.forEach { it.draw(graphics) }
+        routes.singleOrNull { it.id == highlightedTransition }?.let { route ->
+            val original = checkNotNull(graphics.stroke)
+            graphics.stroke = BasicStroke(3f)
+            graphics.color = Color(37, 99, 235)
+            route.draw(graphics)
+            graphics.stroke = original
+        }
+        val observed = observedTransitions
+        if (observed.isNotEmpty()) {
+            graphics.color = Color(16, 105, 78)
+            graphics.drawOval(20, 12, 8, 8)
+            graphics.drawString("Observed in this offline run", 34, 20)
+            routes.filter { it.id in observed }.forEach { route ->
+                val center = route.midpoint()
+                graphics.drawOval(center.x - 4, center.y - 4, 8, 8)
+            }
         }
         nodes.forEachIndexed { index, label ->
             val box = bounds(index)
@@ -193,6 +226,6 @@ internal class DiagramPanel : JPanel() {
             graphics.drawRoundRect(box.x, box.y, box.width, box.height, 12, 12)
             graphics.drawString(label.take(22), box.x + 8, box.y + 29)
         }
-        if (nodes.size == 200) graphics.drawString("Canvas shows the first 200 nodes; the transition list remains complete.", 20, 20)
+        if (nodes.size == 200) graphics.drawString("Canvas shows the first 200 nodes; the transition list remains complete.", 20, 34)
     }
 }

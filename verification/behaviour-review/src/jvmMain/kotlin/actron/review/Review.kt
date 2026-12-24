@@ -52,16 +52,12 @@ fun main(args: Array<String>) {
     val scenario = plan.plan.scenarios.first()
     val prefix = current.runScenario(initial, MachineScenario("frame-prefix", scenario.inputs.dropLast(1)))
     val frame = current.decideExplained(prefix.snapshot, scenario.inputs.last())
-    val sourcePath = "verification/behaviour-review/src/jvmMain/kotlin/actron/review/Review.kt"
+    val sourcePath = args.getOrElse(2) { "verification/behaviour-review/src/jvmMain/kotlin/actron/review/Review.kt" }
+    val sources = FixtureSourceMap(sourcePath, File(sourcePath))
     val after =
         current.behaviouralSnapshot(
             result.result.coverage,
-            mapOf(
-                "state:idle" to ModelSource(sourcePath, 13),
-                "state:sent" to ModelSource(sourcePath, 13),
-                "transition:0" to ModelSource(sourcePath, 15),
-                "transition:1" to ModelSource(sourcePath, 16),
-            ),
+            sources.locations(),
             active = frame.decision.snapshot.configuration.active,
             selectedTransitions = frame.decision.transitions.toSet(),
         )
@@ -72,8 +68,14 @@ fun main(args: Array<String>) {
             behaviouralReviewArtifacts(after)
         }
     artifacts.forEach { (name, text) -> File(output, name).writeText(text) }
+    val modelName = "model.actron.json"
+    sources.writeSidecar(output, modelName, artifacts.getValue(modelName))
     check(!artifacts.getValue("behaviour.diff").contains("VERSION BUMP REQUIRED")) { "Version unchanged after structural behaviour change" }
     check(!artifacts.getValue("coverage.diff").contains("REGRESSED")) { "Behavioural coverage regressed" }
     File(output, "coverage.txt").writeText(result.result.coverage.describe(current.chart) + "\n" + result.result.coverage.describeGuards(current.chart))
+    File(output, "scenario-calibration.txt").writeText(guardComparisonCalibration())
+    val versionFixture = versionComparisonFixture()
+    File(output, "version-comparison.txt").writeText(versionFixture.summary)
+    File(output, "search-observations.tsv").writeText(versionFixture.candidateObservations)
     println("Behavioural review exported to $output; ${plan.plan.scenarios.size} executable scenarios")
 }

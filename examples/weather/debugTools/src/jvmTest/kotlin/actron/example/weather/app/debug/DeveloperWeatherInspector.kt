@@ -39,6 +39,10 @@ private sealed interface InspectorView {
         val imported: ImportedWeatherRecording,
     ) : InspectorView
 
+    data class Rejected(
+        val reason: RemoteWeatherFrame.Rejected,
+    ) : InspectorView
+
     data object Unavailable : InspectorView
 }
 
@@ -64,14 +68,23 @@ private class InspectorControls {
         if (current is InspectorView.Receiving) current.receiver.close()
     }
 
-    suspend fun receive(current: InspectorView.Receiving) {
+    suspend fun receive(
+        current: InspectorView.Receiving,
+        onWork: (DeveloperWeatherReceiveWork) -> Unit,
+    ) {
         try {
-            withContext(Dispatchers.IO) { current.receiver.receive() }
+            withContext(Dispatchers.IO) {
+                try {
+                    current.receiver.receive { onWork(DeveloperWeatherReceiveWork.Started) }
+                } finally {
+                    onWork(DeveloperWeatherReceiveWork.Stopped)
+                }
+            }
             if (view !== current) return
             view =
                 when (val frame = current.receiver.take()) {
                     is RemoteWeatherFrame.Accepted -> InspectorView.Opened(ImportedWeatherRecording("USB snapshot", frame.recording))
-                    is RemoteWeatherFrame.Rejected -> InspectorView.Unavailable
+                    is RemoteWeatherFrame.Rejected -> InspectorView.Rejected(frame)
                 }
         } finally {
             current.receiver.close()
@@ -87,7 +100,10 @@ fun main() =
     }
 
 @Composable
-internal fun DeveloperWeatherWindow() {
+internal fun DeveloperWeatherWindow(
+    onWork: (DeveloperWeatherReceiveWork) -> Unit = {},
+    onOpened: (ImportedWeatherRecording) -> Unit = {},
+) {
     val controls = remember { InspectorControls() }
     DisposableEffect(controls) {
         onDispose(controls::close)
@@ -103,8 +119,13 @@ internal fun DeveloperWeatherWindow() {
                 ReceiveButton(controls)
             }
 
+            is InspectorView.Rejected -> {
+                Text("No redacted recording received.", Modifier.testTag("developer-weather-rejected-${view.reason.name}"))
+                ReceiveButton(controls)
+            }
+
             is InspectorView.Receiving -> {
-                LaunchedEffect(view) { controls.receive(view) }
+                LaunchedEffect(view) { controls.receive(view, onWork) }
                 Text("One redacted snapshot · IPv4 loopback · expires in 90 seconds")
                 SelectionContainer { Text(view.pairingCode, Modifier.testTag("developer-weather-pairing")) }
                 Button(onClick = controls::close) { Text("Cancel receive") }
@@ -115,6 +136,7 @@ internal fun DeveloperWeatherWindow() {
                     Button(onClick = controls::close) { Text("Close recording") }
                     ReceiveButton(controls)
                 }
+                LaunchedEffect(view.imported) { onOpened(view.imported) }
                 key(view.imported) {
                     HistoryRecordingPanel(view.imported.recording, view.imported.panel, Modifier.weight(1f), WeatherRecording::graph)
                 }

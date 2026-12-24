@@ -1,8 +1,9 @@
 package actron.example.weather.app.debug
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 
-/** Optional action in the demo's already-redacted preview, supplied only by Android debug. */
+/** Optional action in the demo's already-redacted preview, supplied only by explicit platform debug hosts. */
 typealias WeatherShareExtra = @Composable (start: (WeatherShareSender) -> Unit) -> Unit
 
 fun interface WeatherShareSender {
@@ -13,3 +14,10 @@ enum class WeatherShareDelivery {
     Written,
     Unavailable,
 }
+
+internal enum class WeatherShareChannel {
+    Usb,
+    Simulator,
+}
+
+internal val LocalWeatherShareChannel = staticCompositionLocalOf { WeatherShareChannel.Usb }

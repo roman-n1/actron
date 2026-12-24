@@ -6,4 +6,7 @@
     <string name="redacted_share_status">Передача в Desktop</string>
     <string name="usb_share_written">Байты записаны в локальное соединение. Проверьте получение в Desktop Inspector.</string>
     <string name="usb_share_unavailable">Не удалось записать копию. Проверьте код сопряжения и USB-подключение.</string>
+    <string name="ios_simulator_share_pairing">Код подключения к Desktop</string>
+    <string name="ios_simulator_share_action">Отправить из симулятора в Desktop</string>
+    <string name="ios_simulator_share_unavailable">Не удалось записать снимок. Проверьте код и окно приёма в Desktop.</string>
 </resources>

@@ -109,7 +109,14 @@ jobs:
           fi
       - name: Build with Gradle
         shell: bash
-        run: ./gradlew ${{ matrix.target }} ${{ matrix.gradle-options }}
+        env:
+          ACTRON_GRADLE_TARGET: ${{ matrix.target }}
+        run: |
+          if [[ "$ACTRON_GRADLE_TARGET" == testAndroidHostTest ]]; then
+            python3 scripts/retry_android_host_gradle.py
+          else
+            ./gradlew ${{ matrix.target }} ${{ matrix.gradle-options }}
+          fi
       - name: Exercise the Android-only forecast fault lab
         if: matrix.target == 'testAndroidHostTest'
         shell: bash
@@ -141,3 +148,14 @@ jobs:
           grep -F 'Scenario saved' "$log"
           grep -F 'Replayed 4 step(s).' "$log"
           grep -x 'tick 350' "$scenario"
+      - name: Export the actual Weather City Search IDE graph
+        if: matrix.target == 'jvmTest'
+        run: |
+          ./gradlew :weather:debugTools:jvmTest --tests '*CitySearchPreviewExportTest' :weather:debugTools:exportCitySearchPreview --console=plain
+      - name: Upload the Weather IDE graph and source stamp
+        if: matrix.target == 'jvmTest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-city-search-preview
+          path: examples/weather/debugTools/build/city-search-preview/
+          if-no-files-found: error

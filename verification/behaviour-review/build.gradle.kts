@@ -17,5 +17,17 @@ tasks.register<JavaExec>("exportBehaviour") {
     workingDir(rootProject.layout.projectDirectory)
     val baseline = rootProject.file(providers.gradleProperty("actron.behaviour.baseline").getOrElse(".actron/baselines/submission.actron.json"))
     inputs.files(provider { if (baseline.isFile) listOf(baseline) else emptyList() })
-    args(directory.absolutePath, baseline.absolutePath)
+    val fixtureSource = layout.projectDirectory.file("src/jvmMain/kotlin/actron/review/Review.kt")
+    inputs.file(fixtureSource)
+    args(directory.absolutePath, baseline.absolutePath, fixtureSource.asFile.relativeTo(rootProject.projectDir).invariantSeparatorsPath)
+}
+
+tasks.register<JavaExec>("exportSearchObservations") {
+    group = "verification"
+    dependsOn(jar)
+    classpath(runtime, jar)
+    mainClass.set("actron.review.SearchObservationExport")
+    val output = layout.buildDirectory.file("search-observation-export/search-observations.tsv")
+    outputs.file(output)
+    args(output.get().asFile.absolutePath)
 }

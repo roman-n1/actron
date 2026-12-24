@@ -33,6 +33,9 @@ internal class ModelExplorer<C : Any, A : Action, CMD : Any, E : Event>(
     private val strategy: ExplorationStrategy,
     private val limits: ExplorationLimits,
     private val hooks: ExplorationHooks<C, A, CMD, E>,
+    private val frontierMode: ExplorationFrontierMode = ExplorationFrontierMode.Exhaustive,
+    private val contextDiscriminator: (C) -> Any = { Unit },
+    private val trackFrontier: Boolean = false,
 ) {
     private val coverage = MachineCoverageRecorder(machine)
     private val failures = mutableListOf<SequenceFailure<C, A>>()
@@ -40,6 +43,8 @@ internal class ModelExplorer<C : Any, A : Action, CMD : Any, E : Event>(
     private var decisions = 0
     private var checked = 0L
     private var truncated = false
+    var frontierMetrics = ExplorationFrontierMetrics(0, 0)
+        private set
 
     fun run(
         initial: MachineSnapshot<C>,
@@ -137,17 +142,19 @@ internal class ModelExplorer<C : Any, A : Action, CMD : Any, E : Event>(
     private fun goalMet(): Boolean = goalReached() && hooks.goalsMet()
 
     private fun breadthFirst(start: ExplorationPath<C, A, CMD, E>) {
-        val queue = ArrayDeque<ExplorationPath<C, A, CMD, E>>()
-        queue.addLast(start)
-        while (queue.isNotEmpty() && !truncated) {
+        val frontier = ExplorationFrontier<C, A, CMD, E>(frontierMode, contextDiscriminator, trackFrontier)
+        frontier.offer(start)
+        while (frontier.isNotEmpty() && !truncated) {
             if (goalMet()) break
-            val path = queue.removeFirst()
+            val path = frontier.removeFirst()
             if (path.depth == limits.depth) continue
             for (input in hooks.inputs(path.snapshot, path.now, path.steps)) {
-                decide(path, input, path.depth + 1, queue::addLast)
+                // Coverage, the actual prefix, and invariant results are kept before admitting a successor.
+                decide(path, input, path.depth + 1, frontier::offer)
                 if (truncated || goalMet()) break
             }
         }
+        if (trackFrontier) frontierMetrics = frontier.metrics()
     }
 
     private fun randomWalk(

@@ -74,6 +74,9 @@ kotlin {
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
         }
+        named("jvmTest") {
+            kotlin.srcDir("src/observationDemoJvmTest/kotlin")
+        }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
@@ -113,6 +116,22 @@ tasks.register<JavaExec>("runUsbWeatherInspector") {
     mainClass.set("actron.example.weather.app.debug.DeveloperWeatherInspectorKt")
 }
 
+tasks.register<JavaExec>("runOfflineWeatherInspector") {
+    group = "application"
+    description = "Open a local read-only Weather Inspector demo with synthetic data"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.OfflineWeatherDemoInspector")
+}
+
+tasks.register<JavaExec>("runProtectedOfflineWeatherInspector") {
+    group = "application"
+    description = "Open the separate protected loopback demo with synthetic data"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.ProtectedOfflineWeatherDemoInspector")
+}
+
 val weatherDebugJar = tasks.named<Jar>("jvmJar")
 usbInspectorTestClasses.configure {
     dependsOn(weatherDebugJar)
@@ -124,4 +143,26 @@ usbInspectorTestClasses.configure {
             .get()
             .asFile.absolutePath,
     )
+}
+
+val citySearchPreviewSource =
+    project(":weather:shared").layout.projectDirectory.file(
+        "src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt",
+    )
+usbInspectorTestClasses.configure {
+    inputs.file(citySearchPreviewSource)
+    systemProperty("actron.weather.citySearchSource", citySearchPreviewSource.asFile.absolutePath)
+}
+tasks.register<JavaExec>("exportCitySearchPreview") {
+    group = "verification"
+    description = "Export a read-only graph for the actual City Search machine and its two parallel Error transitions"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.CitySearchPreviewExport")
+    val output = layout.buildDirectory.dir("city-search-preview")
+    inputs.file(citySearchPreviewSource)
+    val mode = providers.gradleProperty("actronCitySearchPreview").orElse("graph")
+    inputs.property("previewMode", mode)
+    outputs.dir(output)
+    args(rootProject.layout.projectDirectory.asFile.absolutePath, output.get().asFile.absolutePath, mode.get())
 }

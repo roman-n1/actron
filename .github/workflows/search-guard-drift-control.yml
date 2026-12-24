@@ -1,0 +1,45 @@
+name: Search guard drift control
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/search-guard-drift-control.yml'
+      - 'scripts/verify-search-guard-drift.sh'
+      - 'scripts/compare_search_observations.py'
+      - 'scripts/test_compare_search_observations.py'
+      - 'scripts/fixtures/search-guard-drift-expected.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard-drift-control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Verify the observation comparator
+        run: python3 -m unittest discover -s scripts -p 'test_compare_search_observations.py'
+      - name: Build and compare both synthetic Git trees
+        shell: bash
+        run: |
+          set -o pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash scripts/verify-search-guard-drift.sh | tee "$RUNNER_TEMP/search-guard-drift.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: search-guard-drift-control
+          path: ${{ runner.temp }}/search-guard-drift.txt
+          if-no-files-found: warn

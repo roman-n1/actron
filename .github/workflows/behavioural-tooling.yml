@@ -32,6 +32,11 @@ jobs:
           fi
       - name: Execute plans and export review artifacts
         run: ./gradlew :behaviour-review:exportBehaviour -Pactron.behaviour.baseline="$RUNNER_TEMP/actron-before.json"
+      - name: Verify the standalone observation emitter on the same tree
+        run: |
+          ./gradlew :behaviour-review:exportSearchObservations
+          cmp verification/behaviour-review/build/search-observation-export/search-observations.tsv \
+            verification/behaviour-review/build/behaviour-review/search-observations.tsv
       - name: Publish review summary
         run: |
           python3 - <<'PY'
@@ -40,7 +45,7 @@ jobs:
           folder = Path('verification/behaviour-review/build/behaviour-review')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('## Actron behavioural review\n\n')
-              for name in ('behaviour.diff', 'coverage.diff', 'coverage.txt'):
+              for name in ('behaviour.diff', 'coverage.diff', 'coverage.txt', 'scenario-calibration.txt', 'version-comparison.txt'):
                   text = (folder / name).read_text().replace('```', "'''" )
                   summary.write(f'### {name}\n\n```text\n{text}\n```\n\n')
           PY

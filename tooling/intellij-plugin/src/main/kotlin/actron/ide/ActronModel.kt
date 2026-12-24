@@ -1,9 +1,13 @@
 package actron.ide
 
 import com.intellij.json.psi.*
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VFileProperty
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import java.io.File
 
@@ -79,10 +83,23 @@ internal object ActronModel {
         file: JsonFile,
         key: String,
         accept: (OpenFileDescriptor) -> Unit,
-    ): Boolean {
-        var navigable = false
+    ): SourceNavigation {
+        var outcome = SourceNavigation.Unmapped
         withRoot(file) { root ->
             val source = (root.findProperty("sources")?.value as? JsonObject)?.findProperty(key)?.value as? JsonObject ?: return@withRoot
+            outcome = SourceNavigation.Stale
+            val documents = FileDocumentManager.getInstance()
+            val modelVirtual = file.virtualFile ?: return@withRoot
+            val stampVirtual =
+                modelVirtual.parent?.findChild("${modelVirtual.name}.sources.txt") ?: run {
+                    outcome = SourceNavigation.Unverified
+                    return@withRoot
+                }
+            if (stampVirtual.`is`(VFileProperty.SYMLINK)) return@withRoot
+            val model = documents.getDocument(modelVirtual) ?: return@withRoot
+            if (!PsiDocumentManager.getInstance(project).isCommitted(model)) return@withRoot
+            val stamp = documents.getDocument(stampVirtual) ?: return@withRoot
+            val freshness = SourceFreshness.read(stamp, model)
             text(source, "path") path@{ path ->
                 val line =
                     source
@@ -97,10 +114,40 @@ internal object ActronModel {
                 val target = runCatching { checkNotNull(File(base, path).canonicalFile) }.getOrNull() ?: return@path
                 if (!target.toPath().startsWith(base.toPath())) return@path
                 val virtual = LocalFileSystem.getInstance().findFileByIoFile(target) ?: return@path
+                val document = documents.getDocument(virtual) ?: return@path
+                if (!freshness.contains(path, document, line)) return@path
                 accept(OpenFileDescriptor(project, virtual, line - 1, 0))
-                navigable = true
+                outcome = SourceNavigation.Opened
             }
         }
-        return navigable
+        return outcome
+    }
+}
+
+/** The canvas and its action IDs belong to one committed model document revision. */
+internal sealed interface RenderedModel {
+    data object Awaiting : RenderedModel
+
+    class Open(
+        private val file: JsonFile,
+        private val document: Document,
+        private val revision: Long,
+    ) : RenderedModel {
+        fun withCurrent(accept: (JsonFile) -> Unit): Boolean {
+            if (!file.isValid || document.modificationStamp != revision) return false
+            val documents = checkNotNull(PsiDocumentManager.getInstance(file.project))
+            if (documents.getDocument(file) !== document || !documents.isCommitted(document)) return false
+            accept(file)
+            return true
+        }
+    }
+
+    companion object {
+        fun capture(file: JsonFile): RenderedModel {
+            val documents = checkNotNull(PsiDocumentManager.getInstance(file.project))
+            val document = documents.getDocument(file) ?: return Awaiting
+            if (!documents.isCommitted(document)) return Awaiting
+            return Open(file, document, document.modificationStamp)
+        }
     }
 }

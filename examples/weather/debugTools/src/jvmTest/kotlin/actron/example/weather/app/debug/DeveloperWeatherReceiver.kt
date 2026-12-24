@@ -36,6 +36,10 @@ internal class DeveloperWeatherReceiver private constructor(
             val recording: RemoteWeatherFrame.Accepted,
         ) : State
 
+        data class Rejected(
+            val reason: RemoteWeatherFrame.Rejected,
+        ) : State
+
         data object Closed : State
     }
 
@@ -45,8 +49,9 @@ internal class DeveloperWeatherReceiver private constructor(
     fun copyProof(): ByteArray = grant.copyProof()
 
     /** Called once on an I/O worker. Closing the session unblocks accept and read. */
-    fun receive() {
+    fun receive(onStarted: () -> Unit = {}) {
         if (!begin()) return
+        onStarted()
         val frame = readOne()
         finish(frame)
     }
@@ -89,7 +94,11 @@ internal class DeveloperWeatherReceiver private constructor(
     @Synchronized
     private fun finish(result: RemoteWeatherFrame) {
         if (state == State.Closed) return
-        state = if (result is RemoteWeatherFrame.Accepted && !expires.hasPassedNow()) State.Ready(result) else State.Closed
+        state =
+            when (result) {
+                is RemoteWeatherFrame.Accepted -> if (expires.hasPassedNow()) State.Closed else State.Ready(result)
+                is RemoteWeatherFrame.Rejected -> State.Rejected(result)
+            }
         grant.receiver.revoke()
     }
 
@@ -100,6 +109,11 @@ internal class DeveloperWeatherReceiver private constructor(
             is State.Ready -> {
                 state = State.Closed
                 if (expires.hasPassedNow()) RemoteWeatherFrame.Rejected.Denied else current.recording
+            }
+
+            is State.Rejected -> {
+                state = State.Closed
+                current.reason
             }
 
             else -> {
