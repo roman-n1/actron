@@ -33,12 +33,17 @@ trap 'rm -f -- "$args"' EXIT
 } >"$args"
 
 dependencies=(-library "$COROUTINES_KLIB" -library "$ATOMICFU_KLIB")
+kind=${ACTRON_NATIVE_KIND:-dynamic}
+case "$kind:$target" in
+    dynamic:*|static:linux_x64|static:linux_arm64) ;;
+    *) printf 'Unsupported output kind/target: %s/%s\n' "$kind" "$target" >&2; exit 2 ;;
+esac
 core="$output/actron-statechart.klib"
 "$KONANC" -Xmulti-platform -target "$target" -produce library "${dependencies[@]}" -o "$core" "@$args"
-"$KONANC" -target "$target" -produce dynamic "${dependencies[@]}" -library "$core" \
+"$KONANC" -target "$target" -produce "$kind" "${dependencies[@]}" -library "$core" \
     -o "$output/libactron_smoke" verification/native-host/NativeHostSmoke.kt
 
-if [[ "$target" == linux_x64 && $(uname -s) == Linux && $(uname -m) == x86_64 ]]; then
+if [[ "$kind" == dynamic && "$target" == linux_x64 && $(uname -s) == Linux && $(uname -m) == x86_64 ]]; then
     "${CC:-cc}" -std=c17 -Wall -Wextra -Werror verification/native-host/host.c \
         -L"$output" '-Wl,-rpath,$ORIGIN' -lactron_smoke -o "$output/native-host"
     "$output/native-host"
