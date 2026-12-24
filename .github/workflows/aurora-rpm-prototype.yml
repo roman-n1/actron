@@ -101,3 +101,38 @@ jobs:
           path: ${{ runner.temp }}/aurora-smoke-package/RPMS/io.github.romann1.ActronSmoke-[0-9]*.${{ matrix.rpm_arch }}.rpm
           if-no-files-found: error
           retention-days: 7
+
+  aurora-graphical-deploy:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-aurora-qt-smoke'
+    needs: aurora-rpm
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: aurora-actron-x64-emulator-rpm
+          path: ${{ runner.temp }}/aurora-x64-rpm
+      - name: Install local graphical tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-utils imagemagick p7zip-full
+      - name: Exercise normal deployment in an actual graphical Aurora emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=("$RUNNER_TEMP/aurora-x64-rpm/"*.x86_64.rpm)
+          test "${#packages[@]}" -eq 1
+          xvfb-run -a -s '-screen 0 1280x1024x24 -nolisten tcp' \
+            bash verification/native-host/aurora/probe-graphical-deploy.sh \
+            "${packages[0]}" "$RUNNER_TEMP/aurora-graphical"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aurora-graphical-deploy-evidence
+          path: ${{ runner.temp }}/aurora-graphical/evidence/
+          if-no-files-found: warn
+          retention-days: 7
