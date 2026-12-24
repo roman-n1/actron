@@ -126,9 +126,34 @@ jobs:
             if ! $declined && grep -q 'Help improve Android Studio' "$work/screens/01-project.txt" &&
                 grep -q "Don't send" "$work/screens/01-project.txt"; then
               cp "$work/screens/01-project.png" "$work/screens/00-optional-telemetry.png"
-              # This is the observed negative button in the pinned 1600x1000 VM.
-              xdotool mousemove 826 632 click 1
-              declined=true
+              # The dialog can first appear at the upper-left or centered.
+              # Read both buttons on the actual screenshot; choose only the negative label.
+              convert "$work/screens/01-project.png" -resize 200% "$work/screens/00-telemetry-ocr.png"
+              tesseract "$work/screens/00-telemetry-ocr.png" stdout --psm 11 tsv 2>/dev/null > "$work/screens/00-telemetry.tsv"
+              if point=$(python3 - "$work/screens/00-telemetry.tsv" <<'PY_TELEMETRY'
+          import collections,csv,sys
+          lines=collections.defaultdict(list)
+          with open(sys.argv[1],newline="") as stream:
+              for row in csv.DictReader(stream,delimiter="\t"):
+                  if row["text"].strip() and row["text"]!="|":
+                      lines[(row["block_num"],row["par_num"],row["line_num"])].append(row)
+          matches=[items for items in lines.values()
+                   if [x["text"].casefold() for x in items]==["don't","send","send","usage","statistics"]
+                   and all(float(x["conf"])>=85 for x in items)]
+          if len(matches)!=1:sys.exit("No unique negative telemetry button next to positive button")
+          first,second=matches[0][:2]
+          left=int(first["left"]);right=int(second["left"])+int(second["width"])
+          top=min(int(first["top"]),int(second["top"]))
+          bottom=max(int(first["top"])+int(first["height"]),int(second["top"])+int(second["height"]))
+          print((left+right)//4,(top+bottom)//4)
+          PY_TELEMETRY
+              ); then
+                read -r dx dy <<< "$point"
+                xdotool mousemove "$dx" "$dy" click 1
+                declined=true
+              else
+                echo 'Unable to identify negative telemetry button. No choice made.'; exit 1
+              fi
             elif ! $safe_mode && grep -qi 'open project.*project' "$work/screens/01-project.txt"; then
               # The pinned 1600x1000 dialog has three adjacent buttons on one row.
               # Read all three labels from the observed row; only click the middle, safe preview.
