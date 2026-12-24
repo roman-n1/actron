@@ -33,6 +33,11 @@ trap 'rm -f -- "$args"' EXIT
 } >"$args"
 
 dependencies=(-library "$COROUTINES_KLIB" -library "$ATOMICFU_KLIB")
+if [[ "$target" == ohos_arm64 ]]; then
+    : "${COROUTINES_INTEROP_KLIB:?Set COROUTINES_INTEROP_KLIB to the matching OHOS cinterop KLIB}"
+    : "${ATOMICFU_INTEROP_KLIB:?Set ATOMICFU_INTEROP_KLIB to the matching OHOS cinterop KLIB}"
+    dependencies+=(-library "$COROUTINES_INTEROP_KLIB" -library "$ATOMICFU_INTEROP_KLIB" -Xpartial-linkage-loglevel=error)
+fi
 core="$output/actron-statechart.klib"
 "$KONANC" -Xmulti-platform -target "$target" -produce library "${dependencies[@]}" -o "$core" "@$args"
 "$KONANC" -target "$target" -produce dynamic "${dependencies[@]}" -library "$core" \
