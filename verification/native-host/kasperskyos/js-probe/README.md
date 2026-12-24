@@ -40,7 +40,35 @@ common and no-file-system source sets, not copied state machine logic or an
 unrelated sample. Its branch-scoped CI job attempts a single self-contained
 JavaScript executable, verifies both real `Machine.decide` runs in Node, and
 uploads that exact JS plus digest. The Node validation is not KOS execution.
-The next target gate is to embed that same digest-verified executable in the
-working bounded KOS interpreter and verify the actual transitions, ignored
-input and emitted event on the ARM64 guest. Asynchronous Store integration,
-UI and production support are separate gates.
+
+On 2026-12-24 the exact artifact from [run 51543036327](https://github.com/roman-n1/actron/actions/runs/51543036327)
+at commit `93457667d579c2515b0daf4d2ff4ed106b92e857` was verified and
+embedded without modifying its bytes (SHA-256
+`f9f05098768d76419726b134fa20119f30c570351a5395854e1b5750d438ac29`).
+KPA installation and actual execution on the vendor ARM64 guest produced
+both exact markers plus `KOS Actron JS passed, memory limit rejected oversized allocation`.
+The host only accepts the two expected messages from the evaluated Kotlin/JS
+artifact, and exits successfully only if the script completes and the 32 MiB
+memory bound rejects a 64 MiB allocation. No KOS JS filesystem or network
+bindings are exposed. The bounded 256 KiB stack and interrupt limit remain active.
+This validates the pure decision function, not an asynchronous Store, UI,
+native Kotlin/Native support or a supported distribution target.
+
+### Reproduce the real guest test
+
+Use the authorized SDK extracted/installed according to its instructions and
+the previously compiled patched QuickJS archive. Download the CI artifact and
+verify the Actions archive digest as well as the included SHA256SUMS. In a
+fresh directory run:
+
+```sh
+bash run-kos-actron.sh /path/to/sdk /path/to/quickjs-2026-06-04   /path/to/verified/artifact /path/to/new/scratch
+```
+
+The script verifies the local artifact checksum, generates the C array from
+the exact JS bytes, copies the SDK Hello example (without changing its security
+policy), builds a KPA using vendor CMake and runs the vendor ARM64 QEMU guest
+with restricted user networking. It requires the exact two emitted messages
+and the post-evaluation memory check. The host needs the SDK's normal build
+dependencies (including parted, fdisk and mke2fs). No SDK, generated KPA or
+compiled JS is checked into this repository.
