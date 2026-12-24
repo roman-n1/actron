@@ -81,4 +81,7 @@ A separate [JavaScript feasibility path](js-probe/README.md) has a working
 bounded interpreter control and a real Kotlin/JS pure-decision smoke on the
 KOS guest. Two runs accepted the intended transitions and emitted an event,
 ignored invalid input, and retained a working memory limit. This is not a
-native port, asynchronous Store support, or UI.
+native port or UI. The subsequent bounded host experiment also executed
+the asynchronous Store, delayed state transition, event delivery and close
+with zero remaining timers on the actual KOS ARM64 guest; see the linked
+experiment for the exact artifact and scope.

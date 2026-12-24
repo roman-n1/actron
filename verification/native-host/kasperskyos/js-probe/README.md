@@ -100,5 +100,13 @@ bash run-kos-actron.sh /path/to/sdk /path/to/quickjs-2026-06-04 \
 ```
 
 The previous pure-only artifact and default host remain unchanged and can
-still be tested separately. The async target pass is pending until a real
-KOS ARM64 guest emits all four markers and confirms zero pending timers.
+still be tested separately. The async target pass was observed on December 24, 2026 on KOS CE
+2.0.0.179 QEMU ARM64. [Run 51549037827](https://github.com/roman-n1/actron/actions/runs/51549037827)
+at commit `6466739be37c818f2476f7fd8d37e4e115223291` produced an exact
+Kotlin/JS bundle with SHA-256
+`ec3dcae98026ff0eaee44da55a3d1cd8da2402398c0dc5e45cb7a4d712c92e6b`.
+All four Node markers passed. The same bytes then ran in the actual KOS
+ARM64 guest using the bounded host; all four markers, two canceled and six
+fired timers, zero active timers, and rejection of the oversized allocation
+were observed. This is asynchronous Store verification, not a native
+Kotlin/Native target, UI or production support.
