@@ -91,6 +91,25 @@ sleep 30
 capture boot
 timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user --failed --no-pager >"$evidence/guest-failed.txt" 2>&1 || true
 timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user list-units --all --no-pager >"$evidence/guest-user-units.txt" 2>&1 || true
+# Prior hosted boot showed the guest's kernel console and inactive lipstick.service.
+# Official Aurora CLI guidance documents restarting the user's Lipstick service.
+# This is a normal user-session recovery, not a change to authentication or policy:
+# https://developer.auroraos.ru/doc/sdk/app_development/build/build_engine/cli_emulator_device
+timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user status lipstick.service --no-pager >"$evidence/lipstick-before.txt" 2>&1 || true
+timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user cat lipstick.service >"$evidence/lipstick-unit.txt" 2>&1 || true
+timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" loginctl list-sessions --no-pager >"$evidence/guest-sessions.txt" 2>&1 || true
+if ! timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user is-active --quiet lipstick.service; then
+    rc=0
+    timeout 35 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user restart lipstick.service >"$evidence/lipstick-restart.txt" 2>&1 || rc=$?
+    printf '%s\n' "$rc" >"$evidence/lipstick-restart-exit.txt"
+    sleep 20
+    capture lipstick-restart
+    timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user status lipstick.service --no-pager >"$evidence/lipstick-after.txt" 2>&1 || true
+    if ! timeout 15 ssh "${ssh_args[@]}" -o StrictHostKeyChecking=yes "$target" systemctl --user is-active --quiet lipstick.service; then
+        echo 'Graphical shell is still inactive after documented user-service restart; not attempting installation.'
+        exit 1
+    fi
+fi
 # Default ADT deploy requests confirmation; do not use --silent, root, or bypass.
 timeout 70 "$adt" device deploy --ip 127.0.0.1 --port 2223 --ssh-key "$key" "$rpm" >"$evidence/adt-deploy.txt" 2>&1 &
 deploy_pid=$!
