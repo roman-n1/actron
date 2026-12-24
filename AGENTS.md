@@ -17,6 +17,11 @@
 
 ## Проектирование
 
+- **Минимизация пространства состояний** — обязательный принцип при проектировании State,
+  контекста машины, переходов, параметров запуска, UiModel и публичных контрактов. До решения
+  прочитай [actron-minimize](skills/actron-minimize/SKILL.md): исключи невозможные сочетания
+  типами и инвариантами; сохрани все допустимые сценарии, наблюдаемое поведение и владение
+  эффектами. Объединяй режимы лишь после проверки эквивалентности, не по одинаковому UI.
 - Один владелец факта; производные значения вычисляются из него. Не копируй mutable state
   между Store, плагинами, chart и tooling ради удобного доступа.
 - Публичный редюсер — только наша StateChart Machine; произвольный `when`-редюсер и старый
@@ -108,7 +113,7 @@ ktlint отвечает за формат, Detekt — smells/bugs/complexity. П
 
 - [Архитектура и владельцы](skills/high-cohesion-low-coupling/SKILL.md)
 - [Границы библиотеки](skills/clean-architecture/SKILL.md)
-- [Моделирование Actron](skills/actron-model/SKILL.md), [тестирование Actron](skills/actron-test/SKILL.md)
+- [Моделирование Actron](skills/actron-model/SKILL.md), [минимизация состояний](skills/actron-minimize/SKILL.md), [тестирование Actron](skills/actron-test/SKILL.md)
 - [Формат кода](doc/guides/code-style.md), [ADR](doc/internal/adr)
 
 Это fork `roman-n1/actron` от `koma-kt/koma`, артефакты `io.github.roman-n1:*`.
