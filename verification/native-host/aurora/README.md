@@ -40,3 +40,28 @@ To exercise the real Linux Kotlin/Native library through this controller, use
 from a different shadow-build directory, then run `make` and
 `./smoke-controller-real-library-test`. This verifies the actual native
 state transitions on Linux, not an installed Aurora package.
+
+## Actual guest core verification (not a Qt UI test)
+
+On a disposable Aurora 5.2.1.200 x86-64 development emulator, compile the
+existing `host.c` against the x64 Kotlin/Native **static** archive using the
+matching Aurora SDK target (link `-lstdc++ -ldl -lpthread -lm`). With the
+emulator booted and its generated SSH host key verified, run:
+
+```sh
+python3 verify-core-on-guest.py --disposable-guest --port 2223 \
+  --key /path/to/generated/development/key --known-hosts /path/to/verified/known_hosts \
+  --native-host /path/to/aurora-native-host
+```
+
+The verifier only connects to loopback, checks guest OS/version/architecture
+first, transfers the exact binary to a new guest-owned temporary directory,
+checks SHA-256, runs twice and requires actual state, event, cancellation and
+close markers. It removes only that temporary directory. It does not install
+an application, bypass package validation, or prove that Qt/Silica displays.
+
+On the official standalone emulator 5.2.1.200, ADT reported acceleration `off`
+but generated `-cpu host --enable-kvm`. A separate local software (TCG)
+launch of the vendor QEMU 9.1.1 with loopback-only ports and restricted guest
+network booted the x86-64 OS. The two native-host runs passed on that guest.
+The existing signed RPM and native Qt UI have a separate acceptance gate.
