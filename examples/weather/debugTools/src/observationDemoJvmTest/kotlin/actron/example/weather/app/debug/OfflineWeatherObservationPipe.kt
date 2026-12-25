@@ -28,12 +28,20 @@ internal sealed interface OfflineObservationPoll {
     data object Closed : OfflineObservationPoll
 }
 
+/** Ordered observations retain the waiting sequence; latest snapshots replace an unseen phase. */
+internal enum class OfflineObservationDelivery {
+    Ordered,
+    LatestSnapshot,
+}
+
 /** A local proof for a forward-only simulator. This is not a HistoryTimeline subscriber or a network protocol. */
 internal class OfflineWeatherObservationPipe(
     private val capacity: Int,
+    private val delivery: OfflineObservationDelivery = OfflineObservationDelivery.Ordered,
 ) : AutoCloseable {
     init {
         require(capacity in 1..128)
+        require(delivery != OfflineObservationDelivery.LatestSnapshot || capacity == 1)
     }
 
     private val pending = ArrayDeque<OfflineSearchObservation>()
@@ -53,9 +61,12 @@ internal class OfflineWeatherObservationPipe(
         val ordinal = ++count
         if (pending.size == capacity) {
             dropped++
-        } else {
-            pending.addLast(OfflineSearchObservation(ordinal, phase))
+            when (delivery) {
+                OfflineObservationDelivery.Ordered -> return
+                OfflineObservationDelivery.LatestSnapshot -> pending.removeFirst()
+            }
         }
+        pending.addLast(OfflineSearchObservation(ordinal, phase))
     }
 
     @Synchronized
