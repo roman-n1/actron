@@ -57,6 +57,16 @@ def inspect_build(checkout, mode, readelf):
         dynamic = run(readelf, "--wide", "--dynamic", str(library))
         if not re.search(r"\(NEEDED\)[^\n]*\[libactron_smoke\.so\]", dynamic):
             raise ValueError("libkn.so does not record the real Actron shared-library dependency")
+    if mode == "actron-klib":
+        if not any(
+            len(row) >= 8 and row[3:6] == ["FUNC", "GLOBAL", "DEFAULT"]
+            and row[6] != "UND" and row[7] == "actron_native_smoke_observe"
+            for row in (line.split() for line in exported.splitlines())
+        ):
+            raise ValueError("single-runtime libkn.so lacks the observed Actron export")
+        dynamic = run(readelf, "--wide", "--dynamic", str(library))
+        if "[libactron_smoke.so]" in dynamic or (checkout / HAP_LIBS / "libactron_smoke.so").exists():
+            raise ValueError("single-runtime mode must not include a second Actron shared library")
     return library
 
 
@@ -66,8 +76,10 @@ def main():
     parser.add_argument("--check-sdk", action="store_true", help="check the SDK layout without preparing a build")
     parser.add_argument("--vendor", type=Path)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--mode", choices=("counter", "actron"), default="counter")
+    parser.add_argument("--mode", choices=("counter", "actron", "actron-klib"), default="counter")
     parser.add_argument("--actron-library", type=Path)
+    parser.add_argument("--actron-klib", type=Path)
+    parser.add_argument("--observed-source", type=Path)
     parser.add_argument("--gradle", type=Path, help="override the vendor wrapper with a verified Gradle 8.9 executable")
     parser.add_argument("--readelf", default="readelf")
     args = parser.parse_args()
@@ -80,7 +92,8 @@ def main():
             raise ValueError("--vendor and --output are required for a build")
         vendor = args.vendor.resolve()
         output = args.output.absolute()
-        prepare(vendor, output, args.mode, args.actron_library, args.readelf, ohos_only=True)
+        prepare(vendor, output, args.mode, args.actron_library, args.readelf, ohos_only=True,
+                klib=args.actron_klib, smoke_source=args.observed_source)
         gradle = args.gradle.resolve() if args.gradle else output / "gradlew"
         subprocess.run(
             [str(gradle), ":composeApp:publishDebugBinariesToHarmonyApp", "--no-daemon", "--console=plain"],
