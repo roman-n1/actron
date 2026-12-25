@@ -1,5 +1,8 @@
 # Skills for your AI
 
+The [capability map](../doc/guides/capabilities.md) connects developer tasks to runnable
+examples and skill entry points, with version and evidence limits.
+
 Repository-maintained Agent Skills for working with Actron. The instructions are in English
 so they can be reused across teams; agents can answer in the user's language.
 

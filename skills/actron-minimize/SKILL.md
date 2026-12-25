@@ -54,7 +54,9 @@ behavior too. If all reachable states are pairwise distinguishable by some legal
 the model is minimal relative to that finite contract. A general Actron machine has Kotlin
 guards, arbitrary typed values, hierarchy, timers, effect results and recovery; finite DFA
 minimization is an analogy and an algorithm for suitable explicitly finite models, not
-a universal automatic transformation or a claim that Actron ships a minimizer.
+a universal automatic transformation. The checkout provides a
+[finite model audit](../../actron-test/finite-model-audit.md) for a caller-declared closed table,
+not an automatic production minimizer.
 
 ## Companion principles
 
@@ -90,6 +92,8 @@ a universal automatic transformation or a claim that Actron ships a minimizer.
 - For a proposed merge of modes, supply the equivalence argument for outputs and every relevant
   input and continuation, or a distinguishing scenario that shows why they must remain separate.
   For finite abstractions, state the input alphabet, observation contract, bounds and exclusions.
+  Use the finite audit only with an explicit total table; use its shortest distinguishing input
+  sequence to write a typed test against the real machine.
 - Verify with the resolved Actron version's `actron-test` driver and the actual production
   entry point: success, refusal, duplicate input, stale result, timer/exit/re-entry, restore,
   independent-region preservation and old snapshot immutability where applicable. Check mapper
