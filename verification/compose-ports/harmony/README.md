@@ -131,5 +131,10 @@ library or a HAP alone is not target runtime proof.
   overlay/interop parity and Huawei HarmonyOS NEXT execution remain separate.
   No vendor binaries are committed and no production Actron target is advertised.
 
+A separate [pinned Skiko compatibility witness](skiko-compatibility.md) covers
+native text-shaping boundary failures and actual 13/13 glyph results on the
+same isolated OpenHarmony platform. It is opt-in and does not change this
+smoke's default build.
+
 The hosted job remains host-only (fixture preparation, SDK/KLIB validation).
 It does not prove a native build, signed HAP or target execution.

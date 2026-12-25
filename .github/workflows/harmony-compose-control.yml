@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   harmony-compose-prepare:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-harmony-ovcompose-probe'
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
