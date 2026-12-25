@@ -6,6 +6,10 @@ import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.MachineStore
 import actron.statechart.machine.screenMachine
+import kotlinx.cinterop.CFunction
+import kotlinx.cinterop.CPointer
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.invoke
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -38,7 +42,13 @@ private data object Finished : Event
 // Verification export, not an Actron public ABI or a UI-thread API.
 @OptIn(ExperimentalNativeApi::class)
 @CName("actron_native_smoke")
-fun runNativeHostSmoke(): Int =
+fun runNativeHostSmoke(): Int = runNativeHostSmokeWithObserver {}
+
+@OptIn(ExperimentalNativeApi::class, ExperimentalForeignApi::class)
+@CName("actron_native_smoke_observe")
+fun runNativeHostSmokeObserved(observe: CPointer<CFunction<(Int) -> Unit>>): Int = runNativeHostSmokeWithObserver { phase -> observe.invoke(phase) }
+
+private fun runNativeHostSmokeWithObserver(observe: (Int) -> Unit): Int =
     try {
         runBlocking {
             withTimeout(10_000) {
@@ -68,13 +78,16 @@ fun runNativeHostSmoke(): Int =
                     store.start()
                     store.state.first { it.isStarted }
                     check(store.currentState.context == Phase.Idle)
+                    observe(0)
                     store.dispatch(Input.Begin)
                     check(store.state.first { it.context == Phase.Loading }.context == Phase.Loading)
                     println("Actron native host: Idle -> Loading")
+                    observe(1)
                     started.await()
                     store.dispatch(Input.Finish)
                     check(store.state.first { it.context == Phase.Done }.context == Phase.Done)
                     println("Actron native host: Loading -> Done")
+                    observe(2)
                     store.dispatch(Input.Publish)
                     finished.await()
                     println("Actron native host: observed Finished")
