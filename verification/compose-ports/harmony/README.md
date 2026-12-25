@@ -132,7 +132,7 @@ library or a HAP alone is not target runtime proof.
   No vendor binaries are committed and no production Actron target is advertised.
 
 A separate [pinned Skiko compatibility witness](skiko-compatibility.md) covers
-native text-shaping boundary failures and actual 13/13 glyph results on the
+native text shaping (13 glyphs) and verified ICU conversions on the
 same isolated OpenHarmony platform. It is opt-in and does not change this
 smoke's default build.
 

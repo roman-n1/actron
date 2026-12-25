@@ -87,3 +87,26 @@ void *org_jetbrains_skia_TextBlobBuilderRunHandler__1nMakeBlob(void *handler) {
     require_skiko_provider((const void *)(uintptr_t)&org_jetbrains_skia_shaper_TextBlobBuilderRunHandler__1nMakeBlob);
     return org_jetbrains_skia_shaper_TextBlobBuilderRunHandler__1nMakeBlob(handler);
 }
+
+/* The vendor RunHandler callback interface has nullable Kotlin parameters.
+ * Check the actual ICU ABI directly here and return a concrete status.
+ * The default locale is read from the bundled provider, not fabricated.
+ */
+#include "skiko-probe.h"
+
+int actron_skiko_locale_probe(void) {
+    const char *locale = uloc_getDefault_skiko();
+    if (locale == NULL) return 1;
+    char tag[128] = {0};
+    UErrorCode status = U_ZERO_ERROR;
+    int32_t count = uloc_toLanguageTag_skiko(locale, tag, (int32_t)sizeof tag, 0, &status);
+    if (U_FAILURE(status) || count <= 0 || count >= (int32_t)sizeof tag || tag[count] != '\0') return 2;
+
+    /* Independent known language-tag conversion, not the implementation's output as an oracle. */
+    char known[32] = {0};
+    status = U_ZERO_ERROR;
+    count = uloc_toLanguageTag_skiko("en_US", known, (int32_t)sizeof known, 1, &status);
+    if (U_FAILURE(status) || count != 5 || strcmp(known, "en-US") != 0) return 3;
+    OH_LOG_Print(LOG_APP, LOG_INFO, 0x0, "ActronLocale", "ICU default and known locale conversions verified");
+    return 0;
+}

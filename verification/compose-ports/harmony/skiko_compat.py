@@ -21,7 +21,7 @@ SKIKO_KLIB_SHA256 = "8d0a9eac643536f5d71491d16839429e36222af56a3c61e6d5a14b05104
 ARCHIVE_PREFIX = "package/libs/arm64-v8a/"
 MAX_LIBRARY_BYTES = 16 * 1024 * 1024
 HANDLER_SUFFIXES = ("GetFinalizer", "Make", "MakeBlob")
-EXPECTED_EXPORTS = {"uloc_getDefault_skiko", "uloc_toLanguageTag_skiko"} | {
+EXPECTED_EXPORTS = {"uloc_getDefault_skiko", "uloc_toLanguageTag_skiko", "actron_skiko_locale_probe"} | {
     "org_jetbrains_skia_TextBlobBuilderRunHandler__1n" + suffix for suffix in HANDLER_SUFFIXES
 }
 SKIA_EXPORTS = {"uloc_getDefault", "uloc_toLanguageTag", "u_getVersion"}
@@ -100,6 +100,10 @@ def configure_project(checkout, sdk, readelf):
 
     source = module / "skiko-compat.c"
     shutil.copyfile(FIXTURE / "skiko-compat.c", source)
+    cinterop = module / "src/ohosArm64Main/cinterop"
+    shutil.copyfile(FIXTURE / "skiko-probe.h", module / "skiko-probe.h")
+    shutil.copyfile(FIXTURE / "skiko-probe.h", cinterop / "include/skiko-probe.h")
+    shutil.copyfile(FIXTURE / "skiko-probe.def", cinterop / "skiko-probe.def")
     compiler = sdk / "native/llvm/bin/aarch64-unknown-linux-ohos-clang"
     obj = module / "skiko-compat.o"
     subprocess.run([str(compiler), "-std=c17", "-Wall", "-Wextra", "-Werror", "-fPIC",
@@ -112,6 +116,14 @@ def configure_project(checkout, sdk, readelf):
         '"-L" + project.file("libs").absolutePath, "-lskia", "-lskikobridge")',
     )
     value = only_replace(value, "plugins {", "import java.security.MessageDigest\n\nplugins {")
+    value = only_replace(
+        value, "        val main by compilations.getting\n",
+        "        val main by compilations.getting\n\n"
+        "        val skikoProbe by main.cinterops.creating {\n"
+        '            defFile(file("src/ohosArm64Main/cinterop/skiko-probe.def"))\n'
+        '            includeDirs(file("src/ohosArm64Main/cinterop/include"))\n'
+        "        }\n",
+    )
     # Verify the actual resolved KLIB before compiling, not an arbitrary supplied file.
     value += r'''
 
@@ -169,7 +181,7 @@ def main():
         library = inspect_build(output, "actron-klib", args.readelf)
         verify_linkage(run(args.readelf, "--wide", "--dyn-syms", str(library)),
                        run(args.readelf, "--wide", "--dynamic", str(library)))
-        print(f"Verified five compatibility exports and direct pinned supplier links: {library}")
+        print(f"Verified five compatibility aliases, locale probe and direct pinned supplier links: {library}")
         print("HAP packaging and target execution were not checked.")
         return 0
     except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
