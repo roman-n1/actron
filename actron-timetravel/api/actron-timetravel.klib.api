@@ -1540,6 +1540,16 @@ final class <#A: kotlin/Any> actron.timetravel/HistoryRecordingCodec { // actron
     final fun encode(actron.timetravel/HistoryRecording<#A>): kotlin/ByteArray // actron.timetravel/HistoryRecordingCodec.encode|encode(actron.timetravel.HistoryRecording<1:0>){}[0]
 }
 
+final class <#A: kotlin/Any> actron.timetravel/HistorySelection { // actron.timetravel/HistorySelection|null[0]
+    constructor <init>() // actron.timetravel/HistorySelection.<init>|<init>(){}[0]
+
+    final fun previewSelected(): actron.timetravel/HistorySelection<#A> // actron.timetravel/HistorySelection.previewSelected|previewSelected(){}[0]
+    final fun returnToLive(): actron.timetravel/HistorySelection<#A> // actron.timetravel/HistorySelection.returnToLive|returnToLive(){}[0]
+    final fun select(actron.timetravel/HistoryEntry<#A>): actron.timetravel/HistorySelection<#A> // actron.timetravel/HistorySelection.select|select(actron.timetravel.HistoryEntry<1:0>){}[0]
+    final fun withPreview(kotlin/Function1<actron.timetravel/HistoryEntry<#A>, kotlin/Unit>) // actron.timetravel/HistorySelection.withPreview|withPreview(kotlin.Function1<actron.timetravel.HistoryEntry<1:0>,kotlin.Unit>){}[0]
+    final fun withSelection(kotlin/Function1<actron.timetravel/HistoryEntry<#A>, kotlin/Unit>) // actron.timetravel/HistorySelection.withSelection|withSelection(kotlin.Function1<actron.timetravel.HistoryEntry<1:0>,kotlin.Unit>){}[0]
+}
+
 final class <#A: kotlin/Any> actron.timetravel/HistoryTimeline { // actron.timetravel/HistoryTimeline|null[0]
     constructor <init>(actron.timetravel/HistoryConfiguration) // actron.timetravel/HistoryTimeline.<init>|<init>(actron.timetravel.HistoryConfiguration){}[0]
     constructor <init>(kotlin/Int = ...) // actron.timetravel/HistoryTimeline.<init>|<init>(kotlin.Int){}[0]
