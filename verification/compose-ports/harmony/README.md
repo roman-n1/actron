@@ -125,8 +125,10 @@ library or a HAP alone is not target runtime proof.
 - The separate [controlled renderer comparison](renderer-experiment.md) has
   now demonstrated visible Runs 0 → 1 → 2 with the same actual Actron core
   on OpenHarmony using an opt-in SURFACE HAR. The comparison does not change
-  the default build, and the button background and complex native interop
-  remain unverified. Huawei HarmonyOS NEXT target execution remains open.
+  the default rendering path. A second visual run also exercised Material
+  Button, Card, clipped Canvas progress and Checkbox. Three native ArkUI
+  layers (BACK, FORE, TOUCHABLE) also rendered and received clicks. Full
+  overlay/interop parity and Huawei HarmonyOS NEXT execution remain separate.
   No vendor binaries are committed and no production Actron target is advertised.
 
 The hosted job remains host-only (fixture preparation, SDK/KLIB validation).
