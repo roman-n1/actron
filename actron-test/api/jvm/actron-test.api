@@ -252,6 +252,92 @@ public final class actron/statechart/test/ExplorationStrategy$RandomWalk : actro
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class actron/statechart/test/FiniteDifference : java/lang/Enum {
+	public static final field StateObservation Lactron/statechart/test/FiniteDifference;
+	public static final field StepObservation Lactron/statechart/test/FiniteDifference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lactron/statechart/test/FiniteDifference;
+	public static fun values ()[Lactron/statechart/test/FiniteDifference;
+}
+
+public final class actron/statechart/test/FiniteModelAudit {
+	public final fun compare (Ljava/lang/Object;Ljava/lang/Object;)Lactron/statechart/test/FiniteStateComparison;
+	public final fun getEquivalenceClasses ()Ljava/util/List;
+	public final fun getReachable ()Ljava/util/List;
+	public final fun getReachablePaths ()Ljava/util/Map;
+	public final fun getUnreachable ()Ljava/util/List;
+}
+
+public final class actron/statechart/test/FiniteModelAuditKt {
+	public static final fun auditFiniteModel (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lactron/statechart/test/FiniteModelAudit;
+}
+
+public final class actron/statechart/test/FiniteModelPath {
+	public fun <init> (Ljava/lang/Object;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/Object;Ljava/util/List;)Lactron/statechart/test/FiniteModelPath;
+	public static synthetic fun copy$default (Lactron/statechart/test/FiniteModelPath;Ljava/lang/Object;Ljava/util/List;ILjava/lang/Object;)Lactron/statechart/test/FiniteModelPath;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEntry ()Ljava/lang/Object;
+	public final fun getInputs ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class actron/statechart/test/FiniteModelState {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun copy (Ljava/lang/Object;Ljava/lang/Object;)Lactron/statechart/test/FiniteModelState;
+	public static synthetic fun copy$default (Lactron/statechart/test/FiniteModelState;Ljava/lang/Object;Ljava/lang/Object;ILjava/lang/Object;)Lactron/statechart/test/FiniteModelState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/Object;
+	public final fun getObservation ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class actron/statechart/test/FiniteModelTransition {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun component3 ()Ljava/lang/Object;
+	public final fun component4 ()Ljava/lang/Object;
+	public final fun copy (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Lactron/statechart/test/FiniteModelTransition;
+	public static synthetic fun copy$default (Lactron/statechart/test/FiniteModelTransition;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ILjava/lang/Object;)Lactron/statechart/test/FiniteModelTransition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInput ()Ljava/lang/Object;
+	public final fun getObservation ()Ljava/lang/Object;
+	public final fun getSource ()Ljava/lang/Object;
+	public final fun getTarget ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class actron/statechart/test/FiniteStateComparison {
+}
+
+public final class actron/statechart/test/FiniteStateComparison$Distinguished : actron/statechart/test/FiniteStateComparison {
+	public fun <init> (Ljava/util/List;Lactron/statechart/test/FiniteDifference;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Lactron/statechart/test/FiniteDifference;
+	public final fun copy (Ljava/util/List;Lactron/statechart/test/FiniteDifference;)Lactron/statechart/test/FiniteStateComparison$Distinguished;
+	public static synthetic fun copy$default (Lactron/statechart/test/FiniteStateComparison$Distinguished;Ljava/util/List;Lactron/statechart/test/FiniteDifference;ILjava/lang/Object;)Lactron/statechart/test/FiniteStateComparison$Distinguished;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDifference ()Lactron/statechart/test/FiniteDifference;
+	public final fun getInputs ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class actron/statechart/test/FiniteStateComparison$Equivalent : actron/statechart/test/FiniteStateComparison {
+	public static final field INSTANCE Lactron/statechart/test/FiniteStateComparison$Equivalent;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class actron/statechart/test/GeneratedScenarios {
 	public fun <init> (Lactron/statechart/test/ExplorationReport;Ljava/util/List;Ljava/util/Map;Ljava/util/Set;Lactron/statechart/test/CoverageRequirements;)V
 	public final fun assertSuccess ()V

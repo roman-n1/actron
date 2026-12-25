@@ -6,6 +6,17 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.roman-n1:actron-test>
+final enum class actron.statechart.test/FiniteDifference : kotlin/Enum<actron.statechart.test/FiniteDifference> { // actron.statechart.test/FiniteDifference|null[0]
+    enum entry StateObservation // actron.statechart.test/FiniteDifference.StateObservation|null[0]
+    enum entry StepObservation // actron.statechart.test/FiniteDifference.StepObservation|null[0]
+
+    final val entries // actron.statechart.test/FiniteDifference.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<actron.statechart.test/FiniteDifference> // actron.statechart.test/FiniteDifference.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): actron.statechart.test/FiniteDifference // actron.statechart.test/FiniteDifference.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<actron.statechart.test/FiniteDifference> // actron.statechart.test/FiniteDifference.values|values#static(){}[0]
+}
+
 final enum class actron.statechart.test/MutationKind : kotlin/Enum<actron.statechart.test/MutationKind> { // actron.statechart.test/MutationKind|null[0]
     enum entry RemoveEffect // actron.statechart.test/MutationKind.RemoveEffect|null[0]
     enum entry RemoveGuard // actron.statechart.test/MutationKind.RemoveGuard|null[0]
@@ -174,6 +185,30 @@ sealed interface <#A: out actron.core/Action> actron.statechart.test/ScheduleOpe
         final fun equals(kotlin/Any?): kotlin/Boolean // actron.statechart.test/ScheduleOperation.Restart.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // actron.statechart.test/ScheduleOperation.Restart.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // actron.statechart.test/ScheduleOperation.Restart.toString|toString(){}[0]
+    }
+}
+
+sealed interface <#A: out kotlin/Any> actron.statechart.test/FiniteStateComparison { // actron.statechart.test/FiniteStateComparison|null[0]
+    final class <#A1: kotlin/Any> Distinguished : actron.statechart.test/FiniteStateComparison<#A1> { // actron.statechart.test/FiniteStateComparison.Distinguished|null[0]
+        constructor <init>(kotlin.collections/List<#A1>, actron.statechart.test/FiniteDifference) // actron.statechart.test/FiniteStateComparison.Distinguished.<init>|<init>(kotlin.collections.List<1:0>;actron.statechart.test.FiniteDifference){}[0]
+
+        final val difference // actron.statechart.test/FiniteStateComparison.Distinguished.difference|{}difference[0]
+            final fun <get-difference>(): actron.statechart.test/FiniteDifference // actron.statechart.test/FiniteStateComparison.Distinguished.difference.<get-difference>|<get-difference>(){}[0]
+        final val inputs // actron.statechart.test/FiniteStateComparison.Distinguished.inputs|{}inputs[0]
+            final fun <get-inputs>(): kotlin.collections/List<#A1> // actron.statechart.test/FiniteStateComparison.Distinguished.inputs.<get-inputs>|<get-inputs>(){}[0]
+
+        final fun component1(): kotlin.collections/List<#A1> // actron.statechart.test/FiniteStateComparison.Distinguished.component1|component1(){}[0]
+        final fun component2(): actron.statechart.test/FiniteDifference // actron.statechart.test/FiniteStateComparison.Distinguished.component2|component2(){}[0]
+        final fun copy(kotlin.collections/List<#A1> = ..., actron.statechart.test/FiniteDifference = ...): actron.statechart.test/FiniteStateComparison.Distinguished<#A1> // actron.statechart.test/FiniteStateComparison.Distinguished.copy|copy(kotlin.collections.List<1:0>;actron.statechart.test.FiniteDifference){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // actron.statechart.test/FiniteStateComparison.Distinguished.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // actron.statechart.test/FiniteStateComparison.Distinguished.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // actron.statechart.test/FiniteStateComparison.Distinguished.toString|toString(){}[0]
+    }
+
+    final object Equivalent : actron.statechart.test/FiniteStateComparison<kotlin/Nothing> { // actron.statechart.test/FiniteStateComparison.Equivalent|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // actron.statechart.test/FiniteStateComparison.Equivalent.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // actron.statechart.test/FiniteStateComparison.Equivalent.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // actron.statechart.test/FiniteStateComparison.Equivalent.toString|toString(){}[0]
     }
 }
 
@@ -839,6 +874,73 @@ final class <#A: kotlin/Any, #B: actron.core/Action> actron.statechart.test/Test
     final fun toString(): kotlin/String // actron.statechart.test/TestPlanResult.toString|toString(){}[0]
 }
 
+final class <#A: kotlin/Any, #B: kotlin/Any, #C: kotlin/Any> actron.statechart.test/FiniteModelTransition { // actron.statechart.test/FiniteModelTransition|null[0]
+    constructor <init>(#A, #B, #A, #C) // actron.statechart.test/FiniteModelTransition.<init>|<init>(1:0;1:1;1:0;1:2){}[0]
+
+    final val input // actron.statechart.test/FiniteModelTransition.input|{}input[0]
+        final fun <get-input>(): #B // actron.statechart.test/FiniteModelTransition.input.<get-input>|<get-input>(){}[0]
+    final val observation // actron.statechart.test/FiniteModelTransition.observation|{}observation[0]
+        final fun <get-observation>(): #C // actron.statechart.test/FiniteModelTransition.observation.<get-observation>|<get-observation>(){}[0]
+    final val source // actron.statechart.test/FiniteModelTransition.source|{}source[0]
+        final fun <get-source>(): #A // actron.statechart.test/FiniteModelTransition.source.<get-source>|<get-source>(){}[0]
+    final val target // actron.statechart.test/FiniteModelTransition.target|{}target[0]
+        final fun <get-target>(): #A // actron.statechart.test/FiniteModelTransition.target.<get-target>|<get-target>(){}[0]
+
+    final fun component1(): #A // actron.statechart.test/FiniteModelTransition.component1|component1(){}[0]
+    final fun component2(): #B // actron.statechart.test/FiniteModelTransition.component2|component2(){}[0]
+    final fun component3(): #A // actron.statechart.test/FiniteModelTransition.component3|component3(){}[0]
+    final fun component4(): #C // actron.statechart.test/FiniteModelTransition.component4|component4(){}[0]
+    final fun copy(#A = ..., #B = ..., #A = ..., #C = ...): actron.statechart.test/FiniteModelTransition<#A, #B, #C> // actron.statechart.test/FiniteModelTransition.copy|copy(1:0;1:1;1:0;1:2){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // actron.statechart.test/FiniteModelTransition.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // actron.statechart.test/FiniteModelTransition.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // actron.statechart.test/FiniteModelTransition.toString|toString(){}[0]
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> actron.statechart.test/FiniteModelAudit { // actron.statechart.test/FiniteModelAudit|null[0]
+    final val equivalenceClasses // actron.statechart.test/FiniteModelAudit.equivalenceClasses|{}equivalenceClasses[0]
+        final fun <get-equivalenceClasses>(): kotlin.collections/List<kotlin.collections/List<#A>> // actron.statechart.test/FiniteModelAudit.equivalenceClasses.<get-equivalenceClasses>|<get-equivalenceClasses>(){}[0]
+    final val reachable // actron.statechart.test/FiniteModelAudit.reachable|{}reachable[0]
+        final fun <get-reachable>(): kotlin.collections/List<#A> // actron.statechart.test/FiniteModelAudit.reachable.<get-reachable>|<get-reachable>(){}[0]
+    final val reachablePaths // actron.statechart.test/FiniteModelAudit.reachablePaths|{}reachablePaths[0]
+        final fun <get-reachablePaths>(): kotlin.collections/Map<#A, actron.statechart.test/FiniteModelPath<#A, #B>> // actron.statechart.test/FiniteModelAudit.reachablePaths.<get-reachablePaths>|<get-reachablePaths>(){}[0]
+    final val unreachable // actron.statechart.test/FiniteModelAudit.unreachable|{}unreachable[0]
+        final fun <get-unreachable>(): kotlin.collections/List<#A> // actron.statechart.test/FiniteModelAudit.unreachable.<get-unreachable>|<get-unreachable>(){}[0]
+
+    final fun compare(#A, #A): actron.statechart.test/FiniteStateComparison<#B> // actron.statechart.test/FiniteModelAudit.compare|compare(1:0;1:0){}[0]
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> actron.statechart.test/FiniteModelPath { // actron.statechart.test/FiniteModelPath|null[0]
+    constructor <init>(#A, kotlin.collections/List<#B>) // actron.statechart.test/FiniteModelPath.<init>|<init>(1:0;kotlin.collections.List<1:1>){}[0]
+
+    final val entry // actron.statechart.test/FiniteModelPath.entry|{}entry[0]
+        final fun <get-entry>(): #A // actron.statechart.test/FiniteModelPath.entry.<get-entry>|<get-entry>(){}[0]
+    final val inputs // actron.statechart.test/FiniteModelPath.inputs|{}inputs[0]
+        final fun <get-inputs>(): kotlin.collections/List<#B> // actron.statechart.test/FiniteModelPath.inputs.<get-inputs>|<get-inputs>(){}[0]
+
+    final fun component1(): #A // actron.statechart.test/FiniteModelPath.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<#B> // actron.statechart.test/FiniteModelPath.component2|component2(){}[0]
+    final fun copy(#A = ..., kotlin.collections/List<#B> = ...): actron.statechart.test/FiniteModelPath<#A, #B> // actron.statechart.test/FiniteModelPath.copy|copy(1:0;kotlin.collections.List<1:1>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // actron.statechart.test/FiniteModelPath.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // actron.statechart.test/FiniteModelPath.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // actron.statechart.test/FiniteModelPath.toString|toString(){}[0]
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> actron.statechart.test/FiniteModelState { // actron.statechart.test/FiniteModelState|null[0]
+    constructor <init>(#A, #B) // actron.statechart.test/FiniteModelState.<init>|<init>(1:0;1:1){}[0]
+
+    final val id // actron.statechart.test/FiniteModelState.id|{}id[0]
+        final fun <get-id>(): #A // actron.statechart.test/FiniteModelState.id.<get-id>|<get-id>(){}[0]
+    final val observation // actron.statechart.test/FiniteModelState.observation|{}observation[0]
+        final fun <get-observation>(): #B // actron.statechart.test/FiniteModelState.observation.<get-observation>|<get-observation>(){}[0]
+
+    final fun component1(): #A // actron.statechart.test/FiniteModelState.component1|component1(){}[0]
+    final fun component2(): #B // actron.statechart.test/FiniteModelState.component2|component2(){}[0]
+    final fun copy(#A = ..., #B = ...): actron.statechart.test/FiniteModelState<#A, #B> // actron.statechart.test/FiniteModelState.copy|copy(1:0;1:1){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // actron.statechart.test/FiniteModelState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // actron.statechart.test/FiniteModelState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // actron.statechart.test/FiniteModelState.toString|toString(){}[0]
+}
+
 final class <#A: kotlin/Any> actron.statechart.test/CoverageMetric { // actron.statechart.test/CoverageMetric|null[0]
     constructor <init>(kotlin.collections/Set<#A>, kotlin.collections/Set<#A>) // actron.statechart.test/CoverageMetric.<init>|<init>(kotlin.collections.Set<1:0>;kotlin.collections.Set<1:0>){}[0]
 
@@ -1192,6 +1294,7 @@ final fun <#A: kotlin/Any, #B: actron.core/Action, #C: kotlin/Any, #D: actron.co
 final fun <#A: kotlin/Any, #B: actron.core/Action, #C: kotlin/Any, #D: actron.core/Event> (actron.statechart.test/MachineTestDriver<#A, #B, #C, #D>).actron.statechart.test/verifyPlan(actron.statechart.test/MachineTestPlan<#A, #B>): actron.statechart.test/TestPlanResult<#A, #B> // actron.statechart.test/verifyPlan|verifyPlan@actron.statechart.test.MachineTestDriver<0:0,0:1,0:2,0:3>(actron.statechart.test.MachineTestPlan<0:0,0:1>){0§<kotlin.Any>;1§<actron.core.Action>;2§<kotlin.Any>;3§<actron.core.Event>}[0]
 final fun <#A: kotlin/Any, #B: actron.core/Action, #C: kotlin/Any, #D: actron.core/Event> (actron.statechart.test/MachineTestDriver<#A, #B, #C, #D>).actron.statechart.test/verifyPlan(actron.statechart.test/TargetedTestPlan<#A, #B>): actron.statechart.test/TargetedTestPlanResult<#A, #B> // actron.statechart.test/verifyPlan|verifyPlan@actron.statechart.test.MachineTestDriver<0:0,0:1,0:2,0:3>(actron.statechart.test.TargetedTestPlan<0:0,0:1>){0§<kotlin.Any>;1§<actron.core.Action>;2§<kotlin.Any>;3§<actron.core.Event>}[0]
 final fun <#A: kotlin/Any, #B: actron.core/Action> (actron.statechart.test/MachineInputGenerator<#A, #B>).actron.statechart.test/withTimers(): actron.statechart.test/MachineInputGenerator<#A, #B> // actron.statechart.test/withTimers|withTimers@actron.statechart.test.MachineInputGenerator<0:0,0:1>(){0§<kotlin.Any>;1§<actron.core.Action>}[0]
+final fun <#A: kotlin/Any, #B: kotlin/Any, #C: kotlin/Any, #D: kotlin/Any> actron.statechart.test/auditFiniteModel(kotlin.collections/List<actron.statechart.test/FiniteModelState<#A, #C>>, kotlin.collections/List<#B>, kotlin.collections/List<#A>, kotlin.collections/List<actron.statechart.test/FiniteModelTransition<#A, #B, #D>>): actron.statechart.test/FiniteModelAudit<#A, #B> // actron.statechart.test/auditFiniteModel|auditFiniteModel(kotlin.collections.List<actron.statechart.test.FiniteModelState<0:0,0:2>>;kotlin.collections.List<0:1>;kotlin.collections.List<0:0>;kotlin.collections.List<actron.statechart.test.FiniteModelTransition<0:0,0:1,0:3>>){0§<kotlin.Any>;1§<kotlin.Any>;2§<kotlin.Any>;3§<kotlin.Any>}[0]
 final fun <#A: kotlin/Any, #B: kotlin/Any> (actron.statechart.machine/ExecutorCheckpoint<#A, #B>).actron.statechart.test/pendingWork(): actron.statechart.test/MachinePendingWork<#B> // actron.statechart.test/pendingWork|pendingWork@actron.statechart.machine.ExecutorCheckpoint<0:0,0:1>(){0§<kotlin.Any>;1§<kotlin.Any>}[0]
 final fun actron.statechart.test/behaviouralReviewArtifacts(actron.statechart.test/BehaviouralSnapshot): kotlin.collections/Map<kotlin/String, kotlin/String> // actron.statechart.test/behaviouralReviewArtifacts|behaviouralReviewArtifacts(actron.statechart.test.BehaviouralSnapshot){}[0]
 final fun actron.statechart.test/behaviouralReviewArtifacts(actron.statechart.test/BehaviouralSnapshot, actron.statechart.test/BehaviouralSnapshot): kotlin.collections/Map<kotlin/String, kotlin/String> // actron.statechart.test/behaviouralReviewArtifacts|behaviouralReviewArtifacts(actron.statechart.test.BehaviouralSnapshot;actron.statechart.test.BehaviouralSnapshot){}[0]
