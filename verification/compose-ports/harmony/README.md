@@ -96,8 +96,38 @@ review before a device run; absence of duplicates is not proof of safe
 co-residency of the two runtimes. The original, unmodified vendor binary has
 at least one such public symbol; it is not evidence about the probe output.
 
-Then open `harmonyApp` with DevEco, build the debug HAP, and inspect its ARM64 library
-entries. The two build steps are separate. Verify the signed package on a
+Then open the output checkout's `harmonyApp` with DevEco and build the debug HAP.
+Verify it against the exact libraries staged by the Gradle step:
+
+```sh
+python3 -B "$fixture/build_ovcompose.py" --output probe --mode actron --verify-hap "$HAP"
+```
+
+For the preferred single-runtime mode, pass the fresh DevEco packaging
+native directory as well. This must be the actual build intermediate,
+not a directory extracted from the package being verified. The exact
+path depends on DevEco version; for the tested module it was
+`entry/build/default/intermediates/stripped_native_libs/default/arm64-v8a`.
+
+```sh
+python3 -B "$fixture/build_ovcompose.py" --output single --mode actron-klib \
+  --verify-hap "$HAP" --native-stage "$DEV_ECO_NATIVE_STAGE"
+```
+
+Single-runtime verification checks all five expected ARM64 shared libraries
+(`libkn`, `libentry`, `libskia`, `libskikobridge`, `libc++_shared`) against
+that packaging stage, requires the stage's `libkn.so` to match the fresh
+Kotlin binary, and rejects a second Actron library, stale or extra native
+entries, and relabelling an integrated binary as the counter control.
+The output records component SHA-256s. It does not certify the
+provenance of arbitrary caller-supplied packaging inputs or signature
+verification, so use the actual fresh stage and the SDK signing tools.
+
+The shared-library mode records the SHA-256 of the HAP and of both ARM64 libraries. It rejects
+missing, duplicate, wrong-ABI, or changed libraries and keeps the counter control
+separate from the Actron package. Use the debug build without stripping or
+rewriting either staged library. This check is not signature verification.
+The two build steps are separate. Verify the signed package on a
 compatible HarmonyOS NEXT target. Record the OS build and architecture,
 compiler/renderer versions, and both observable button results. An exported
 library or a HAP alone is not target runtime proof.
