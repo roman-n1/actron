@@ -17,6 +17,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -219,6 +221,49 @@ class ProtectedOfflineWeatherViewerTest {
                 store.closeAndJoin()
             }
         }
+
+    @Test
+    fun protectedDisplayIsVersionedAndBoundedWithoutSharingThePhaseOnlyProtocol() {
+        val mode = OfflineObservationMode.Display
+        val router = OfflineWeatherViewerRouter(mode)
+        val loading = WeatherRecordingFrame(WeatherDisplay.Search(CitySearchState.Loading("", 0)), listOf("Loading"), mapOf(4 to 1L))
+        val success = WeatherRecordingFrame(WeatherDisplay.Search(CitySearchState.Success("", 0, emptyList())), listOf("Success"), mapOf(6 to 1L))
+        try {
+            router.observe(OfflineObservationPayload.Display(loading))
+            assertEquals(OfflineViewerRequestResult.UnsupportedVersion, router.requestAttach(OfflineObservationMode.Phase.version))
+            DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, _, _ ->
+                withConnection(server, client, router, { true }) { socket ->
+                    val request = DataOutputStream(socket.outputStream)
+                    val incoming = DataInputStream(socket.inputStream)
+                    request.writeInt(mode.version)
+                    assertEquals(ProtectedOfflineWeatherViewer.PENDING, incoming.readUnsignedByte())
+                    assertEquals(ProtectedOfflineWeatherViewer.ATTACHED, incoming.readUnsignedByte())
+                    request.writeByte(ProtectedOfflineWeatherViewer.NEXT)
+                    val first = assertIs<OfflineObservationPoll.Ready>(ProtectedOfflineWeatherViewer.readObservation(incoming, mode)).observation
+                    assertEquals(OfflineSearchObservation(1, OfflineObservationPayload.Display(loading)), first)
+                    router.observe(OfflineObservationPayload.Display(success))
+                    request.writeByte(ProtectedOfflineWeatherViewer.NEXT)
+                    val second = assertIs<OfflineObservationPoll.Ready>(ProtectedOfflineWeatherViewer.readObservation(incoming, mode)).observation
+                    assertEquals(OfflineSearchObservation(2, OfflineObservationPayload.Display(success)), second)
+                }
+            }
+        } finally {
+            router.close()
+        }
+        // Bad lengths fail before the parser or an allocation can touch the declared body.
+        val malformed = ByteArrayOutputStream()
+        DataOutputStream(malformed).use {
+            it.writeByte(6)
+            it.writeLong(1)
+            it.writeInt(WeatherLiveSearchSnapshot.MAX_BYTES + 1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            ProtectedOfflineWeatherViewer.readObservation(DataInputStream(ByteArrayInputStream(malformed.toByteArray())), mode)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            ProtectedOfflineWeatherViewer.readObservation(DataInputStream(ByteArrayInputStream(malformed.toByteArray())))
+        }
+    }
 
     private fun withConnection(
         server: SSLContext,
