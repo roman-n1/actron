@@ -20,8 +20,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          # Exact #256 while #246 and #256 are still separate in the stack.
-          ref: e3c6e43e0fd5d89c141b0333fb0c1eff795247d9
+          # Exact #256 merge; fixture export and native compile use the same source.
+          ref: 4ddf9079996a22a418a0b582534093642e4d3ee5
           path: core-source
           persist-credentials: false
       - uses: actions/setup-java@v4
