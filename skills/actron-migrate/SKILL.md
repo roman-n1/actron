@@ -43,6 +43,10 @@ unless the feature needs one atomic snapshot.
 
 ## Audit which states can actually occur
 
+Use [actron-minimize](../actron-minimize/SKILL.md) when available. Inventory the old control
+modes, exclude invalid combinations at construction, and compare future behavior before merging
+reachable modes. Keep actual concurrent phases and recovery information; report unknown reachability.
+
 List the initial states and other legal entry paths (restore, deep links, parent
 or external events, as applicable). For a candidate phase or state combination,
 trace incoming edges with guards, data invariants, and any timer/effect results:
