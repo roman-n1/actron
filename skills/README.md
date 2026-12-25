@@ -1,11 +1,16 @@
 # Skills for your AI
 
+The [capability map](../doc/guides/capabilities.md) connects developer tasks to runnable
+examples and skill entry points, with version and evidence limits.
+
 Repository-maintained Agent Skills for working with Actron. The instructions are in English
 so they can be reused across teams; agents can answer in the user's language.
 
 | Skill | Use it for |
 |---|---|
 | [actron-model](actron-model/SKILL.md) | Choose modules, describe typed machines, wire execution and UI |
+| [actron-minimize](actron-minimize/SKILL.md) | Reduce invalid combinations, preserve behavior, review reachability and equivalence |
+| [actron-migrate](actron-migrate/SKILL.md) | Find a machine in an existing feature, plan adoption, or implement one slice |
 | [actron-test](actron-test/SKILL.md) | Virtual-time scenarios, scripted commands, coverage and regression tests |
 | [actron-inspect](actron-inspect/SKILL.md) | Graph diagnostics, recordings, replay, checkpoints and causal traces |
 
@@ -16,8 +21,9 @@ To use without installation, ask your agent to read the desired `skills/<name>/S
 in this checkout. For agents with skill discovery, install or link each skill directory
 using that agent's supported skill location. Keep the optional `references/` directory
 with its skill. Merely cloning this repository does not guarantee automatic discovery.
-Codex can discover the three Actron skills directly from this checkout through the
-project-local links in `.agents/skills/`. Use `$actron-model` for the Kotlin DSL,
+Codex can discover the Actron skills directly from this checkout through the
+project-local links in `.agents/skills/`. Use `$actron-migrate` to trace a feature and
+plan a slice, `$actron-model` for the Kotlin DSL, `$actron-minimize` for state-space design,
 `$actron-test` for a regression test, and `$actron-inspect` for the exported graph
 or recording. The [Machine testing quick start](../actron-test/statechart-testing.md#quick-start-test-the-machine-the-app-runs)
 is the shared starting point for developers and agents.
@@ -27,6 +33,10 @@ links. Keep each `SKILL.md` and its accompanying files together. For example,
 copy `skills/actron-test/` and invoke `$actron-test` in the consumer project. The
 skill will use the guide for the Actron version your app resolves and run the
 app's own test task.
+
+For example: “Use `$actron-migrate` to inspect our chat forwarding component.
+Show the proposed phases and transitions and what should stay in Decompose
+or Paging. Plan only.” To request code, ask it to implement and test the first slice.
 
 No global agent configuration or credentials are installed by this project.
 

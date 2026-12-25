@@ -560,6 +560,15 @@ public final class actron/timetravel/HistoryRecordingMetadata$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class actron/timetravel/HistorySelection {
+	public fun <init> ()V
+	public final fun previewSelected ()Lactron/timetravel/HistorySelection;
+	public final fun returnToLive ()Lactron/timetravel/HistorySelection;
+	public final fun select (Lactron/timetravel/HistoryEntry;)Lactron/timetravel/HistorySelection;
+	public final fun withPreview (Lkotlin/jvm/functions/Function1;)V
+	public final fun withSelection (Lkotlin/jvm/functions/Function1;)V
+}
+
 public final class actron/timetravel/HistoryTimeline {
 	public static final field Companion Lactron/timetravel/HistoryTimeline$Companion;
 	public fun <init> ()V
