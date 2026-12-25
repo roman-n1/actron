@@ -1,9 +1,14 @@
 package actron.example.weather
 
+import actron.example.weather.app.debug.ImportedWeatherRecording
 import actron.example.weather.app.debug.WeatherRecording
+import actron.example.weather.app.debug.WeatherRecordingFrame
+import actron.timetravel.HistorySelection
+import actron.timetravel.HistoryTimeline
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /** Import these output files in Weather's inspector to inspect automatically discovered paths. */
@@ -26,6 +31,25 @@ class GeneratedRecordingFilesTest {
                 WeatherRecording.import(bytes)
                 file.writeBytes(bytes)
                 println("Generated scenario recording: ${file.absolutePath}")
+            }
+
+            val imported = WeatherRecording.import(File(directory, "city-search-retry-path.actron.json").readBytes())
+            val compose = ImportedWeatherRecording("retry", imported).panel
+            val entries = HistoryTimeline.fromRecording(imported).entries.value
+            assertEquals(entries.first().id, compose.selection.single().id)
+            var shared = HistorySelection<WeatherRecordingFrame>()
+            for (entry in listOf(entries.first(), entries.last(), entries.first())) {
+                shared = shared.select(entry)
+                compose.select(entry)
+                assertEquals(entry.id, compose.selection.single().id)
+                val preview = buildList { shared.withPreview { add(it) } }.single()
+                assertEquals(entry.id, preview.id)
+                assertEquals(
+                    preview.snapshot.screen,
+                    compose.preview
+                        .single()
+                        .snapshot.screen,
+                )
             }
         }
 }

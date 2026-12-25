@@ -19,6 +19,25 @@ For iOS, open [the Xcode project](iosApp/iosApp.xcodeproj), select the `iosApp` 
 run on an arm64 simulator (iOS 18.5+). Set `TEAM_ID` in
 [`Config.xcconfig`](iosApp/Configuration/Config.xcconfig) for a physical device.
 
+## Follow a synthetic search in the developer Inspector
+
+Run `./gradlew :weather:debugTools:runOfflineWeatherInspector` to open the offline
+demo. It does not open a network connection.
+
+To exercise the protected transport on the **same computer**, explicitly run
+`./gradlew :weather:debugTools:runProtectedOfflineWeatherInspector` instead.
+Start the demo, request a protected viewer, and run the synthetic search.
+Until you choose **Allow protected viewer**, the viewer shows Disconnected.
+You can cancel, request a new connection, allow it and see the active search
+without starting another request. **Complete fake response** advances the
+same search. Detach or stop closes the local observation.
+
+This separate demonstration uses a disposable, mutually authenticated TLS
+connection bound only to IPv4 loopback, with synthetic phase frames and a
+bounded queue. It is not a pairing flow for mobile devices or a LAN service;
+it never sends queries, result data or commands. Neither demo is included
+in the regular debug-tools JAR.
+
 ## Simulate city search without opening the app
 
 Run `./gradlew :weather:debugTools:simulateCitySearch --console=plain` from the repository root.
@@ -91,10 +110,12 @@ paired local connection. The developer-only Desktop receiver starts when you cho
 recording is read-only. The ordinary Android release APK and Desktop JAR do not include
 this debug transport.
 
-The iOS coverage is a hosted **Simulator integration test** with a synthetic recording,
-not a sharing button or physical-iPhone support. It opens the exact City Search **Retry**
-transition in Desktop Inspector. Release packaging separately checks that the test
-sender is absent. Neither path is a live stream or allows remote commands.
+The Weather **Debug** app on iOS Simulator can [send the reviewed snapshot to the
+same Desktop receiver](debugTools/developer-usb-inspector.md#ios-simulator) on the same
+Mac. The hosted end-to-end test uses a synthetic recording and confirms that Desktop
+opens the exact City Search **Retry** transition read-only. The unsigned Release
+Simulator build excludes the sender. No physical iPhone, LAN, live streaming or remote
+commands are supported by this workflow.
 
 [OpenTelemetry decision metadata](../../actron-diagnostics-sdk/README.md#remote-inspector-boundary)
 is separate from a recording. The adapter does not provide an iOS or Inspector transport.

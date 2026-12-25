@@ -65,7 +65,7 @@ class OfflineWeatherObservationPipeTest {
     @Test
     fun endingTheSessionDiscardsQueuedObservations() {
         val pipe = OfflineWeatherObservationPipe(1)
-        assertEquals(OfflineObservationPoll.Empty, pipe.poll())
+        assertEquals(OfflineObservationPoll.Drained(0), pipe.poll())
         pipe.observe(CitySearchSimulation().snapshot.context)
         pipe.close()
         assertEquals(OfflineObservationPoll.Closed, pipe.poll())

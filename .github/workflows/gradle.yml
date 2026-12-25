@@ -109,7 +109,14 @@ jobs:
           fi
       - name: Build with Gradle
         shell: bash
-        run: ./gradlew ${{ matrix.target }} ${{ matrix.gradle-options }}
+        env:
+          ACTRON_GRADLE_TARGET: ${{ matrix.target }}
+        run: |
+          if [[ "$ACTRON_GRADLE_TARGET" == testAndroidHostTest ]]; then
+            python3 scripts/retry_android_host_gradle.py
+          else
+            ./gradlew ${{ matrix.target }} ${{ matrix.gradle-options }}
+          fi
       - name: Exercise the Android-only forecast fault lab
         if: matrix.target == 'testAndroidHostTest'
         shell: bash

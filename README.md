@@ -345,9 +345,11 @@ See [Weather's recording and preview contract](examples/weather/README.md#sessio
 
 ## Skills for your AI
 
-Start agents with [skills/README.md](skills/README.md). The repository provides three focused
-skills: [modeling and integration](skills/actron-model/SKILL.md),
-[testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
+Start with the [capability map](doc/guides/capabilities.md): choose a job, runnable example,
+and the corresponding agent skill. Start agents with [skills/README.md](skills/README.md).
+The repository provides focused skills: [modeling and integration](skills/actron-model/SKILL.md),
+[migration planning and implementation](skills/actron-migrate/SKILL.md),
+[state-space minimization](skills/actron-minimize/SKILL.md), [testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
 Ask the agent to read the relevant `SKILL.md`; installation is optional.
 For a first test, start with the [Machine testing quick start](actron-test/statechart-testing.md#quick-start-test-the-machine-the-app-runs)
 and the executable Weather debounce scenario it links to.
@@ -391,7 +393,7 @@ Every library module has its own README with setup, examples and its contract.
 |---|---|
 | [actron-decompose](actron-decompose/README.md) | Retained machine setup, lifecycle observation and [session restoration](actron-decompose/session.md) |
 | [actron-compose](actron-compose/README.md) | `ViewStore`, state rendering, transient events and [pending effects](actron-compose/pending-effects.md) |
-| [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |
+| [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), [finite model audit](actron-test/finite-model-audit.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |
 | [actron-statechart](actron-statechart/README.md) | Machine DSL, [Store runtime](actron-statechart/core.md), validation, diagrams, [ordered journals](actron-statechart/observability.md), [opt-in logging](actron-statechart/logging.md) and [optional causal tracing](actron-statechart/diagnostics.md) |
 | [actron-diagnostics-sdk](actron-diagnostics-sdk/README.md) | Optional OpenTelemetry and Sentry adapters for JVM/Android |
 | [actron-diagnostics-crashlytics](actron-diagnostics-crashlytics/README.md) | Optional Android Crashlytics adapter |
@@ -410,6 +412,7 @@ Maven artifacts use the `io.github.roman-n1` group and Kotlin packages use `actr
 - [Kotlin code style](doc/guides/code-style.md): `./gradlew ktlintCheck` to verify, `./scripts/format-kotlin.sh` to format the entire repository.
 
 - [Machine MVI guide](doc/guides/machine-mvi.md): decisions, commands, lifetime and execution policies.
+- [State modeling cookbook](doc/guides/state-cookbook.md): what belongs in state, paged selection, and ViewModel migration.
 - [Absence policy](doc/guides/absence-policy.md): non-null API contracts, platform boundaries and CI enforcement.
 - [Device resource budgets](verification/resource-soak/README.md): required Android/iOS soak runs, resource cleanup, memory plateau and commit latency reports.
 - [Internal documentation](doc/internal/README.md): architecture, decisions, review evidence and roadmap.
