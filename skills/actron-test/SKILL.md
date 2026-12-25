@@ -61,6 +61,11 @@ Test entry outcomes through the queued executor, not `Machine.decide` alone.
 
 ## Coverage and reports
 
+For [state-space minimization](../actron-minimize/SKILL.md), check invariants at committed
+snapshots and distinguishing continuations through actual inputs, results, restoration, and
+entry/exit work. Specify finite abstractions and bounds; a coverage gap is not unreachability.
+Preserve genuine independent outcomes and prove old snapshots remain unchanged.
+
 Use the existing `driver.coverage`, `merge`, `assertTransitionsCovered` and `describe` APIs.
 Merge only reports from the same definition/version/declaration universe. Exercise reachable
 source states rather than manufacturing a green report by inserting transition IDs.

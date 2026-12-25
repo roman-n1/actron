@@ -58,6 +58,14 @@ B, not A. If the result is uncertain, reconcile with the backend or reuse its
 idempotency key before resending. A timeout alone does not establish that the
 write didn't happen. Never blindly restart an irreversible write on restore.
 
+## Minimize the state space
+
+Use [actron-minimize](../../skills/actron-minimize/SKILL.md) for a review of reachable phases,
+behavioral equivalence, hierarchy, orthogonal regions and finite verification abstractions.
+Count control modes separately from data values. Two states can render the same screen yet
+need different decisions after the next input. Keep those domain distinctions; only collapse
+the presentation when that is all its contract requires.
+
 ## Make invalid combinations unrepresentable
 
 Replace independent flags such as `isSending`, `isDone` and `sendError` with

@@ -1,11 +1,13 @@
 package actron.timetravel.compose
 
 import actron.timetravel.HistoryEntry
+import actron.timetravel.HistorySelection
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 
 /**
  * Selecting an entry previews its immutable snapshot, including after eviction.
@@ -27,10 +29,21 @@ class HistoryPanelState<S : Any> {
         source = HistorySourceBinding.Bound(next)
     }
 
+    private var selected by mutableStateOf(HistorySelection<S>())
     var selection: List<HistoryEntry<S>> by mutableStateOf(emptyList())
         private set
     var preview: List<HistoryEntry<S>> by mutableStateOf(emptyList())
         private set
+
+    // Publish both read-only projections together; HistorySelection owns the transition rules.
+    private fun publish(next: HistorySelection<S>) {
+        if (next === selected) return
+        Snapshot.withMutableSnapshot {
+            selected = next
+            selection = buildList { next.withSelection { add(it) } }
+            preview = buildList { next.withPreview { add(it) } }
+        }
+    }
 
     // A navigation request is separate from the selected snapshot: clicking an already
     // visible row must not make the layout align it with the top of the viewport.
@@ -44,13 +57,11 @@ class HistoryPanelState<S : Any> {
 
     internal fun selectInList(entry: HistoryEntry<S>) {
         selection.filter { it.id != entry.id }.forEach { inspection.depart(it.id) }
-        selection = listOf(entry)
-        preview = selection
+        publish(selected.select(entry))
     }
 
     internal fun clearSelection() {
-        selection = emptyList()
-        preview = emptyList()
+        publish(HistorySelection())
         inspection.clearNavigation()
         scrollRequest++
     }
@@ -73,18 +84,17 @@ class HistoryPanelState<S : Any> {
         }
         inspection.restore(destination)
         entries.filter { it.id == destination.id }.forEach {
-            selection = listOf(it)
-            preview = selection
+            publish(selected.select(it))
             scrollRequest++
         }
     }
 
     fun previewSelected() {
-        preview = selection
+        publish(selected.previewSelected())
     }
 
     fun returnToLive() {
-        preview = emptyList()
+        publish(selected.returnToLive())
     }
 }
 
