@@ -2,12 +2,14 @@
 """Create a disposable control or Actron fixture from the pinned Tencent sample."""
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+import zipfile
 
 REVISION = "ee4cb678ebb663cc7b2a79a520ec6a9a5c830c93"
 FIXTURE = Path(__file__).resolve().parent
@@ -16,6 +18,8 @@ PLATFORM = MODULE / "src/ohosArm64Main"
 CONTROLLER = PLATFORM / "kotlin/com/tencent/compose/MainArkUIViewController.kt"
 CINTEROP = PLATFORM / "cinterop"
 HAP_LIBS = Path("harmonyApp/entry/libs/arm64-v8a")
+KBA_COMPILER = "2.4.21-KBA-010"
+OBSERVED_SOURCE_SHA256 = "4b40e5a859eb21671b4bd450f260a0466e21fb911f9ede4f93ec526ad385355b"
 
 
 def run(*args, cwd=None):
@@ -42,6 +46,43 @@ def check_actron(path, tool):
         for row in (line.split() for line in symbols.splitlines())
     ):
         raise ValueError("Actron input lacks the observed core C ABI")
+
+
+
+def check_actron_klib(path):
+    if path.name != "actron-statechart.klib" or not path.is_file():
+        raise ValueError("use a fresh KBA-built actron-statechart.klib")
+    try:
+        with zipfile.ZipFile(path) as archive:
+            entries = archive.infolist()
+            manifests = [entry for entry in entries if entry.filename == "default/manifest"]
+            if len(manifests) != 1 or manifests[0].file_size > 65536:
+                raise ValueError("invalid Actron KLIB manifest")
+            manifest = archive.read(manifests[0]).decode("utf-8")
+    except (OSError, UnicodeError, zipfile.BadZipFile, KeyError) as error:
+        raise ValueError("invalid Actron KLIB archive") from error
+    for key, expected in (
+        ("builtins_platform", "NATIVE"),
+        ("compiler_version", KBA_COMPILER),
+        ("native_targets", "ohos_arm64"),
+        ("unique_name", "actron-statechart"),
+    ):
+        values = [line.partition("=")[2] for line in manifest.splitlines() if line.startswith(key + "=")]
+        if values != [expected]:
+            raise ValueError(f"Actron KLIB is not the matching OHOS KBA input: {key}={expected}")
+
+
+def observed_source(path):
+    if path.name != "NativeHostSmoke.kt" or not path.is_file():
+        raise ValueError("use the observed NativeHostSmoke.kt fixture from #273")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != OBSERVED_SOURCE_SHA256:
+        raise ValueError("observed fixture differs from the verified #273 source")
+    return only_replace(
+        raw.decode("utf-8"),
+        "private fun runNativeHostSmokeWithObserver(",
+        "internal fun runNativeHostSmokeWithObserver(",
+    )
 
 
 def configure_ohos_only(checkout):
@@ -77,7 +118,7 @@ def configure_ohos_only(checkout):
     module.write_text(value)
 
 
-def prepare(archive, output, mode, native, tool, ohos_only):
+def prepare(archive, output, mode, native, tool, ohos_only, *, klib=None, smoke_source=None):
     if run("git", "rev-parse", "HEAD", cwd=archive).strip() != REVISION:
         raise ValueError(f"expected Tencent sample revision {REVISION}")
     if output.exists() or output.is_symlink() or not output.parent.is_dir():
@@ -87,7 +128,14 @@ def prepare(archive, output, mode, native, tool, ohos_only):
             raise ValueError("--actron-library is required for actron mode")
         check_actron(native, tool)
     elif native is not None:
-        raise ValueError("--actron-library is not used in counter mode")
+        raise ValueError("--actron-library is only used in actron mode")
+    if mode == "actron-klib":
+        if klib is None or smoke_source is None or not ohos_only:
+            raise ValueError("actron-klib requires --actron-klib, --observed-source and OHOS-only mode")
+        check_actron_klib(klib)
+        smoke = observed_source(smoke_source)
+    elif klib is not None or smoke_source is not None:
+        raise ValueError("KLIB and observed source are only used in actron-klib mode")
 
     with tempfile.TemporaryDirectory(prefix=".actron-ovcompose-", dir=output.parent) as temp:
         checkout = Path(temp) / "vendor"
@@ -103,7 +151,7 @@ def prepare(archive, output, mode, native, tool, ohos_only):
         text = only_replace(text, "import com.tencent.compose.sample.mainpage.MainPage\n", "")
         text = only_replace(text, "ComposeArkUIViewController(env) { MainPage() }", "ComposeArkUIViewController(env) { ActronComposeProbe() }")
         controller.write_text(text)
-        screen = "ActronScreen.kt" if mode == "actron" else "ControlScreen.kt"
+        screen = "ControlScreen.kt" if mode == "counter" else "ActronScreen.kt"
         shutil.copyfile(FIXTURE / screen, controller.with_name(screen))
 
         if mode == "actron":
@@ -132,6 +180,23 @@ def prepare(archive, output, mode, native, tool, ohos_only):
             )
             build.write_text(value)
 
+        if mode == "actron-klib":
+            # Keep the real Store implementation and Compose in one Kotlin runtime.
+            # The verified native smoke source differs only in function visibility.
+            local = checkout / MODULE / "actron-local"
+            local.mkdir()
+            shutil.copyfile(klib, local / "actron-statechart.klib")
+            check_actron_klib(local / "actron-statechart.klib")
+            controller.with_name("NativeHostSmoke.kt").write_text(smoke, encoding="utf-8")
+            shutil.copyfile(FIXTURE / "DirectActronObserver.kt", controller.with_name("DirectActronObserver.kt"))
+            build = checkout / MODULE / "build.gradle.kts"
+            value = only_replace(
+                build.read_text(),
+                "api(libs.compose.multiplatform.export)",
+                'api(libs.compose.multiplatform.export)\n                implementation(files("actron-local/actron-statechart.klib"))',
+            )
+            build.write_text(value)
+
         # The input sample ships a prebuilt as a convenience; never let it
         # masquerade as the newly built and modified witness.
         (checkout / HAP_LIBS / "libkn.so").unlink()
@@ -144,13 +209,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vendor", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--mode", choices=["counter", "actron"], required=True)
+    parser.add_argument("--mode", choices=["counter", "actron", "actron-klib"], required=True)
     parser.add_argument("--actron-library", type=Path)
+    parser.add_argument("--actron-klib", type=Path)
+    parser.add_argument("--observed-source", type=Path)
     parser.add_argument("--readelf", default="readelf")
     parser.add_argument("--ohos-only", action="store_true", help="omit Android/iOS targets in the isolated checkout")
     args = parser.parse_args()
     try:
-        prepare(args.vendor.resolve(), args.output.absolute(), args.mode, args.actron_library, args.readelf, args.ohos_only)
+        prepare(args.vendor.resolve(), args.output.absolute(), args.mode, args.actron_library, args.readelf, args.ohos_only,
+                klib=args.actron_klib, smoke_source=args.observed_source)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Could not prepare ovCompose fixture: {error}\n")
     print(f"Prepared {args.mode} fixture at {args.output}. No build or target run was performed.")
