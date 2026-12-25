@@ -11,10 +11,33 @@ internal enum class OfflineSearchPhase {
     Error,
 }
 
+internal sealed interface OfflineObservationPayload {
+    val phase: OfflineSearchPhase
+
+    data class PhaseOnly(
+        override val phase: OfflineSearchPhase,
+    ) : OfflineObservationPayload
+
+    data class Display(
+        val frame: WeatherRecordingFrame,
+    ) : OfflineObservationPayload {
+        init {
+            require(frame.screen is WeatherDisplay.Search)
+        }
+
+        override val phase: OfflineSearchPhase
+            get() = (frame.screen as WeatherDisplay.Search).state.offlinePhase()
+    }
+}
+
 internal data class OfflineSearchObservation(
     val ordinal: Long,
-    val phase: OfflineSearchPhase,
-)
+    val payload: OfflineObservationPayload,
+) {
+    constructor(ordinal: Long, phase: OfflineSearchPhase) : this(ordinal, OfflineObservationPayload.PhaseOnly(phase))
+
+    val phase: OfflineSearchPhase get() = payload.phase
+}
 
 internal sealed interface OfflineObservationPoll {
     data class Ready(
@@ -28,7 +51,7 @@ internal sealed interface OfflineObservationPoll {
     data object Closed : OfflineObservationPoll
 }
 
-/** Ordered observations retain the waiting sequence; latest snapshots replace an unseen phase. */
+/** Ordered observations retain the waiting sequence; latest snapshots replace an unseen observation. */
 internal enum class OfflineObservationDelivery {
     Ordered,
     LatestSnapshot,
@@ -55,8 +78,10 @@ internal class OfflineWeatherObservationPipe(
     /** This critical section never waits for space, calls the viewer or performs I/O. */
     fun observe(state: CitySearchState) = offerPhase(state.offlinePhase())
 
+    fun offerPhase(phase: OfflineSearchPhase) = offer(OfflineObservationPayload.PhaseOnly(phase))
+
     @Synchronized
-    fun offerPhase(phase: OfflineSearchPhase) {
+    fun offer(payload: OfflineObservationPayload) {
         if (closed) return
         val ordinal = ++count
         if (pending.size == capacity) {
@@ -66,7 +91,7 @@ internal class OfflineWeatherObservationPipe(
                 OfflineObservationDelivery.LatestSnapshot -> pending.removeFirst()
             }
         }
-        pending.addLast(OfflineSearchObservation(ordinal, phase))
+        pending.addLast(OfflineSearchObservation(ordinal, payload))
     }
 
     @Synchronized
