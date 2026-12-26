@@ -268,7 +268,8 @@ private fun boundedProjection(
         val projection = project()
         if (projection.toString().encodeToByteArray().size > limits.projectionBytes) throw ProjectionRejected()
         projection
-    } catch (failure: Exception) {
+    } catch (_: Exception) {
+        // Projection exceptions may carry private values; expose only the typed rejection.
         throw ProjectionRejected()
     }
 
@@ -325,7 +326,8 @@ internal class DeveloperReplayRegistry(
                     val read: ByteArray = input.readNBytes(limits.bytes + 1)
                     read
                 }
-            } catch (failure: Exception) {
+            } catch (_: Exception) {
+                // Do not export file paths or OS exception details from the selected artifact.
                 return DeveloperReplayAdmission.Rejected(ReplayRejection.Unreadable)
             }
         if (bytes.size > limits.bytes) return DeveloperReplayAdmission.Rejected(ReplayRejection.TooLarge)
@@ -343,9 +345,9 @@ internal class DeveloperReplayRegistry(
                 "format" in header -> inspectHistory(header, bytes)
                 else -> DeveloperReplayAdmission.Rejected(ReplayRejection.InvalidArtifact)
             }
-        } catch (failure: ProjectionRejected) {
+        } catch (_: ProjectionRejected) {
             DeveloperReplayAdmission.Rejected(ReplayRejection.ProjectionRejected)
-        } catch (failure: Exception) {
+        } catch (_: Exception) {
             // Decoder diagnostics and exceptions may contain application data; never return them.
             DeveloperReplayAdmission.Rejected(ReplayRejection.InvalidArtifact)
         }
