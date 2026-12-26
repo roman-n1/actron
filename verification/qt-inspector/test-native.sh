@@ -24,11 +24,18 @@ done
 "$KONANC" -target linux_x64 -produce dynamic "${libraries[@]}" \
     -o "$out/libactron_qt_inspector" "$adapter/NativeInspector.kt"
 
+# Verify the C ABI without Qt, and compile the same shim into the real host.
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror -I"$adapter" \
+    "$adapter/InspectorNative.c" "$adapter/native-boundary-test.c" -o "$out/native-boundary-test"
+"$out/native-boundary-test"
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror -fPIC -I"$adapter" \
+    -c "$adapter/InspectorNative.c" -o "$out/InspectorNative.o"
+
 read -r -a flags <<< "$(pkg-config --cflags Qt5Quick Qt5Test)"
 read -r -a libs <<< "$(pkg-config --libs Qt5Quick Qt5Test)"
 moc "$adapter/InspectorAdapter.h" -o "$out/moc_InspectorAdapter.cpp"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -fPIC -I"$adapter" "${flags[@]}" \
-    "$adapter/InspectorAdapter.cpp" "$adapter/native-test.cpp" "$out/moc_InspectorAdapter.cpp" \
+    "$adapter/InspectorAdapter.cpp" "$adapter/native-test.cpp" "$out/moc_InspectorAdapter.cpp" "$out/InspectorNative.o" \
     "${libs[@]}" -L"$out" '-Wl,-rpath,$ORIGIN' -lactron_qt_inspector -o "$out/qt-native-inspector"
 # The canonical export checks its last frame against the actual Compose preview.
 # Python preserves the Kotlin Long exactly and emits it as an opaque string.
@@ -45,4 +52,4 @@ Path(sys.argv[2]).write_text(json.dumps(expectation), encoding="utf-8")
 PYTHON
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
     "$out/qt-native-inspector" "$recording" "$out/weather-expectation.json" "$adapter/InspectorSmoke.qml"
-echo "Qt Quick + Actron native: adjacent IDs and Compose-checked Weather Retry select/live/re-preview passed"
+echo "Qt Quick + Actron native: adjacent string IDs, rejected rounded numeric ID, and Compose-checked Weather Retry select/live/re-preview passed"

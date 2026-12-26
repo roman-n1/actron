@@ -1,24 +1,22 @@
 #include "InspectorAdapter.h"
+#include "InspectorNative.h"
 
 #include <QGuiApplication>
 #include <QQmlContext>
+#include <QQmlEngine>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
+#include <QMetaType>
 
 #include <limits>
 #include <memory>
-
-extern "C" {
-void *actron_verify_inspector_open(const char *data, int count);
-void actron_verify_inspector_close(void *session);
-int actron_verify_inspector_dispatch(void *session, int action, const char *id,
-    ActronPublishInspector publish, void *context);
-}
 
 static int dispatch(void *session, ActronInspectorAction action, const char *id,
     ActronPublishInspector publish, void *context) {
@@ -29,6 +27,35 @@ static bool invokeSelect(InspectorAdapter &adapter, const QString &id) {
     bool result = false;
     return QMetaObject::invokeMethod(&adapter, "select", Q_RETURN_ARG(bool, result),
         Q_ARG(QVariant, QVariant(id))) && result;
+}
+
+// QML numbers cannot represent both adjacent IDs above 2^53. The QVariant
+// boundary must reject a number even when the rounded ID happens to exist.
+static bool qmlBool(QQmlContext *context, const QString &source, bool expected) {
+    QQmlExpression expression(context, nullptr, source);
+    bool undefined = false;
+    const auto value = expression.evaluate(&undefined);
+    return !undefined && !expression.hasError() && value.userType() == QMetaType::Bool
+        && value.toBool() == expected;
+}
+
+static bool assertQmlIdBoundary(InspectorAdapter &adapter, const QString &first,
+    const QString &second, const QByteArray &firstSnapshot, const QByteArray &secondSnapshot) {
+    QQmlEngine engine;
+    auto *context = engine.rootContext();
+    context->setContextProperty(QStringLiteral("inspector"), &adapter);
+    const auto selectString = [&](const QString &id) {
+        return qmlBool(context, QStringLiteral("inspector.select('%1')").arg(id), true);
+    };
+    if (!selectString(first) || adapter.selectedId() != first || adapter.previewId() != first
+        || adapter.previewJson().toUtf8() != firstSnapshot) return false;
+    if (!selectString(second) || adapter.selectedId() != second || adapter.previewId() != second
+        || adapter.previewJson().toUtf8() != secondSnapshot) return false;
+    QSignalSpy changes(&adapter, &InspectorAdapter::projectionChanged);
+    return changes.isValid()
+        && qmlBool(context, QStringLiteral("inspector.select(9007199254740993)"), false)
+        && changes.isEmpty() && adapter.selectedId() == second && adapter.previewId() == second
+        && adapter.previewJson().toUtf8() == secondSnapshot;
 }
 
 static bool assertReplay(const QByteArray &bytes, const QString &first, const QString &second,
@@ -48,7 +75,8 @@ static bool assertReplay(const QByteArray &bytes, const QString &first, const QS
     if (!adapter.returnToLive() || adapter.selectedId() != second
         || !adapter.previewId().isEmpty() || !adapter.previewJson().isEmpty()) return false;
     return adapter.previewSelected() && adapter.previewId() == second
-        && adapter.previewJson().toUtf8() == secondSnapshot;
+        && adapter.previewJson().toUtf8() == secondSnapshot
+        && assertQmlIdBoundary(adapter, first, second, firstSnapshot, secondSnapshot);
 }
 
 static QQuickItem *sceneItem(QQuickItem *parent, const QString &name) {
@@ -80,6 +108,12 @@ static bool assertWeatherWindow(const QByteArray &bytes, const QJsonObject &expe
         actron_verify_inspector_close);
     if (!session) return false;
     InspectorAdapter adapter(dispatch, session.get());
+    // Retain the original native host's first-frame and live/re-preview checks.
+    if (!invokeSelect(adapter, QStringLiteral("1")) || adapter.previewId() != QStringLiteral("1")) return false;
+    const auto initial = adapter.previewJson();
+    if (QJsonDocument::fromJson(initial.toUtf8()).object().isEmpty()) return false;
+    if (!adapter.returnToLive() || !adapter.previewId().isEmpty()
+        || !adapter.previewSelected() || adapter.previewJson() != initial) return false;
     QQuickView view;
     view.rootContext()->setContextProperty(QStringLiteral("inspector"), &adapter);
     view.rootContext()->setContextProperty(QStringLiteral("weatherFrameId"), id);
@@ -104,6 +138,11 @@ static bool assertWeatherWindow(const QByteArray &bytes, const QJsonObject &expe
 
 int main(int argc, char **argv) {
     const QGuiApplication app(argc, argv);
+    // The true native boundary reports invalid input without allocating a session.
+    if (actron_verify_inspector_open(nullptr, 1) || actron_verify_inspector_open("x", 0)
+        || actron_verify_inspector_open("x", 8 * 1024 * 1024 + 1)
+        || actron_verify_inspector_open("not a recording", 15)) return 6;
+    actron_verify_inspector_close(nullptr);
     const QByteArray fixture = R"({
       "schema":"actron.verification.weather-screen/1",
       "metadata":{"projectName":"Actron","exportedAt":"2026-01-01T00:00:00Z"},

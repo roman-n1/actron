@@ -11,10 +11,33 @@ internal enum class OfflineSearchPhase {
     Error,
 }
 
+internal sealed interface OfflineObservationPayload {
+    val phase: OfflineSearchPhase
+
+    data class PhaseOnly(
+        override val phase: OfflineSearchPhase,
+    ) : OfflineObservationPayload
+
+    data class Display(
+        val frame: WeatherRecordingFrame,
+    ) : OfflineObservationPayload {
+        init {
+            require(frame.screen is WeatherDisplay.Search)
+        }
+
+        override val phase: OfflineSearchPhase
+            get() = (frame.screen as WeatherDisplay.Search).state.offlinePhase()
+    }
+}
+
 internal data class OfflineSearchObservation(
     val ordinal: Long,
-    val phase: OfflineSearchPhase,
-)
+    val payload: OfflineObservationPayload,
+) {
+    constructor(ordinal: Long, phase: OfflineSearchPhase) : this(ordinal, OfflineObservationPayload.PhaseOnly(phase))
+
+    val phase: OfflineSearchPhase get() = payload.phase
+}
 
 internal sealed interface OfflineObservationPoll {
     data class Ready(
@@ -28,12 +51,20 @@ internal sealed interface OfflineObservationPoll {
     data object Closed : OfflineObservationPoll
 }
 
+/** Ordered observations retain the waiting sequence; latest snapshots replace an unseen observation. */
+internal enum class OfflineObservationDelivery {
+    Ordered,
+    LatestSnapshot,
+}
+
 /** A local proof for a forward-only simulator. This is not a HistoryTimeline subscriber or a network protocol. */
 internal class OfflineWeatherObservationPipe(
     private val capacity: Int,
+    private val delivery: OfflineObservationDelivery = OfflineObservationDelivery.Ordered,
 ) : AutoCloseable {
     init {
         require(capacity in 1..128)
+        require(delivery != OfflineObservationDelivery.LatestSnapshot || capacity == 1)
     }
 
     private val pending = ArrayDeque<OfflineSearchObservation>()
@@ -47,15 +78,20 @@ internal class OfflineWeatherObservationPipe(
     /** This critical section never waits for space, calls the viewer or performs I/O. */
     fun observe(state: CitySearchState) = offerPhase(state.offlinePhase())
 
+    fun offerPhase(phase: OfflineSearchPhase) = offer(OfflineObservationPayload.PhaseOnly(phase))
+
     @Synchronized
-    fun offerPhase(phase: OfflineSearchPhase) {
+    fun offer(payload: OfflineObservationPayload) {
         if (closed) return
         val ordinal = ++count
         if (pending.size == capacity) {
             dropped++
-        } else {
-            pending.addLast(OfflineSearchObservation(ordinal, phase))
+            when (delivery) {
+                OfflineObservationDelivery.Ordered -> return
+                OfflineObservationDelivery.LatestSnapshot -> pending.removeFirst()
+            }
         }
+        pending.addLast(OfflineSearchObservation(ordinal, payload))
     }
 
     @Synchronized

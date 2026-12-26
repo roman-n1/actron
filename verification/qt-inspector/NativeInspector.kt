@@ -6,6 +6,7 @@ import actron.timetravel.HistoryTimeline
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.StableRef
@@ -13,62 +14,83 @@ import kotlinx.cinterop.asStableRef
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.invoke
 import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.pointed
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.toKString
+import kotlinx.cinterop.value
 import kotlinx.serialization.json.JsonElement
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.CName
 
-private const val MaxRecordingBytes = 8 * 1024 * 1024
+private const val MAX_RECORDING_BYTES = 8 * 1024 * 1024
 private val recordingCodec =
-    HistoryRecordingCodec("actron.verification.weather-screen/1", JsonElement.serializer(), maxBytes = MaxRecordingBytes)
+    HistoryRecordingCodec("actron.verification.weather-screen/1", JsonElement.serializer(), maxBytes = MAX_RECORDING_BYTES)
 
-private class InspectorSession(recording: ByteArray) {
-    val entries = HistoryTimeline.fromRecording(recordingCodec.decode(recording)).entries.value.associateBy { it.id.toString() }
+private class InspectorSession(
+    recording: ByteArray,
+) {
+    val entries =
+        HistoryTimeline
+            .fromRecording(recordingCodec.decode(recording))
+            .entries.value
+            .associateBy { it.id.toString() }
     var selection = HistorySelection<JsonElement>()
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private typealias Publish = CPointer<CFunction<(COpaquePointer?, CPointer<ByteVar>, CPointer<ByteVar>, CPointer<ByteVar>) -> Unit>>
+private typealias Publish = CPointer<CFunction<(COpaquePointer, CPointer<ByteVar>, CPointer<ByteVar>, CPointer<ByteVar>) -> Unit>>
 
-// Verification-only C exports. Use one thread per session; the host must close each handle once.
+// Verification-only, non-null exports behind InspectorNative.c. The host owns each session.
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
-@CName("actron_verify_inspector_open")
-fun openInspector(bytes: CPointer<ByteVar>?, count: Int): COpaquePointer? {
-    if (count !in 1..MaxRecordingBytes || bytes == null) return null
+@CName("actron_inspector_open_checked")
+fun openInspector(
+    bytes: CPointer<ByteVar>,
+    count: Int,
+    result: CPointer<COpaquePointerVar>,
+): Int {
+    if (count !in 1..MAX_RECORDING_BYTES) return 1
     return try {
-        StableRef.create(InspectorSession(bytes.readBytes(count))).asCPointer()
+        result.pointed.value = StableRef.create(InspectorSession(bytes.readBytes(count))).asCPointer()
+        0
     } catch (failure: Exception) {
-        null
+        1
     }
 }
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
-@CName("actron_verify_inspector_close")
-fun closeInspector(handle: COpaquePointer?) {
-    handle?.asStableRef<InspectorSession>()?.dispose()
+@CName("actron_inspector_close_checked")
+fun closeInspector(handle: COpaquePointer) {
+    handle.asStableRef<InspectorSession>().dispose()
 }
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
-@CName("actron_verify_inspector_dispatch")
+@CName("actron_inspector_dispatch_checked")
 fun dispatchInspector(
-    handle: COpaquePointer?,
+    handle: COpaquePointer,
     action: Int,
-    frameId: CPointer<ByteVar>?,
-    publish: Publish?,
-    context: COpaquePointer?,
+    frameId: CPointer<ByteVar>,
+    publish: Publish,
+    context: COpaquePointer,
 ): Int {
-    if (handle == null || publish == null) return 1
     val session = handle.asStableRef<InspectorSession>().get()
     val next =
         when (action) {
             0 -> {
-                val entry = session.entries[frameId?.toKString()] ?: return 1
+                val entry = session.entries.getOrElse(frameId.toKString()) { return 1 }
                 session.selection.select(entry)
             }
-            1 -> session.selection.returnToLive()
-            2 -> session.selection.previewSelected()
-            else -> return 1
+
+            1 -> {
+                session.selection.returnToLive()
+            }
+
+            2 -> {
+                session.selection.previewSelected()
+            }
+
+            else -> {
+                return 1
+            }
         }
     var selected = ""
     var preview = ""
