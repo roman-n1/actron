@@ -4,13 +4,17 @@ package actron.statechart.machine
 
 import actron.core.Action
 import actron.core.Event
+import actron.core.ExceptionHandler
+import actron.observability.FailureDescriptor
 import actron.statechart.ActionMatcher
 import actron.statechart.AtomicState
 import actron.statechart.StateChartDefinition
 import actron.statechart.StateId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -24,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -191,6 +196,89 @@ class MachineStoreOwnerCancellationTest {
                 owner.cancel()
                 store.closeAndJoin()
                 subscriber.cancel()
+            }
+        }
+
+    @Test
+    fun explicitStartWithoutDispatchOnlyStartsAnActiveOwner() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val active = SupervisorJob()
+            val terminal = SupervisorJob()
+            val handler = CommandHandler<String, Ping> { _, _ -> error("no command expected") }
+            val live = MachineStore(machine, 0, handler, CoroutineScope(dispatcher + active), coroutineContext = Dispatchers.Unconfined)
+            val stopped = MachineStore(machine, 0, handler, CoroutineScope(dispatcher + terminal), coroutineContext = Dispatchers.Unconfined)
+            try {
+                live.start()
+                assertTrue(live.currentState.isStarted, "start alone must process the initial decision")
+                terminal.cancel()
+                stopped.start() // No executor actor has been allowed to observe cancellation yet.
+                assertFalse(stopped.currentState.isStarted)
+            } finally {
+                active.cancel()
+                terminal.cancel()
+                live.close()
+                stopped.close()
+                runCurrent()
+            }
+        }
+
+    @Test
+    fun checkpointRejectsTerminalOwnerBeforeTheActorCanRunCleanup() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val owner = SupervisorJob()
+            val store = MachineStore(machine, 0, CommandHandler<String, Ping> { _, _ -> error("no command expected") }, CoroutineScope(dispatcher + owner), coroutineContext = dispatcher)
+            try {
+                owner.cancel()
+                val request = async(start = CoroutineStart.UNDISPATCHED) { assertFailsWith<IllegalStateException> { store.checkpoint() } }
+                assertTrue(request.isCompleted, "closed checkpoint is refused without waiting for the actor")
+                request.await()
+            } finally {
+                store.close()
+                owner.cancel()
+                runCurrent()
+            }
+        }
+
+    @Test
+    fun cancellationExceptionThrownByAnActiveCommandCommitsATypedFailure() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val owner = SupervisorJob()
+            val boom = CancellationException("synthetic active failure")
+            val committed = mutableListOf<MachineInput<Ping>>()
+            val store =
+                MachineStore(
+                    machine,
+                    0,
+                    CommandHandler<String, Ping> { _, _ -> throw boom },
+                    CoroutineScope(dispatcher + owner),
+                    coroutineContext = dispatcher,
+                    observers =
+                        listOf(
+                            object : DecisionObserver<Int, Ping, String, Note> {
+                                override fun onCommitted(
+                                    input: actron.core.InputAttribution,
+                                    machineInput: MachineInput<Ping>,
+                                    decision: Decision<Int, String, Note>,
+                                ) {
+                                    committed += machineInput
+                                }
+                            },
+                        ),
+                ) { exceptionHandler(ExceptionHandler.Ignore) }
+            try {
+                assertEquals(Admission.Accepted, store.admit(Ping))
+                runCurrent()
+                val failure = assertIs<MachineInput.CommandFailed>(committed.last())
+                assertEquals(CommandId(1), failure.command)
+                assertEquals(FailureDescriptor.of(boom), failure.failure)
+                assertTrue(store.currentState.commands.isEmpty())
+            } finally {
+                owner.cancel()
+                store.close()
+                runCurrent()
             }
         }
 }

@@ -15,7 +15,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.concurrent.Volatile
 
 /**
  * Carries out the intents of committed [Decision]s: runs commands through the [CommandHandler]
@@ -54,13 +53,8 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
     private var lastSnapshot: MachineSnapshot<C> = initial
     private val ending = mutableMapOf<CommandId, CommandRegistration<CMD>>()
 
-    // Completion may run before a dispatched coroutine ever enters its body.
-    @Volatile
-    private var actorEntered = false
-
     private val actor: Job =
         scope.launch {
-            actorEntered = true
             try {
                 for (message in messages) handle(message)
             } finally {
@@ -81,15 +75,14 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
     fun onTermination(closeStore: () -> Unit) {
         actor.invokeOnCompletion {
             try {
-                if (!actorEntered) {
-                    // There was no actor finally and no lane could have started.
-                    messages.close()
-                    val queued = Message.drainUnprocessed(messages)
-                    if (queued.isNotEmpty()) onClosed(queued, emptyList())
-                }
+                // If the actor entered, its finally already sealed and drained the channel.
+                // Otherwise this seals and drains the registrations it never started.
+                // With no consumer left, a second drain is empty; no extra lifecycle flag
+                // or buffer cancellation is needed. Notify only after the drain.
+                messages.close()
+                val queued = Message.drainUnprocessed(messages)
+                if (queued.isNotEmpty()) onClosed(queued, emptyList())
             } finally {
-                // Release buffered messages and shut down the Store even if notification failed.
-                messages.cancel()
                 closeStore()
             }
         }
@@ -139,12 +132,13 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
         companion object {
             /** Call after closing the channel, when no actor can consume another message. */
             fun drainUnprocessed(channel: Channel<Message>): List<CommandId> =
-                buildList {
-                    while (true) {
-                        val message = channel.tryReceive().getOrNull() ?: break
-                        if (message is Apply<*, *, *>) addAll(message.decision.commands.map { it.id })
-                    }
-                }
+                generateSequence { channel.tryReceive() }
+                    .takeWhile { it.isSuccess }
+                    .map { it.getOrThrow() }
+                    .filterIsInstance<Apply<*, *, *>>()
+                    .flatMap { it.decision.commands.asSequence() }
+                    .map { it.id }
+                    .toList()
         }
 
         class Resume<C : Any, CMD : Any>(

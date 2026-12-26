@@ -61,7 +61,9 @@ internal class MachineStoreQueue<A : Action>(
     fun drain() {
         val elected =
             gate.locked {
-                if (isClosed || draining || entering.isEmpty()) {
+                // The elected drainer checks emptiness when taking its next input under the
+                // gate. A second precheck cannot change which input it is allowed to hand off.
+                if (isClosed || draining) {
                     false
                 } else {
                     draining = true
