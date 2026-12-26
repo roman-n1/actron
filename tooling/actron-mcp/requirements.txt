@@ -1,0 +1,2 @@
+# Host-only official Python MCP SDK; no dependency added to Actron or application artifacts.
+mcp==1.29.0
