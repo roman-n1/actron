@@ -99,100 +99,63 @@ internal object ProtectedOfflineWeatherViewer {
     private fun writeObservation(
         update: OfflineObservationPoll,
         output: DataOutputStream,
-    ): Boolean =
-        when (update) {
-            is OfflineObservationPoll.Ready -> {
-                when (val payload = update.observation.payload) {
-                    is OfflineObservationPayload.PhaseOnly -> {
-                        output.writeByte(READY)
-                        output.writeLong(update.observation.ordinal)
-                        output.writeByte(phaseCode(payload.phase))
-                    }
-
-                    is OfflineObservationPayload.Display -> {
-                        val bytes = WeatherLiveSearchSnapshot.encode(payload.frame)
-                        output.writeByte(DISPLAY_READY)
-                        output.writeLong(update.observation.ordinal)
-                        output.writeInt(bytes.size)
-                        output.write(bytes)
+    ): Boolean {
+        val packet =
+            when (update) {
+                is OfflineObservationPoll.Ready -> {
+                    when (val payload = update.observation.payload) {
+                        is OfflineObservationPayload.PhaseOnly -> OfflineObservationPacket.Phase(update.observation.ordinal, payload.phase)
+                        is OfflineObservationPayload.Display -> OfflineObservationPacket.Display(update.observation.ordinal, WeatherLiveSearchSnapshot.encode(payload.frame))
                     }
                 }
-                true
-            }
 
-            is OfflineObservationPoll.Drained -> {
-                output.writeByte(DRAINED)
-                output.writeLong(update.through)
-                true
-            }
+                is OfflineObservationPoll.Drained -> {
+                    OfflineObservationPacket.Drained(update.through)
+                }
 
-            OfflineObservationPoll.Closed -> {
-                output.writeByte(CLOSED)
-                false
+                OfflineObservationPoll.Closed -> {
+                    OfflineObservationPacket.Closed
+                }
             }
-        }
-
-    private fun phaseCode(phase: OfflineSearchPhase): Int =
-        when (phase) {
-            OfflineSearchPhase.Idle -> 1
-            OfflineSearchPhase.QueryChanged -> 2
-            OfflineSearchPhase.Debouncing -> 3
-            OfflineSearchPhase.Loading -> 4
-            OfflineSearchPhase.Success -> 5
-            OfflineSearchPhase.Error -> 6
-        }
+        output.write(OfflineObservationWire.encode(packet))
+        return packet != OfflineObservationPacket.Closed
+    }
 
     fun readObservation(
         input: DataInputStream,
         mode: OfflineObservationMode = OfflineObservationMode.Phase,
-    ): OfflineObservationPoll =
-        when (input.readUnsignedByte()) {
-            READY -> {
-                require(mode == OfflineObservationMode.Phase) { "Unexpected phase frame" }
-                OfflineObservationPoll.Ready(OfflineSearchObservation(input.readLong(), readPhase(input)))
+    ): OfflineObservationPoll {
+        val kind = input.readUnsignedByte()
+        val header = ByteArray(OfflineObservationWire.headerSize(kind, mode))
+        header[0] = kind.toByte()
+        input.readFully(header, 1, header.size - 1)
+        // A stream must validate the declared length before reserving any body bytes.
+        val size = OfflineObservationWire.bodySize(header, mode)
+        val frame = header.copyOf(header.size + size)
+        input.readFully(frame, header.size, size)
+        return when (val packet = OfflineObservationWire.decode(frame, mode)) {
+            is OfflineObservationPacket.Phase -> {
+                OfflineObservationPoll.Ready(OfflineSearchObservation(packet.ordinal, packet.phase))
             }
 
-            DISPLAY_READY -> {
-                require(mode == OfflineObservationMode.Display) { "Unexpected display frame" }
-                val ordinal = input.readLong()
-                val size = input.readInt()
-                require(size in 1..WeatherLiveSearchSnapshot.MAX_BYTES) { "Invalid display frame size" }
-                val bytes = ByteArray(size)
-                input.readFully(bytes)
-                val frame = WeatherLiveSearchSnapshot.decode(bytes)
-                OfflineObservationPoll.Ready(OfflineSearchObservation(ordinal, OfflineObservationPayload.Display(frame)))
+            is OfflineObservationPacket.Display -> {
+                OfflineObservationPoll.Ready(
+                    OfflineSearchObservation(packet.ordinal, OfflineObservationPayload.Display(WeatherLiveSearchSnapshot.decode(packet.bytes))),
+                )
             }
 
-            DRAINED -> {
-                OfflineObservationPoll.Drained(input.readLong())
+            is OfflineObservationPacket.Drained -> {
+                OfflineObservationPoll.Drained(packet.through)
             }
 
-            CLOSED -> {
+            OfflineObservationPacket.Closed -> {
                 OfflineObservationPoll.Closed
             }
-
-            else -> {
-                throw IOException("Unknown synthetic viewer frame")
-            }
         }
-
-    private fun readPhase(input: DataInputStream): OfflineSearchPhase =
-        when (input.readUnsignedByte()) {
-            1 -> OfflineSearchPhase.Idle
-            2 -> OfflineSearchPhase.QueryChanged
-            3 -> OfflineSearchPhase.Debouncing
-            4 -> OfflineSearchPhase.Loading
-            5 -> OfflineSearchPhase.Success
-            6 -> OfflineSearchPhase.Error
-            else -> throw IOException("Unknown synthetic phase")
-        }
+    }
 
     const val NEXT = 1
     private const val DENIED = 0
     const val PENDING = 1
     const val ATTACHED = 2
-    private const val READY = 3
-    private const val DRAINED = 4
-    private const val CLOSED = 5
-    private const val DISPLAY_READY = 6
 }

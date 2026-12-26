@@ -2,15 +2,6 @@ package actron.example.weather.app.debug
 
 import actron.example.weather.feature.cities.presentation.CitySearchState
 
-internal enum class OfflineSearchPhase {
-    Idle,
-    QueryChanged,
-    Debouncing,
-    Loading,
-    Success,
-    Error,
-}
-
 internal sealed interface OfflineObservationPayload {
     val phase: OfflineSearchPhase
 
