@@ -12,7 +12,12 @@ adjacent IDs at and above JavaScript's exact integer boundary, rejects a numeric
 QVariant, and verifies that selected, live, and preview projections are copied
 without changing ID precision.
 
-Next: bind this dispatch to Kotlin `HistorySelection`; then use the portable
-Weather Retry fixture from the existing JVM scenario exporter to exercise the
-real backend from Qt. This test does not run QML, Kotlin/Native, or the Aurora or
-HarmonyOS SDKs. The C header is private to verification and is not published.
+`test-native.sh` additionally links the actual Kotlin/Native backend from the
+shared `HistorySelection` and exercises a portable Weather Retry fixture. It
+compiles `InspectorNative.c` as the single raw C-pointer boundary: missing
+pointers are rejected or normalized before the non-null Kotlin exports are
+called; recording validation and state selection remain Kotlin-owned. The C
+boundary contract test uses a stub to verify pointer normalization and callback
+context identity. The real backend test verifies malformed recording rejection
+and frame selection. These tests are Linux-host verification, not QML or target
+Aurora/HarmonyOS execution. The C headers are private and are not published.
