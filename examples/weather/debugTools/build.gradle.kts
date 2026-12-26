@@ -257,24 +257,25 @@ tasks.register("writeCurrentWeatherReplayHostClasspath") {
 }
 
 val qaTypedExportReceipt = layout.buildDirectory.file("weather-mcp-fixture/qa-selected-typed-recording.json")
-tasks.register<Test>("qaTypedExportUiTest") {
-    group = "verification"
-    description = "Click the desktop QA opt-in/preview/confirm flow and retain its exact chosen synthetic file"
-    dependsOn("jvmTestClasses")
-    notCompatibleWithConfigurationCache("Developer-only UI test runtime")
-    testClassesDirs = usbInspectorTestClasses.get().testClassesDirs
-    classpath = usbInspectorTestClasses.get().classpath
-    useJUnit()
-    filter { includeTestsMatching("actron.example.weather.app.debug.OfflineWeatherTypedExportUiTest") }
-    systemProperty("actron.weather.qaTypedExportReceipt", qaTypedExportReceipt.get().asFile.absolutePath)
-    outputs.file(qaTypedExportReceipt)
-    outputs.upToDateWhen { false }
-    doFirst {
-        val file = qaTypedExportReceipt.get().asFile
-        file.parentFile.mkdirs()
-        file.delete()
+val qaTypedExportUiTest =
+    tasks.register<Test>("qaTypedExportUiTest") {
+        group = "verification"
+        description = "Click the desktop QA opt-in/preview/confirm flow and retain its exact chosen synthetic file"
+        dependsOn("jvmTestClasses")
+        notCompatibleWithConfigurationCache("Developer-only UI test runtime")
+        testClassesDirs = usbInspectorTestClasses.get().testClassesDirs
+        classpath = usbInspectorTestClasses.get().classpath
+        useJUnit()
+        filter { includeTestsMatching("actron.example.weather.app.debug.OfflineWeatherTypedExportUiTest") }
+        systemProperty("actron.weather.qaTypedExportReceipt", qaTypedExportReceipt.get().asFile.absolutePath)
+        outputs.file(qaTypedExportReceipt)
+        outputs.upToDateWhen { false }
+        doFirst {
+            val file = qaTypedExportReceipt.get().asFile
+            file.parentFile.mkdirs()
+            file.delete()
+        }
     }
-}
 
 tasks.register<Exec>("verifyQaTypedExportMcp") {
     group = "verification"
@@ -290,6 +291,12 @@ tasks.register<Exec>("verifyQaTypedExportMcp") {
             usbInspectorTestClasses.get().classpath.asPath,
             "--artifact",
             qaTypedExportReceipt.get().asFile.absolutePath,
+            "--java-executable",
+            qaTypedExportUiTest
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
         )
     }
 }

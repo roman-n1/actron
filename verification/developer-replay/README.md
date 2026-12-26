@@ -107,7 +107,9 @@ generation oracle is available for this definition.
 -PactronBugMcpPython=/tmp/actron-mcp/bin/python` clicks the actual desktop QA
 UI in a Compose test with a test-controlled local file selection. It previews
 Loading, completes the response to Success, then confirms and verifies the
-exact selected Loading file through the app-owned MCP host. The ordinary and
+exact selected Loading file through the app-owned MCP host. The verifier uses
+the UI test task's exact Java launcher and performs a privacy-safe startup
+preflight under the SDK's inherited environment before opening the stdio session. The ordinary and
 protected viewers do not gain any typed export controls. The direct headless
 acceptance reuses the same Store and selection controller; it does not claim
 to exercise the native dialog.
