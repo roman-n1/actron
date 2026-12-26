@@ -4,6 +4,7 @@ The local Kotlin registry owns codecs, definition/version checks, replay and pro
 No tool receives a file path, classpath, executable definition or command.
 """
 import json
+import re
 from pathlib import Path
 import subprocess
 from typing import Any
@@ -11,10 +12,15 @@ from typing import Any
 from mcp.types import ToolAnnotations
 
 SESSION = "selected-bug-artifact"
-HOST = "actron.timetravel.AgentBugRecordingJvmTest"  # checkout-only developer witness
 MAX_REPORT = 512 * 1024
 MAX_ENTRIES = 512
 OUTCOMES = {"handled", "ignored", "ignored_stale", "failed"}
+DIFFERENCE_KINDS = {
+    "outcome", "ignore_reason", "failure_type", "timer_deadline", "revision",
+    "configuration", "context", "activations", "registered_commands", "scheduled_timers",
+    "counters", "transitions", "exited", "entered", "command_intent", "cancelled_scopes",
+    "timer_scheduled_intent", "timer_cancelled_intent", "effect_intent", "unclassified",
+}
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 
@@ -60,14 +66,16 @@ class BugReader:
             require(False)
 
     @classmethod
-    def load(cls, classpath: str, selected_artifact: Path):
-        # Both arguments are trusted local startup selections. This is the fixed
-        # checkout JVM fixture, not a dynamically selected program from the file.
+    def load(cls, classpath: str, host_main: str, selected_artifact: Path):
+        # Both arguments are trusted local startup selections. The host main is selected by the owner at launch; the file and
+        # MCP tools cannot select executable code.
         if not selected_artifact.is_file() or selected_artifact.is_symlink():
             raise ValueError("Select a regular local developer recording")
+        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*", host_main):
+            raise ValueError("Select an explicit trusted JVM host main class")
         try:
             process = subprocess.run(
-                ["java", "-cp", classpath, HOST, "inspect", str(selected_artifact)],
+                ["java", "-cp", classpath, host_main, str(selected_artifact)],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=True,
             )
             require(0 < len(process.stdout) <= MAX_REPORT)
@@ -107,10 +115,15 @@ class BugReader:
                 object_with(check, ("label", "status", "count"))
                 require(type(check["count"]) is int and check["count"] == len(steps))
             else:
-                object_with(check, ("label", "status", "position", "recorded", "actual", "recorded_outcome", "actual_outcome"))
+                object_with(check, ("label", "status", "position", "recorded", "actual", "recorded_outcome", "actual_outcome", "categories", "identical_projection"))
                 require(check["status"] == "diverged" and type(check["position"]) is int and 0 <= check["position"] < len(steps))
                 require(check["recorded"] == steps[check["position"]]["after"] and isinstance(check["actual"], dict))
                 require(check["recorded_outcome"] in OUTCOMES and check["actual_outcome"] in OUTCOMES)
+                categories = check["categories"]
+                require(type(categories) is list and 1 <= len(categories) <= len(DIFFERENCE_KINDS))
+                require(all(type(kind) is str and kind in DIFFERENCE_KINDS for kind in categories))
+                require(len(set(categories)) == len(categories))
+                require(type(check["identical_projection"]) is bool and check["identical_projection"] == (check["recorded"] == check["actual"]))
         if "regression" in data:
             regression = object_with(data["regression"], ("oracle", "language", "source"))
             require(regression["language"] == "kotlin")

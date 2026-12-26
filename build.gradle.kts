@@ -26,6 +26,7 @@ project(":actron-compose").extra["kotlin.mpp.enableResourcesPublication"] = fals
 apiValidation {
     ignoredProjects += "actron-bom" // dependency platform, no Kotlin API
     ignoredProjects += "behaviour-review" // internal CI artifact exporter
+    ignoredProjects += "developer-replay" // unpublished opt-in developer toolkit
     ignoredProjects += "resource-soak" // device verification harness, not a published API
     ignoredProjects += listOf("weather", "shared", "debugTools", "androidApp", "desktopApp", "webApp") // weather example modules
     ignoredProjects += "nullability-guard" // internal Kotlin syntax policy checker
@@ -72,7 +73,7 @@ gradle.projectsEvaluated {
 // on them, so an app that keeps them in a debug source set keeps them out of its release graph.
 // The time-travel and weather examples intentionally demonstrate this tooling on every target.
 // `checkDebugGraph` fails on a dependency in the wrong direction; CI runs it next to `apiCheck`.
-val debugModules = setOf(":actron-timetravel", ":actron-timetravel-compose", ":actron-test", ":behaviour-review", ":weather", ":weather:debugTools", ":weather:androidApp", ":weather:desktopApp", ":weather:webApp")
+val debugModules = setOf(":actron-timetravel", ":actron-timetravel-compose", ":actron-test", ":behaviour-review", ":developer-replay", ":weather", ":weather:debugTools", ":weather:androidApp", ":weather:desktopApp", ":weather:webApp")
 // Collected once every project is evaluated, at configuration time, so the task's action holds
 // plain strings and the configuration cache can keep it.
 val debugGraphOffenders = mutableListOf<String>()

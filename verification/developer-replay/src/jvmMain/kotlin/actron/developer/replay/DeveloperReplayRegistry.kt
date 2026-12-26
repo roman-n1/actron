@@ -1,4 +1,4 @@
-package actron.timetravel
+package actron.developer.replay
 
 import actron.core.Action
 import actron.core.Event
@@ -7,6 +7,15 @@ import actron.statechart.machine.IgnoreReason
 import actron.statechart.machine.Machine
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineSnapshot
+import actron.timetravel.DecodedRecording
+import actron.timetravel.HistoryRecord
+import actron.timetravel.HistoryRecordingCodec
+import actron.timetravel.RECORDING_FORMAT_VERSION
+import actron.timetravel.RecordedStep
+import actron.timetravel.Recording
+import actron.timetravel.RecordingCodec
+import actron.timetravel.ReplaySession
+import actron.timetravel.ReplayVerification
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -18,12 +27,12 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /** Checkout-only adapter boundary: application code registers trusted pure definitions and projections. */
-internal data class ReplayDefinitionKey(
+data class ReplayDefinitionKey(
     val definition: String,
     val version: String,
 )
 
-internal data class ReplayAdmissionLimits(
+data class ReplayAdmissionLimits(
     val bytes: Int = 512 * 1024,
     val entries: Int = 512,
     val depth: Int = 64,
@@ -34,7 +43,7 @@ internal data class ReplayAdmissionLimits(
     }
 }
 
-internal enum class ReplayRejection {
+enum class ReplayRejection {
     NotRegularFile,
     Unreadable,
     TooLarge,
@@ -47,19 +56,19 @@ internal enum class ReplayRejection {
     ProjectionRejected,
 }
 
-internal enum class ReplayTraceOrigin {
+enum class ReplayTraceOrigin {
     InitialSnapshot,
     RetainedCheckpoint,
 }
 
-internal enum class RecordedOutcomeView {
+enum class RecordedOutcomeView {
     Handled,
     Ignored,
     IgnoredStale,
     Failed,
 }
 
-internal data class ReplayStepView(
+data class ReplayStepView(
     val position: Int,
     val time: String,
     val timeMillis: Long,
@@ -69,7 +78,33 @@ internal data class ReplayStepView(
     val after: JsonObject,
 )
 
-internal sealed interface ReplayCheckView {
+/** Safe semantic labels for the fields actually compared by ReplayComparison. */
+enum class ReplayDifferenceKind(
+    val code: String,
+) {
+    Outcome("outcome"),
+    IgnoreReason("ignore_reason"),
+    FailureType("failure_type"),
+    TimerDeadline("timer_deadline"),
+    Revision("revision"),
+    Configuration("configuration"),
+    Context("context"),
+    Activations("activations"),
+    RegisteredCommands("registered_commands"),
+    ScheduledTimers("scheduled_timers"),
+    Counters("counters"),
+    Transitions("transitions"),
+    Exited("exited"),
+    Entered("entered"),
+    CommandIntent("command_intent"),
+    CancelledScopes("cancelled_scopes"),
+    TimerScheduledIntent("timer_scheduled_intent"),
+    TimerCancelledIntent("timer_cancelled_intent"),
+    EffectIntent("effect_intent"),
+    Unclassified("unclassified"),
+}
+
+sealed interface ReplayCheckView {
     data class Matched(
         val count: Int,
     ) : ReplayCheckView
@@ -80,25 +115,28 @@ internal sealed interface ReplayCheckView {
         val actual: JsonObject,
         val recordedOutcome: RecordedOutcomeView,
         val actualOutcome: RecordedOutcomeView,
-    ) : ReplayCheckView
+        val categories: List<ReplayDifferenceKind>,
+    ) : ReplayCheckView {
+        val identicalProjection: Boolean get() = recorded == actual
+    }
 }
 
-internal data class NamedReplayCheck(
+data class NamedReplayCheck(
     val label: String,
     val result: ReplayCheckView,
 )
 
-internal data class HistoryGapView(
+data class HistoryGapView(
     val first: Long,
     val last: Long,
 )
 
-internal data class HistoryEntryView(
+data class HistoryEntryView(
     val sequence: Long,
     val display: JsonObject,
 )
 
-internal sealed interface DeveloperReplayAdmission {
+sealed interface DeveloperReplayAdmission {
     data class Typed(
         val key: ReplayDefinitionKey,
         val origin: ReplayTraceOrigin,
@@ -118,7 +156,7 @@ internal sealed interface DeveloperReplayAdmission {
     ) : DeveloperReplayAdmission
 }
 
-internal interface RegisteredTypedReplay {
+sealed interface RegisteredTypedReplay {
     val key: ReplayDefinitionKey
 
     fun inspect(
@@ -127,7 +165,7 @@ internal interface RegisteredTypedReplay {
     ): DeveloperReplayAdmission
 }
 
-internal interface RegisteredHistoryView {
+sealed interface RegisteredHistoryView {
     val schema: String
 
     fun inspect(
@@ -136,7 +174,7 @@ internal interface RegisteredHistoryView {
     ): DeveloperReplayAdmission
 }
 
-internal data class NamedReplayMachine<C : Any, A : Action, CMD : Any, E : Event>(
+data class NamedReplayMachine<C : Any, A : Action, CMD : Any, E : Event>(
     val label: String,
     val machine: Machine<C, A, CMD, E>,
 )
@@ -146,7 +184,7 @@ internal data class NamedReplayMachine<C : Any, A : Action, CMD : Any, E : Event
  * Store, clock, reflection, or arbitrary class loading is available here.
  * Every registered rule must obey Actron's pure-machine contract.
  */
-internal class TypedReplayRegistration<C : Any, A : Action, CMD : Any, E : Event>(
+class TypedReplayRegistration<C : Any, A : Action, CMD : Any, E : Event>(
     override val key: ReplayDefinitionKey,
     private val codec: RecordingCodec<C, A, CMD, E>,
     machines: List<NamedReplayMachine<C, A, CMD, E>>,
@@ -224,12 +262,13 @@ internal class TypedReplayRegistration<C : Any, A : Action, CMD : Any, E : Event
                     display(difference.actual.snapshot, limits),
                     difference.expected.outcomeView(),
                     difference.actual.outcome.outcomeView(),
+                    difference.differences.map(::differenceKind).distinct(),
                 )
             }
         }
 }
 
-internal class HistoryViewRegistration<S : Any>(
+class HistoryViewRegistration<S : Any>(
     private val codec: HistoryRecordingCodec<S>,
     private val project: (HistoryRecord<S>) -> JsonObject,
 ) : RegisteredHistoryView {
@@ -273,6 +312,39 @@ private fun boundedProjection(
         throw ProjectionRejected()
     }
 
+/**
+ * ReplayComparison owns which fields differ. Only recognize its exact diagnostic prefixes;
+ * never expose diagnostic values or guess from a redacted projection. A future unknown
+ * diagnostic remains an explicit unclassified difference until the mapping is reviewed.
+ */
+private val comparisonFields =
+    mapOf(
+        "outcome" to ReplayDifferenceKind.Outcome,
+        "ignore reason" to ReplayDifferenceKind.IgnoreReason,
+        "failure" to ReplayDifferenceKind.FailureType,
+        "revision" to ReplayDifferenceKind.Revision,
+        "configuration" to ReplayDifferenceKind.Configuration,
+        "context" to ReplayDifferenceKind.Context,
+        "activations" to ReplayDifferenceKind.Activations,
+        "registered commands" to ReplayDifferenceKind.RegisteredCommands,
+        "scheduled timers" to ReplayDifferenceKind.ScheduledTimers,
+        "counters" to ReplayDifferenceKind.Counters,
+        "transitions" to ReplayDifferenceKind.Transitions,
+        "exited" to ReplayDifferenceKind.Exited,
+        "entered" to ReplayDifferenceKind.Entered,
+        "commands" to ReplayDifferenceKind.CommandIntent,
+        "cancelled scopes" to ReplayDifferenceKind.CancelledScopes,
+        "timers scheduled" to ReplayDifferenceKind.TimerScheduledIntent,
+        "timers cancelled" to ReplayDifferenceKind.TimerCancelledIntent,
+        "effects" to ReplayDifferenceKind.EffectIntent,
+    )
+
+private fun differenceKind(diagnostic: String): ReplayDifferenceKind {
+    if (diagnostic.startsWith("timer ")) return ReplayDifferenceKind.TimerDeadline
+    val field = diagnostic.substringBefore(':')
+    return if (field in comparisonFields) comparisonFields.getValue(field) else ReplayDifferenceKind.Unclassified
+}
+
 private fun RecordedStep<*, *, *, *>.outcomeView(): RecordedOutcomeView =
     when (this) {
         is RecordedStep.Committed -> RecordedOutcomeView.Handled
@@ -305,7 +377,7 @@ private fun inputKind(input: MachineInput<*>): String =
  * Explicit developer registry. A transport adapter receives only a report, never a path,
  * codec, executable definition, or raw artifact. The path is selected locally by the owner.
  */
-internal class DeveloperReplayRegistry(
+class DeveloperReplayRegistry(
     typed: List<RegisteredTypedReplay>,
     history: List<RegisteredHistoryView>,
     private val limits: ReplayAdmissionLimits = ReplayAdmissionLimits(),

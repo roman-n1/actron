@@ -1,6 +1,10 @@
 """Adapter validation tests; actual Kotlin receipt and SDK witness are separate."""
 import copy
+import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from bug_source import BugReader
 
@@ -49,6 +53,40 @@ class BugSourceTest(unittest.TestCase):
         for action in (lambda: reader.verify(entry["session"]), lambda: reader.regression(entry["session"])):
             with self.assertRaises(ValueError):
                 action()
+
+    def test_owner_supplies_one_explicit_trusted_host_not_artifact_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            selected = Path(directory) / "recording.json"
+            selected.write_text("{}")
+            with patch("bug_source.subprocess.run") as launch:
+                with self.assertRaises(ValueError):
+                    BugReader.load("developer-test-cp", "-Xmx", selected)
+                launch.assert_not_called()
+                launch.return_value.stdout = json.dumps(typed()).encode()
+                reader = BugReader.load("developer-test-cp", "owner.AppReplayHost", selected)
+                self.assertEqual(reader.sessions()["sessions"][0]["definition"], "another-machine")
+                self.assertEqual(
+                    launch.call_args.args[0],
+                    ["java", "-cp", "developer-test-cp", "owner.AppReplayHost", str(selected)],
+                )
+
+    def test_semantic_categories_are_allowlisted_without_guessing_from_projection(self):
+        receipt = typed()
+        receipt["checks"] = [{
+            "label": "candidate", "status": "diverged", "position": 0,
+            "recorded": {"count": 1}, "actual": {"count": 1},
+            "recorded_outcome": "handled", "actual_outcome": "handled",
+            "categories": ["context"], "identical_projection": True,
+        }]
+        reader = BugReader(receipt)
+        category = reader.verify(reader.sessions()["sessions"][0]["session"])["checks"][0]
+        self.assertEqual(category["categories"], ["context"])
+        self.assertTrue(category["identical_projection"])
+        for update in ({"categories": ["private value"]}, {"identical_projection": False}):
+            invalid = copy.deepcopy(receipt)
+            invalid["checks"][0].update(update)
+            with self.assertRaises(ValueError):
+                BugReader(invalid)
 
     def test_inconsistent_reports_are_rejected(self):
         invalid = []

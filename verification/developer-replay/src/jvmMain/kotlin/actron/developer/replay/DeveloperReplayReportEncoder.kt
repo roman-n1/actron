@@ -1,12 +1,13 @@
-package actron.timetravel
+package actron.developer.replay
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Internal adapter receipt, not a new portable Recording or published wire format. */
-internal fun DeveloperReplayAdmission.toDeveloperReport(): JsonObject =
+fun DeveloperReplayAdmission.toDeveloperReport(): JsonObject =
     when (this) {
         is DeveloperReplayAdmission.Typed -> {
             buildJsonObject {
@@ -86,6 +87,8 @@ private fun NamedReplayCheck.toReport(): JsonObject =
                 put("actual", check.actual)
                 put("recorded_outcome", check.recordedOutcome.reportLabel())
                 put("actual_outcome", check.actualOutcome.reportLabel())
+                put("categories", JsonArray(check.categories.map { JsonPrimitive(it.code) }))
+                put("identical_projection", check.identicalProjection)
             }
         }
     }

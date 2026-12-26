@@ -29,6 +29,9 @@ class DeveloperWeatherPackagingTest {
                 "actron.example.weather.app.debug.LiveDisplayWindow",
                 "actron.example.weather.app.debug.OwnerApprovedMetadataAttachment",
                 "actron.example.weather.app.debug.McpCausalDecisionFixture",
+                "actron.example.weather.app.debug.WeatherDeveloperReplayHost",
+                "actron.example.weather.app.debug.WeatherDeveloperReplayExport",
+                "actron.developer.replay.DeveloperReplayRegistry",
             )
         for (name in namesToCheck) {
             Class.forName(name)

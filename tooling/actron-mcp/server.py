@@ -218,11 +218,12 @@ def main():
     parser.add_argument("receipt", nargs="?", type=Path)  # Existing closed-display invocation
     parser.add_argument("--bug-artifact", type=Path)
     parser.add_argument("--bug-classpath")
+    parser.add_argument("--bug-host-main")
     args = parser.parse_args()
     if args.receipt and (args.display_fixture or args.causal_fixture or args.live_socket):
         parser.error("Choose one observation source")
-    if bool(args.bug_artifact) != bool(args.bug_classpath):
-        parser.error("Select both the local bug artifact and developer test classpath")
+    if any((args.bug_artifact, args.bug_classpath, args.bug_host_main)) and not all((args.bug_artifact, args.bug_classpath, args.bug_host_main)):
+        parser.error("Select the local bug artifact, trusted JVM host main, and developer classpath together")
     if not any((args.receipt, args.display_fixture, args.causal_fixture, args.live_socket, args.bug_artifact)):
         parser.error("Select at least one source at launch")
 
@@ -230,7 +231,7 @@ def main():
     if args.bug_artifact:
         from bug_source import BugReader, register_bug_tools
         try:
-            bugs = BugReader.load(args.bug_classpath, args.bug_artifact)
+            bugs = BugReader.load(args.bug_classpath, args.bug_host_main, args.bug_artifact)
         except (OSError, ValueError):
             raise SystemExit("Cannot admit selected Actron bug artifact") from None
     try:

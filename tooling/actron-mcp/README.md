@@ -214,12 +214,13 @@ closed-display, `--live-socket` and `--causal-fixture` invocations still work.
 
 ```sh
 python tooling/actron-mcp/server.py --causal-fixture /owner/causal.json \
+  --bug-host-main owner.app.TrustedReplayHost \
   --bug-classpath /owner/developer-test-classpath \
   --bug-artifact /owner/recording.json
 ```
 
-The JVM fixture uses the generic developer-owned registry in the time-travel
-test source, exact definition/version admission, app-reviewed projections and
+The JVM fixture uses the generic developer-owned registry in the unpublished
+[developer replay toolkit](../../verification/developer-replay/README.md), exact definition/version admission, app-reviewed projections and
 actual pure `ReplaySession` verification. It sends a bounded internal report,
 not the raw typed artifact. No path, classpath, transport grant or command
 is accepted as a tool argument. Candidate checks report match/first divergence
@@ -231,9 +232,11 @@ tool is registered. Source is available only when a specific trusted fixture
 oracle provided it. This is checkout-only verification, not general-purpose
 production replay admission or automatic generation of correctness assertions.
 
-`./gradlew :actron-timetravel:verifyGeneratedSyntheticBugRegression --no-configuration-cache
+`./gradlew :developer-replay:verifyGeneratedSyntheticBugRegression --no-configuration-cache
 -PactronBugMcpPython=/path/to/venv/bin/python` runs the real Kotlin causal producer
 and typed recording exporter. The independent official MCP client calls both
 read-sides in one stdio session, verifies view-only denial in a separate
 selection, and saves the synthetic oracle source for compiled red/green
 verification. See [the fixture guide](../actron-bug-replay-mcp/README.md).
+
+For the reusable owner-run toolkit and actual CurrentWeather host, see [developer replay module](../../verification/developer-replay/README.md).
