@@ -8,12 +8,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class OfflineWeatherTypedExportUiTest {
@@ -55,9 +57,40 @@ class OfflineWeatherTypedExportUiTest {
                 runOnIdle { assertEquals(1, files.writes) }
                 onNodeWithText("Stop demo").performClick()
             }
-            val report = WeatherDeveloperReplayHost.inspect(arrayOf(file.toString())).toString()
-            assertTrue(report.contains("city-search") && report.contains("matched") && report.contains("Loading"))
-            assertFalse(report.contains("Success") || report.contains("Synthetic city") || report.contains("regression"))
+            val report = WeatherDeveloperReplayHost.inspect(arrayOf(file.toString()))
+            assertEquals("city-search", report.getValue("definition").jsonPrimitive.content)
+            assertEquals("19", report.getValue("version").jsonPrimitive.content)
+            val steps = report.getValue("steps").jsonArray
+            val last = steps.last().jsonObject
+            assertEquals(
+                "Loading",
+                last
+                    .getValue("after")
+                    .jsonObject
+                    .getValue("phase")
+                    .jsonPrimitive.content,
+            )
+            val check =
+                report
+                    .getValue("checks")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertEquals("city-search-app", check.getValue("label").jsonPrimitive.content)
+            val status = check.getValue("status").jsonPrimitive.content
+            if (status == "diverged") {
+                // Only owner-projected phases, stable comparison category codes and input/outcome
+                // labels; never the typed recording or private ReplayMismatch description.
+                val position = check.getValue("position").jsonPrimitive.content
+                val categories = check.getValue("categories").jsonArray
+                val recordedOutcome = check.getValue("recorded_outcome").jsonPrimitive.content
+                val actualOutcome = check.getValue("actual_outcome").jsonPrimitive.content
+                assertEquals("matched", status, "steps=${steps.size}, position=$position, categories=$categories, recorded=$recordedOutcome, actual=$actualOutcome")
+            }
+            assertEquals("matched", status)
+            assertEquals(steps.size.toString(), check.getValue("count").jsonPrimitive.content)
+            val projected = report.toString()
+            assertFalse(projected.contains("Success") || projected.contains("Synthetic city") || projected.contains("regression"))
         } finally {
             if (!keep) Files.deleteIfExists(file)
         }

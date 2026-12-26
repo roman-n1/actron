@@ -51,6 +51,17 @@ internal class PreparedTypedSearchExport(
 }
 
 /**
+ * A live demo owns a real monotonic clock and real execution dispatcher together. MachineStore's
+ * commands/timers inherit the owner scope, not the decision dispatcher. Do not mix an accelerated
+ * Compose UI test scheduler with the real clock. The parent Job still owns cancellation.
+ */
+internal fun liveOfflineCitySearchRun(
+    owner: CoroutineScope,
+    recordTyped: Boolean,
+    observers: List<DecisionObserver<CitySearchState, CitySearchAction, Unit, CitySearchEvent>> = emptyList(),
+): OfflineCitySearchRun = OfflineCitySearchRun(CoroutineScope(owner.coroutineContext + Dispatchers.Default), recordTyped, observers = observers)
+
+/**
  * Test-only offline Store owner shared by the existing desktop demo and its acceptance test.
  * Only an explicit QA start attaches the bounded raw typed recorder, before the first input.
  */

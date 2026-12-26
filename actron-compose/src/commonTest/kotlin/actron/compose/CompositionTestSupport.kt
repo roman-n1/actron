@@ -11,11 +11,20 @@ import androidx.compose.runtime.ComposeNode
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withRunningRecomposer
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
 
 internal suspend fun TestScope.withComposition(
     content: @Composable () -> Unit,
@@ -24,36 +33,92 @@ internal suspend fun TestScope.withComposition(
     withNodeComposition(TestNode(), content) { afterSetContent() }
 }
 
+/** Drives pending frames, or waits for a new frame request or a composition's committed SideEffect. */
+internal class CompositionFrames(
+    private val scheduler: TestCoroutineScheduler,
+) {
+    private val wakeups = Channel<Unit>(Channel.CONFLATED)
+    val clock = BroadcastFrameClock { wakeups.trySend(Unit) }
+    private var frameTimeNanos = 0L
+
+    fun close() {
+        wakeups.close()
+    }
+
+    suspend operator fun invoke() {
+        scheduler.runCurrent()
+        Snapshot.sendApplyNotifications()
+        frameTimeNanos += 16_000_000L
+        clock.sendFrame(frameTimeNanos)
+        scheduler.runCurrent()
+    }
+
+    /**
+     * A fixed number of frames cannot prove recomposition: another thread may be delivering
+     * the snapshot notifications. Await the test's committed SideEffect instead, driving only
+     * requested frames. The frame budget bounds a broken endlessly requesting composition;
+     * the real deadline also permits notifications from the platform outside the test scheduler.
+     */
+    suspend fun <T : Any> awaitApplied(
+        applied: Deferred<T>,
+        description: String,
+    ): T =
+        coroutineScope {
+            // Headless tests must also wake on state writes before a frame has been requested.
+            val writes = Snapshot.registerGlobalWriteObserver { wakeups.trySend(Unit) }
+            val deadline = async(Dispatchers.Default) { delay(5.seconds) }
+            var frames = 0
+            try {
+                while (!applied.isCompleted) {
+                    scheduler.runCurrent()
+                    Snapshot.sendApplyNotifications()
+                    scheduler.runCurrent()
+                    if (applied.isCompleted) break
+                    check(!deadline.isCompleted) { "Timed out awaiting $description after $frames requested frames" }
+                    if (clock.hasAwaiters) {
+                        check(frames < 32) { "Exceeded frame budget awaiting $description" }
+                        frames++
+                        invoke()
+                    } else {
+                        select<Unit> {
+                            applied.onAwait {}
+                            wakeups.onReceive {}
+                            deadline.onAwait { error("Timed out awaiting $description after $frames requested frames") }
+                        }
+                    }
+                }
+                applied.await()
+            } finally {
+                writes.dispose()
+                deadline.cancel()
+            }
+        }
+}
+
 internal suspend fun TestScope.withNodeComposition(
     root: TestNode,
     content: @Composable () -> Unit,
-    afterSetContent: suspend (pumpFrame: suspend () -> Unit) -> Unit = {},
+    afterSetContent: suspend (pumpFrame: CompositionFrames) -> Unit = {},
 ) {
-    val frameClock = BroadcastFrameClock()
-    var frameTimeNanos = 0L
+    val frames = CompositionFrames(testScheduler)
+    try {
+        withContext(frames.clock) {
+            withRunningRecomposer { recomposer ->
+                val composition = Composition(TestApplier(root), recomposer)
+                try {
+                    composition.setContent(content)
+                    repeat(2) { frames() }
 
-    suspend fun pumpFrame() {
-        testScheduler.runCurrent()
-        Snapshot.sendApplyNotifications()
-        frameTimeNanos += 16_000_000L
-        frameClock.sendFrame(frameTimeNanos)
-        testScheduler.runCurrent()
-    }
-
-    withContext(frameClock) {
-        withRunningRecomposer { recomposer ->
-            val composition = Composition(TestApplier(root), recomposer)
-            try {
-                composition.setContent(content)
-                repeat(2) { pumpFrame() }
-
-                afterSetContent(::pumpFrame)
-                repeat(2) { pumpFrame() }
-            } finally {
-                composition.dispose()
-                pumpFrame()
+                    afterSetContent(frames)
+                    repeat(2) { frames() }
+                } finally {
+                    composition.dispose()
+                    frames()
+                }
             }
         }
+    } finally {
+        frames.close()
     }
 }
 

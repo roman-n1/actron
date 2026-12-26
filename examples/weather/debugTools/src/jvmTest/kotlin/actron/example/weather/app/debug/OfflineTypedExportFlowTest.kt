@@ -7,10 +7,17 @@ import actron.example.weather.feature.cities.presentation.CitySearchEvent
 import actron.example.weather.feature.cities.presentation.CitySearchState
 import actron.statechart.machine.MachineClock
 import actron.timetravel.DecodedRecording
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -21,6 +28,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 /** Same real Store and selection/save controller as the supported desktop QA window. */
 private suspend fun TestScope.confirmSelectedLoading(file: Path) {
@@ -106,6 +114,78 @@ private suspend fun TestScope.confirmSelectedLoading(file: Path) {
 }
 
 class OfflineTypedExportFlowTest {
+    @Test
+    fun replayDistinguishesARealEarlyTimerFromAnAlignedVirtualClockEvenWhenBothShowLoading() =
+        runTest {
+            // A virtual scheduler can wake a timer without advancing another monotonic source.
+            // This models the accelerated UI scheduler without depending on wall-clock timing.
+            for (aligned in listOf(false, true)) {
+                val source = if (aligned) testScheduler.timeSource else TestTimeSource()
+                val run = OfflineCitySearchRun(backgroundScope, true, MachineClock.monotonic(source), coroutineContext)
+                val file: Path = Files.createTempFile("actron-qa-clock-", ".json")
+                try {
+                    run.start()
+                    runCurrent()
+                    run.runSyntheticSearch()
+                    advanceTimeBy(350.milliseconds)
+                    runCurrent()
+                    assertEquals(1, run.requests.value)
+                    val preview = run.prepareTypedExport()
+                    assertEquals("Loading", preview.phase)
+                    Files.write(file, preview.bytes())
+                    val report = WeatherDeveloperReplayHost.inspect(arrayOf(file.toString()))
+                    val check =
+                        report
+                            .getValue("checks")
+                            .jsonArray
+                            .single()
+                            .jsonObject
+                    if (aligned) {
+                        assertEquals("matched", check.getValue("status").jsonPrimitive.content)
+                        assertEquals("3", check.getValue("count").jsonPrimitive.content)
+                    } else {
+                        assertEquals("diverged", check.getValue("status").jsonPrimitive.content)
+                        assertEquals("2", check.getValue("position").jsonPrimitive.content)
+                        assertEquals("true", check.getValue("identical_projection").jsonPrimitive.content)
+                        assertEquals(listOf("timer_deadline"), check.getValue("categories").jsonArray.map { it.jsonPrimitive.content })
+                    }
+                } finally {
+                    run.close()
+                    Files.deleteIfExists(file)
+                }
+            }
+        }
+
+    @Test
+    fun actualDeveloperStoreKeepsLiveTimerAndClockTogetherUnderVirtualUiOwner() =
+        runTest {
+            val session = liveOfflineCitySearchRun(backgroundScope, recordTyped = true)
+            val file: Path = Files.createTempFile("actron-qa-live-clock-", ".json")
+            try {
+                session.start()
+                session.runSyntheticSearch()
+                // The caller can advance virtual time independently; the live demo waits for its
+                // actual repository request and never substitutes this clock for its own timer.
+                advanceTimeBy(1_000.milliseconds)
+                withContext(Dispatchers.Default) { withTimeout(5_000) { session.requests.first { it == 1 } } }
+                val selected = session.prepareTypedExport()
+                assertEquals("Loading", selected.phase)
+                Files.write(file, selected.bytes())
+                val check =
+                    WeatherDeveloperReplayHost
+                        .inspect(arrayOf(file.toString()))
+                        .getValue("checks")
+                        .jsonArray
+                        .single()
+                        .jsonObject
+                assertEquals("matched", check.getValue("status").jsonPrimitive.content)
+                assertEquals("3", check.getValue("count").jsonPrimitive.content)
+            } finally {
+                session.close()
+                Files.deleteIfExists(file)
+            }
+        }
+
     @Test
     fun explicitLocalSelectionFreezesRealStoreBytesAcrossLaterActivityAndCancelNeverWrites() =
         runTest {
