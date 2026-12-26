@@ -48,11 +48,12 @@ class StorePublicationCloseJvmTest {
         private val gate: EqualityGate,
     ) : State {
         override fun equals(other: Any?): Boolean {
-            if (other is GatedCounter && count == 0 && other.count == 1 && gate.armed.compareAndSet(true, false)) {
+            if (other !is GatedCounter) return false
+            if (count == 0 && other.count == 1 && gate.armed.compareAndSet(true, false)) {
                 gate.entered.countDown()
                 check(gate.release.await(10, TimeUnit.SECONDS))
             }
-            return other is GatedCounter && count == other.count
+            return count == other.count
         }
 
         override fun hashCode(): Int = count
