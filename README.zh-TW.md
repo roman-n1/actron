@@ -12,6 +12,19 @@
 
 畫面透過 `dispatch` 送出 Action，讀取 `snapshot.context`。狀態機決定下一步，Store 按接收順序處理 Action，提交狀態後再執行可暫停的操作。導覽、Repository 和相依性注入由 App 負責。
 
+## 面向 AI 程式開發代理的 MCP Inspector
+
+**檢查狀態機行為，找出第一個差異，並從記錄中重現錯誤。**
+開發者 MCP 伺服器將 Inspector 和型別化重播接入結構化、唯讀的工具：
+
+- 觀察經擁有者明確授權的執行中狀態機，檢查已提交的狀態與轉換、命令和計時器的因果關係及缺漏事件。
+- 匯入測試人員選定的型別化記錄，針對明確註冊的狀態機定義和版本逐步驗證。即使去識別化顯示相同，也能識別 context 或 effect 的差異類型。
+- 應用程式提供明確的正確性判準時，可取得可執行的迴歸測試；發現差異本身不代表哪種行為正確。
+
+從原始碼檢出後執行 `./gradlew :weather:debugTools:runOfflineWeatherInspector`，選擇 **Start QA typed recording**，用合成資料執行搜尋，預覽所選記錄並確認儲存到本機。[開發者重播指南](verification/developer-replay/README.md) 說明如何指定該檔案和註冊應用程式自己的狀態機；也可參閱 [MCP 伺服器設定和工具](tooling/actron-mcp/README.md)。
+
+這是僅限原始碼檢出、明確選擇啟用的開發工具，不是已發佈的執行階段相依套件。去識別化的唯讀歷史不能直接執行重播，原始型別化記錄應當作應用程式資料保護。不提供遠端操作或自動傳送能力。
+
 ## 安裝
 
 在 Gradle 的 `repositories` 區塊中加入 `mavenCentral()`，用 [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart) 上已發佈的版本替換版本佔位字串。所有 Actron 模組使用同一個版本。
