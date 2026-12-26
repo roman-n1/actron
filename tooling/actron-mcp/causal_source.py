@@ -210,11 +210,3 @@ def build_causal_server(receipt):
         return {"mode": "offline_synthetic_decisions"} | receipt.explain(decimal(sequence, maximum=receipt.through))
 
     return server
-
-
-def serve_causal(path):
-    try:
-        receipt = CausalReceipt.load(Path(path))
-    except (OSError, ValueError):
-        raise SystemExit("Cannot admit synthetic causal receipt") from None
-    build_causal_server(receipt).run(transport="stdio")
