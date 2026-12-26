@@ -159,3 +159,26 @@ jobs:
           name: weather-city-search-preview
           path: examples/weather/debugTools/build/city-search-preview/
           if-no-files-found: error
+      - name: Set up JDK 21 for PIT
+        if: matrix.target == 'jvmTest'
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Gate PIT mutations on changed JVM lines
+        if: matrix.target == 'jvmTest'
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$DIFF_BASE" ]]; then
+            python3 scripts/mutation_diff.py --base "$DIFF_BASE" --pilot
+          else
+            python3 scripts/mutation_diff.py --pilot
+          fi
+      - name: Upload PIT JVM mutation reports
+        if: always() && matrix.target == 'jvmTest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pitest-jvm-reports
+          path: '**/build/reports/pitest-diff/'
+          if-no-files-found: warn
