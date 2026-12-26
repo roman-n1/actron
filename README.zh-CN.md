@@ -12,6 +12,8 @@
 
 界面通过 `dispatch` 发送 Action，读取 `snapshot.context`。状态机决定下一步，Store 按接收顺序处理 Action，提交状态后再执行挂起操作。导航、数据仓库和依赖注入由应用负责。
 
+[从 MVI 到“时光机”：用 Actron 回放一次城市搜索（iT 邦幫忙，繁体中文）](https://ithelp.ithome.com.tw/articles/10425930)。文章以 Weather 为例，介绍如何忽略过期的搜索结果，以及如何在不重新发送请求的情况下回放界面状态。
+
 ## 安装
 
 在仓库配置中加入 `mavenCentral()`，用 [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart) 上已发布的版本替换占位符。所有 Actron 模块使用同一个版本。

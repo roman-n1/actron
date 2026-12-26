@@ -12,6 +12,8 @@
 
 畫面透過 `dispatch` 送出 Action，讀取 `snapshot.context`。狀態機決定下一步，Store 按接收順序處理 Action，提交狀態後再執行可暫停的操作。導覽、Repository 和相依性注入由 App 負責。
 
+[本來只想改一下 Kotlin 的 MVI Reducer，怎麼連時光機都做出來了？](https://ithelp.ithome.com.tw/articles/10425930) 這篇 iT 邦幫忙的文章以 Weather 的城市搜尋為例，示範如何略過過期的搜尋結果，以及如何在不重新發送請求的情況下回放畫面狀態。
+
 ## 安裝
 
 在 Gradle 的 `repositories` 區塊中加入 `mavenCentral()`，用 [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart) 上已發佈的版本替換版本佔位字串。所有 Actron 模組使用同一個版本。
