@@ -129,6 +129,19 @@ jobs:
             echo "Weather release contains debug tools" >&2
             exit 1
           fi
+      - name: Set up Python for the synthetic typed bug MCP verifier
+        if: matrix.target == 'jvmTest'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify typed bug import, replay, and generated regression through MCP
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        run: |
+          venv="$RUNNER_TEMP/actron-bug-mcp"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install -r tooling/actron-mcp/requirements.txt
+          ./gradlew :actron-timetravel:verifyGeneratedSyntheticBugRegression --no-configuration-cache -PactronBugMcpPython="$venv/bin/python" --console=plain
       - name: Smoke-test the offline Weather simulator
         if: matrix.target == 'jvmTest'
         shell: bash
