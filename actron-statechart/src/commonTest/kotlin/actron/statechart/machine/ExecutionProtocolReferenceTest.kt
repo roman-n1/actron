@@ -59,7 +59,7 @@ class ExecutionProtocolReferenceTest {
                 Mutant.DuplicateAck to listOf(Input.Request, Input.Result(1), Input.Acknowledge(1), Input.Acknowledge(1)),
                 Mutant.NoDelivery to listOf(Input.Request, Input.Result(1), Input.Subscribe),
             )
-        assertEquals(Mutant.entries.filter { it != Mutant.None }.toSet(), cases.keys)
+        assertEquals(Mutant.entries.filter { it != Mutant.Reference }.toSet(), cases.keys)
         for ((mutant, expected) in cases) {
             val failures = ExecutionProtocolReference.explore(mutant).failures
             assertTrue(failures.isNotEmpty(), mutant.toString())
@@ -169,24 +169,24 @@ class ExecutionProtocolReferenceTest {
                 when (input) {
                     Input.Request -> {
                         store.dispatch(Act.Request)
-                        Ack.None
+                        Ack.NotRequested
                     }
 
                     Input.Cancel -> {
                         store.dispatch(Act.Cancel)
-                        Ack.None
+                        Ack.NotRequested
                     }
 
                     is Input.Result -> {
                         // This is the actual public handler sink, even if its owner already left.
                         sinks.getValue(input.id).result(Act.Result(input.id))
-                        Ack.None
+                        Ack.NotRequested
                     }
 
                     is Input.Complete -> {
                         // Returning from the actual handler produces CommandCompleted.
                         finishes.getValue(input.id).complete(Unit)
-                        Ack.None
+                        Ack.NotRequested
                     }
 
                     Input.Subscribe -> {
@@ -199,13 +199,13 @@ class ExecutionProtocolReferenceTest {
                                     awaitCancellation()
                                 }
                             }
-                        Ack.None
+                        Ack.NotRequested
                     }
 
                     Input.Unsubscribe -> {
                         subscriptions.removeLast().cancel()
                         deliveries.clear()
-                        Ack.None
+                        Ack.NotRequested
                     }
 
                     is Input.Acknowledge -> {
@@ -218,7 +218,7 @@ class ExecutionProtocolReferenceTest {
                         subscriptions.forEach(Job::cancel)
                         subscriptions.clear()
                         deliveries.clear()
-                        Ack.None
+                        Ack.NotRequested
                     }
                 }
             test.runCurrent()

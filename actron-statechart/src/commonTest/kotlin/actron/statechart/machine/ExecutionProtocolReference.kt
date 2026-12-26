@@ -69,14 +69,14 @@ internal object ExecutionProtocolReference {
         data object Close : Input
     }
 
-    enum class Ack { None, Accepted, Rejected }
+    enum class Ack { NotRequested, Accepted, Rejected }
 
     data class Step(
         val state: State,
-        val ack: Ack = Ack.None,
+        val ack: Ack = Ack.NotRequested,
     )
 
-    enum class Mutant { None, StaleResult, PostCompletionResult, LateAfterClose, WrongCompletion, DropOnUnsubscribe, DropNewEffect, DuplicateAck, NoDelivery }
+    enum class Mutant { Reference, StaleResult, PostCompletionResult, LateAfterClose, WrongCompletion, DropOnUnsubscribe, DropNewEffect, DuplicateAck, NoDelivery }
 
     const val MAX_REQUESTS = 2
     const val MAX_SUBSCRIPTIONS = 2
@@ -113,12 +113,12 @@ internal object ExecutionProtocolReference {
     fun step(
         state: State,
         input: Input,
-        mutant: Mutant = Mutant.None,
+        mutant: Mutant = Mutant.Reference,
     ): Step {
         require(enabled(state, input))
         val lateMutation = mutant == Mutant.LateAfterClose && input is Input.Result
         if (state.closed && !lateMutation) {
-            return Step(state, if (input is Input.Acknowledge) Ack.Rejected else Ack.None)
+            return Step(state, if (input is Input.Acknowledge) Ack.Rejected else Ack.NotRequested)
         }
         if (input is Input.Acknowledge) return acknowledge(state, input.id, mutant)
         val next = move(state, input, mutant)
@@ -286,7 +286,7 @@ internal object ExecutionProtocolReference {
             if (input is Input.Acknowledge) {
                 val existed = !before.closed && before.effects.any { it.id == input.id }
                 if ((ack == Ack.Accepted) != existed) add("acknowledgement was not pending")
-            } else if (ack != Ack.None) {
+            } else if (ack != Ack.NotRequested) {
                 add("unexpected acknowledgement")
             }
         }
@@ -336,7 +336,7 @@ internal object ExecutionProtocolReference {
      * witness per state. Thus the first violating edge gives a shortest counterexample
      * (in alphabet order among equal lengths); discarded repeated states have identical futures.
      */
-    fun explore(mutant: Mutant = Mutant.None): Exploration {
+    fun explore(mutant: Mutant = Mutant.Reference): Exploration {
         val initial = State()
         val paths = mutableMapOf(initial to emptyList<Input>())
         val queue = ArrayDeque(listOf(initial))
