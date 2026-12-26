@@ -1,6 +1,7 @@
 # Actron engineering review standard
 
-Apply in addition to the upstream EGM feature-spec and implementation-readiness
+This is the domain standard for Actron EGM. When explicitly invoking the formal
+upstream EGM skills, use it alongside their feature-spec and implementation-readiness
 standards. The canonical rules are [AGENTS.md](../../../AGENTS.md); when a rule is
 not applicable, explain why. Use concrete failures and testable acceptance criteria,
 not slogans, line counts, or blanket claims of correctness.

@@ -22,10 +22,20 @@ Elephant for resolution, not edits.
 
 ## Configuration
 
-For the additional domain review, use upstream `egm-review-loop` with:
+For the autonomous Actron flow, dispatch this persona using the host's supported
+fresh-context reviewer capability, where available and authorized. Give it the
+active artifact or exact diff, the relevant portions of
+[engineering-standard.md](engineering-standard.md), explicit readable baseline
+files and the acceptance criteria. No inherited drafting transcript. Reviewers
+do not modify code or run a second development process. The Elephant evaluates
+evidence and owns resolution. For high-risk design comprehension, pass the
+self-contained artifact without additional rationale or baseline.
 
-- `TargetFile` / `ActiveScopeFiles`: the approved design section or reviewable
-  design artifact, as selected by the active EGM format.
+If the user explicitly requests the upstream `egm-review-loop`, use the
+supported custom review extension:
+
+- `TargetFile` / `ActiveScopeFiles`: the existing design document or reviewable
+  design section (explicit classic path, e.g. under `doc/internal/design/`).
 - `Reviewers`: the absolute path to this file (resolved inside this checkout).
 - `Standards`: map that reviewer path to the absolute path of
   [engineering-standard.md](engineering-standard.md). The upstream custom-path
@@ -35,5 +45,7 @@ For the additional domain review, use upstream `egm-review-loop` with:
   source or test). Pass only what is needed; no chat history. Keep upstream
   comprehension review separate with its own restricted context.
 
-Use the plugin's standard configuration confirmation and finding resolution.
-No plugin source patch, invented config key or custom format registration is needed.
+When invoking an upstream skill, retain its native configuration, review and
+approval gates. Do not modify the upstream plugin, override its triggers, or
+register a custom format. Actron's autonomous workflow is separate orchestration,
+not an attempt to silently skip those gates.

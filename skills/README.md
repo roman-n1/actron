@@ -16,14 +16,14 @@ so they can be reused across teams; agents can answer in the user's language.
 
 ## Developing Actron itself
 
-[actron-egm](actron-egm/SKILL.md) is the repository's development workflow, not an
-extra runtime skill for consumer apps. It routes small changes through EGM Lite
-and larger changes through design and fresh-context review, adds Actron's
-[engineering review standard](actron-egm/references/engineering-standard.md),
-and preserves the requirements in [AGENTS.md](../AGENTS.md).
-The [design index](../docs/designs/README.md) records new full EGM designs.
-Use the official [EGM plugin](https://egm.dev/) for your agent harness; this
-repository does not install or modify it globally.
+[actron-egm](actron-egm/SKILL.md) is the repository's autonomous EGM adaptation,
+not an extra runtime skill for consumer apps. It uses context-aware planning,
+independent risk-based review and evidence-driven resolution, with Actron's
+[engineering review standard](actron-egm/references/engineering-standard.md)
+and [AGENTS.md](../AGENTS.md). Use existing [designs and ADRs](../doc/internal/README.md)
+rather than maintaining a second specification system. The independently updated
+[upstream EGM plugin](https://egm.dev/) is optional for explicit formal reviews;
+this repository neither forks its skills nor installs it globally.
 
 ## Using the library skills
 
