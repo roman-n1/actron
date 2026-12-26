@@ -119,7 +119,7 @@ private inline fun withProtectedViewer(
     exercise: (ProtectedWeatherMcpReadSource) -> Unit,
 ) {
     val (server, client) = DisposableOfflineViewerIdentities.localPair()
-    val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+    val loopback = requireNotNull(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     val listener = server.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
     listener.use {
         listener.needClientAuth = true
