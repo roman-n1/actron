@@ -1,6 +1,7 @@
 package actron.statechart.machine
 
 import actron.core.Action
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -13,11 +14,14 @@ import kotlin.concurrent.Volatile
 internal class MachineStoreQueue<A : Action>(
     private val gate: MachineStoreGate,
     private val work: MachineStoreWork<A>,
+    private val owner: Job,
     private val handOff: (MachineStoreSubmission<A>) -> Unit,
 ) {
     @Volatile
-    var isClosed = false
-        private set
+    private var explicitlyClosed = false
+
+    // Owner cancellation closes admission even before the actor can run its cleanup.
+    val isClosed: Boolean get() = explicitlyClosed || !owner.isActive
     private var frozen = false
     private val held = ArrayDeque<MachineStoreSubmission<A>>()
     private val entering = ArrayDeque<MachineStoreSubmission<A>>()
@@ -57,7 +61,7 @@ internal class MachineStoreQueue<A : Action>(
     fun drain() {
         val elected =
             gate.locked {
-                if (draining || entering.isEmpty()) {
+                if (isClosed || draining || entering.isEmpty()) {
                     false
                 } else {
                     draining = true
@@ -68,7 +72,7 @@ internal class MachineStoreQueue<A : Action>(
         while (true) {
             val next: () -> Boolean =
                 gate.locked {
-                    if (entering.isEmpty()) {
+                    if (isClosed || entering.isEmpty()) {
                         draining = false
                         val done: () -> Boolean = { false }
                         done
@@ -104,6 +108,8 @@ internal class MachineStoreQueue<A : Action>(
 
     fun thaw() {
         gate.locked {
+            // A terminal owner has no future thaw; close releases the held reservations.
+            if (isClosed) return
             // Transfer held inputs before admitting any later offer.
             handoffs += held.size
             while (held.isNotEmpty()) entering += held.removeFirst()
@@ -115,8 +121,9 @@ internal class MachineStoreQueue<A : Action>(
     fun close(): Boolean {
         val discarded =
             gate.locked {
-                if (isClosed) return false
-                isClosed = true
+                // Admission may already be closed by owner cancellation; cleanup still happens once.
+                if (explicitlyClosed) return false
+                explicitlyClosed = true
                 val queued = held.toList() + entering.toList()
                 handoffs -= entering.size
                 held.clear()

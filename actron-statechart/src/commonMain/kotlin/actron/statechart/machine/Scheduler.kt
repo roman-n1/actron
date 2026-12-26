@@ -15,6 +15,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 /**
  * Carries out the intents of committed [Decision]s: runs commands through the [CommandHandler]
@@ -53,26 +54,46 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
     private var lastSnapshot: MachineSnapshot<C> = initial
     private val ending = mutableMapOf<CommandId, CommandRegistration<CMD>>()
 
+    // Completion may run before a dispatched coroutine ever enters its body.
+    @Volatile
+    private var actorEntered = false
+
     private val actor: Job =
         scope.launch {
+            actorEntered = true
             try {
                 for (message in messages) handle(message)
             } finally {
+                // No Apply can arrive after this actor has drained its final messages.
+                messages.close()
                 // Closed: the commands never started (queued in a lane, or of a decision the actor did
                 // not get to) and those running, cancelled with the scope, are told once.
                 val queued =
                     lanes.queued.values
                         .flatten()
-                        .map { it.id }
-                        .toMutableList()
-                while (true) {
-                    val message = messages.tryReceive().getOrNull() ?: break
-                    if (message is Message.Apply<*, *, *>) queued += message.decision.commands.map { it.id }
-                }
+                        .map { it.id } + Message.drainUnprocessed(messages)
                 val running = lanes.running.keys.toList()
                 if (queued.isNotEmpty() || running.isNotEmpty()) onClosed(queued, running)
             }
         }
+
+    /** Registered only after the Store has finished constructing its close path. */
+    fun onTermination(closeStore: () -> Unit) {
+        actor.invokeOnCompletion {
+            try {
+                if (!actorEntered) {
+                    // There was no actor finally and no lane could have started.
+                    messages.close()
+                    val queued = Message.drainUnprocessed(messages)
+                    if (queued.isNotEmpty()) onClosed(queued, emptyList())
+                }
+            } finally {
+                // Release buffered messages and shut down the Store even if notification failed.
+                messages.cancel()
+                closeStore()
+            }
+        }
+    }
 
     /**
      * Enqueues [decision]'s intents, made while processing [input]; returns at once. Safe to call
@@ -115,6 +136,17 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
     }
 
     private sealed interface Message {
+        companion object {
+            /** Call after closing the channel, when no actor can consume another message. */
+            fun drainUnprocessed(channel: Channel<Message>): List<CommandId> =
+                buildList {
+                    while (true) {
+                        val message = channel.tryReceive().getOrNull() ?: break
+                        if (message is Apply<*, *, *>) addAll(message.decision.commands.map { it.id })
+                    }
+                }
+        }
+
         class Resume<C : Any, CMD : Any>(
             val checkpoint: ExecutorCheckpoint<C, CMD>,
         ) : Message
@@ -225,6 +257,11 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
         recovering: Boolean = false,
     ) {
         val envelope = CommandEnvelope(registration.id, registration.command, registration.scope, registration.lane)
+
+        fun fail(error: Exception) {
+            feed(MachineInput.CommandFailed(registration.id, FailureDescriptor.of(error), clock.now()))
+            report(error)
+        }
         val job =
             scope.launch {
                 try {
@@ -235,22 +272,14 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
                     // The command's own cancellation ends it: its scope exited (the machine already dropped
                     // it), a newer command superseded it (the actor reported it), or the store closed. A
                     // CancellationException thrown while the job is active is a failure, as in core.
-                    if (currentCoroutineContext().isActive) fail(registration.id, e) else throw e
+                    if (currentCoroutineContext().isActive) fail(e) else throw e
                 } catch (e: Exception) {
-                    fail(registration.id, e)
+                    fail(e)
                 }
             }
         jobs[registration.id] = job
         // Runs also for a job cancelled before it started, which its body could not report.
         job.invokeOnCompletion { messages.trySend(Message.Finished(registration.id)) }
-    }
-
-    private fun fail(
-        command: CommandId,
-        error: Exception,
-    ) {
-        feed(MachineInput.CommandFailed(command, FailureDescriptor.of(error), clock.now()))
-        report(error)
     }
 
     private fun finished(id: CommandId) {

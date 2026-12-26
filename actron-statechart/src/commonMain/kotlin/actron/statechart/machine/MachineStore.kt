@@ -39,7 +39,8 @@ import kotlin.time.Duration
  *
  * All producers enter one ordered input queue per machine. Only machine decisions write
  * snapshots; handlers return actions, never state updates. Acceptance establishes order for
- * concurrent producers. Closing can discard pending inputs. Keep context deeply immutable.
+ * concurrent producers. Closing can discard pending inputs. Cancellation of the execution scope closes the
+ * Store too, without changing its decision dispatcher. Keep context deeply immutable.
  * Processing is sequential even on a dispatcher pool; physical thread confinement requires
  * Main or a dedicated single-thread dispatcher. UI collection has its own context.
  */
@@ -198,7 +199,7 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
 
     private val gate = MachineStoreGate()
     private val work = MachineStoreWork<A>(admission)
-    private val queue = MachineStoreQueue(gate, work, ::handOff)
+    private val queue = MachineStoreQueue(gate, work, lifetime.job, ::handOff)
 
     private var reportFailure: (Throwable) -> Unit = {}
 
@@ -308,6 +309,12 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
 
     private val idle = MachineStoreIdleWaiter(innerApi, queue, ::checkpointActive)
 
+    init {
+        // The scheduler may already be cancelled (even before construction). Register only
+        // once the inner Store and the entire close path are available.
+        scheduler.onTermination(::close)
+    }
+
     private inline fun observe(call: (DecisionObserver<C, A, CMD, E>) -> Unit) {
         for (observer in observers) {
             try {
@@ -364,7 +371,9 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
 
     override val currentState: MachineSnapshot<C> get() = inner.currentState
 
-    override fun start() = inner.start()
+    override fun start() {
+        if (!closed) inner.start()
+    }
 
     override fun dispatch(action: A) {
         admit(action)
@@ -401,7 +410,10 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
 
     // --- StoreInternalApi: what actron-test's extensions speak ---
 
-    override suspend fun startAndAwait() = innerApi.startAndAwait()
+    override suspend fun startAndAwait() {
+        innerApi.awaitIdle(Duration.ZERO)
+        if (!closed) innerApi.startAndAwait()
+    }
 
     /**
      * Admits [action] like [dispatch] and waits until the machine decided it: the commit and the
@@ -503,7 +515,10 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
         deliver(message, action as A)
     }
 
-    override suspend fun checkpoint(): ExecutorCheckpoint<C, CMD> = scheduler.checkpoint()
+    override suspend fun checkpoint(): ExecutorCheckpoint<C, CMD> {
+        check(!closed) { "[Actron] The MachineStore is closed; no checkpoint" }
+        return scheduler.checkpoint()
+    }
 
     private fun enqueue(input: MachineInput<A>) = queue.enqueue(input)
 
