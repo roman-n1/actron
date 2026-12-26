@@ -63,6 +63,8 @@ Experimental examples have separate evidence and limits:
   an ARM64 emulator receipt, not a released Aurora artifact.
 - [OpenHarmony native host](../../verification/native-host/README.md#openharmony-runtime-receipt-2026-12-24):
   signed ArkUI HAP on OpenHarmony ARM64, distinct from Huawei HarmonyOS NEXT and Tencent Compose.
+- [Tencent Compose / Skiko text-shaping witness](../../verification/compose-ports/harmony/skiko-compatibility.md):
+  opt-in verified OpenHarmony native text paths, not a released Huawei target.
 - [Qt inspector](../../verification/qt-inspector/README.md): consult the verification
   scope separately; a host test or shared selection model is not a Qt/Aurora runtime acceptance.
 
