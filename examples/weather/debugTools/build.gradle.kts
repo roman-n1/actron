@@ -201,21 +201,22 @@ tasks.register<JavaExec>("exportMcpCausalDecisionFixture") {
 }
 
 val currentWeatherReplayArtifact = layout.buildDirectory.file("weather-mcp-fixture/current-weather-replay.json")
-tasks.register<JavaExec>("exportCurrentWeatherReplay") {
-    group = "verification"
-    description = "Export actual CurrentWeather typed Store recording from the developer test host"
-    dependsOn("jvmTestClasses")
-    classpath(usbInspectorTestClasses.map { it.classpath })
-    mainClass.set("actron.example.weather.app.debug.WeatherDeveloperReplayExport")
-    outputs.file(currentWeatherReplayArtifact)
-    args(currentWeatherReplayArtifact.get().asFile.absolutePath)
-    doFirst {
-        currentWeatherReplayArtifact
-            .get()
-            .asFile.parentFile
-            .mkdirs()
+val exportCurrentWeatherReplay =
+    tasks.register<JavaExec>("exportCurrentWeatherReplay") {
+        group = "verification"
+        description = "Export actual CurrentWeather typed Store recording from the developer test host"
+        dependsOn("jvmTestClasses")
+        classpath(usbInspectorTestClasses.map { it.classpath })
+        mainClass.set("actron.example.weather.app.debug.WeatherDeveloperReplayExport")
+        outputs.file(currentWeatherReplayArtifact)
+        args(currentWeatherReplayArtifact.get().asFile.absolutePath)
+        doFirst {
+            currentWeatherReplayArtifact
+                .get()
+                .asFile.parentFile
+                .mkdirs()
+        }
     }
-}
 
 tasks.register<Exec>("verifyCurrentWeatherReplayMcp") {
     group = "verification"
@@ -231,6 +232,12 @@ tasks.register<Exec>("verifyCurrentWeatherReplayMcp") {
             usbInspectorTestClasses.get().classpath.asPath,
             "--artifact",
             currentWeatherReplayArtifact.get().asFile.absolutePath,
+            "--java-executable",
+            exportCurrentWeatherReplay
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
         )
     }
 }

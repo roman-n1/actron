@@ -240,3 +240,16 @@ selection, and saves the synthetic oracle source for compiled red/green
 verification. See [the fixture guide](../actron-bug-replay-mcp/README.md).
 
 For the reusable owner-run toolkit and actual CurrentWeather host, see [developer replay module](../../verification/developer-replay/README.md).
+
+
+For a selected developer bug artifact, the owner may optionally specify
+`--bug-java /absolute/path/to/jdk/bin/java` at server startup alongside the
+trusted host main and classpath. The Weather Gradle verifier uses the exact Java
+launcher of its export task rather than relying on a subprocess PATH. It first
+checks artifact admission through that host using the official SDK's inherited
+environment; then independently opens the MCP stdio session with the same
+launcher. A failure reports a fixed diagnostic stage (for example
+`host_classpath_or_linkage`, `host_jvm_version`, `host_registry_rejected`,
+`host_report_schema`, or `host_nonzero_exit`), not JVM stderr, the selected
+path, the classpath or recording contents. The launcher cannot be supplied by
+a tool or recording, and the original bare `java` startup remains supported.
