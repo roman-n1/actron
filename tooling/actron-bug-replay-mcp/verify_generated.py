@@ -31,7 +31,7 @@ def verify(args):
         raise RuntimeError("Generated regression did not compile")
     test_command = [
         "-cp", os.pathsep.join((str(generated_jar), args.classpath)),
-        "org.junit.runner.JUnitCore", "actron.timetravel.GeneratedSyntheticBugRegressionTest",
+        "org.junit.runner.JUnitCore", "actron.developer.replay.GeneratedSyntheticBugRegressionTest",
     ]
     green = run(["java", *test_command])
     if green.returncode != 0 or "OK (1 test)" not in green.stdout:
@@ -39,7 +39,7 @@ def verify(args):
     red = run(["java", "-Dactron.syntheticBug=true", *test_command])
     if (
         red.returncode != 1
-        or "recordedAnswerMustBeRetained(actron.timetravel.GeneratedSyntheticBugRegressionTest)" not in red.stdout
+        or "recordedAnswerMustBeRetained(actron.developer.replay.GeneratedSyntheticBugRegressionTest)" not in red.stdout
         or "expected:<[dogs]> but was:<[]>" not in red.stdout
         or "Tests run: 1,  Failures: 1" not in red.stdout
     ):

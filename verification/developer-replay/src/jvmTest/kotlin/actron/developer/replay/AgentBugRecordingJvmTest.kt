@@ -1,6 +1,6 @@
 @file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 
-package actron.timetravel
+package actron.developer.replay
 
 import actron.core.Action
 import actron.core.Event
@@ -23,6 +23,18 @@ import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineSnapshot
 import actron.statechart.machine.MachineStore
 import actron.statechart.test.VirtualMachineClock
+import actron.timetravel.DecodedRecording
+import actron.timetravel.HistoryDetails
+import actron.timetravel.HistoryRecordingCodec
+import actron.timetravel.HistoryTimeline
+import actron.timetravel.MachineRecorder
+import actron.timetravel.RecordedStep
+import actron.timetravel.Recording
+import actron.timetravel.RecordingCodec
+import actron.timetravel.ReplaySession
+import actron.timetravel.ReplayStep
+import actron.timetravel.recordInputs
+import actron.timetravel.recording
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -219,7 +231,7 @@ class AgentBugRecordingJvmTest {
             }
         }
 
-    private fun inspectSelected(file: Path): JsonObject {
+    internal fun inspectSelected(file: Path): JsonObject {
         val admitted = mutableListOf<Recording<Context, Input, Fetch, Shown>>()
         val registration =
             TypedReplayRegistration(
@@ -273,6 +285,28 @@ class AgentBugRecordingJvmTest {
         Files.write(file, historyCodec.encode(history.recording("synthetic-display/1", { it })))
     }
 
+    internal fun inspectMasked(file: Path): JsonObject {
+        val registration =
+            TypedReplayRegistration(
+                ReplayDefinitionKey("synthetic-search", "1"),
+                codec,
+                listOf(NamedReplayMachine("recorded", machine(loseItems = true)), NamedReplayMachine("candidate", machine())),
+                { snapshot ->
+                    buildJsonObject {
+                        put(
+                            "active",
+                            JsonArray(
+                                snapshot.configuration.active
+                                    .map { JsonPrimitive(it.value) }
+                                    .sortedBy { it.content },
+                            ),
+                        )
+                    }
+                },
+            )
+        return DeveloperReplayRegistry(listOf(registration), emptyList()).inspectSelected(file).toDeveloperReport()
+    }
+
     private fun generatedRegression(
         recording: Recording<Context, Input, Fetch, Shown>,
         position: Int,
@@ -280,7 +314,7 @@ class AgentBugRecordingJvmTest {
         val encoded: String = Base64.getEncoder().encodeToString(codec.encode(recording).encodeToByteArray())
         require(encoded.length <= 32_768)
         return buildString {
-            appendLine("package actron.timetravel")
+            appendLine("package actron.developer.replay")
             appendLine("import kotlin.test.Test")
             appendLine("class GeneratedSyntheticBugRegressionTest {")
             appendLine("    @Test fun recordedAnswerMustBeRetained() {")
@@ -408,5 +442,23 @@ class AgentBugRecordingJvmTest {
         } finally {
             Files.deleteIfExists(file)
         }
+    }
+}
+
+/** Explicit trusted test-host entrypoint: the server supplies only the owner-selected artifact. */
+object SyntheticReplayHost {
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val file: Path = Path.of(args.single())
+        println(AgentBugRecordingJvmTest().inspectSelected(file))
+    }
+}
+
+/** Same actual typed fixture, deliberately more restrictive app-owned projection and no source oracle. */
+object MaskedSyntheticReplayHost {
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val file: Path = Path.of(args.single())
+        println(AgentBugRecordingJvmTest().inspectMasked(file))
     }
 }

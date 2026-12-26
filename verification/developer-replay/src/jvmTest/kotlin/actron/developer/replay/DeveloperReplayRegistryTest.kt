@@ -1,4 +1,4 @@
-package actron.timetravel
+package actron.developer.replay
 
 import actron.core.Action
 import actron.core.Event
@@ -13,6 +13,13 @@ import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.Machine
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineTime
+import actron.timetravel.HistoryDetails
+import actron.timetravel.HistoryRecordingCodec
+import actron.timetravel.HistoryTimeline
+import actron.timetravel.Recording
+import actron.timetravel.RecordingCodec
+import actron.timetravel.recordInputs
+import actron.timetravel.recording
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.buildJsonObject
@@ -43,6 +50,7 @@ class DeveloperReplayRegistryTest {
     data object Done : Event
 
     private val secret = "private-fixture-payload"
+    private val latchSecret = "SECRET1"
     private val counterKey = ReplayDefinitionKey("counter-fixture", "1")
     private val latchKey = ReplayDefinitionKey("latch-fixture", "2")
     private val countCodec = RecordingCodec(Int.serializer(), Add.serializer(), Unit.serializer(), Done.serializer())
@@ -51,12 +59,14 @@ class DeveloperReplayRegistryTest {
 
     private fun counter(
         delta: Int = 0,
+        emitEffect: Boolean = false,
         version: String = counterKey.version,
     ): Machine<Int, Add, Unit, Done> {
         val count = StateId("Count")
         val chart = StateChartDefinition(count, listOf(AtomicState(count)), listOf(Transition(count, count, ActionMatcher.of<Add>("Add"), effect = EffectKey("add"))))
         return Machine(DefinitionId(counterKey.definition), DefinitionVersion(version), chart) {
             effect("add") { context, action -> context + (action as Add).count + delta }
+            if (emitEffect) onEnter(count) { event(Done) }
         }
     }
 
@@ -65,7 +75,7 @@ class DeveloperReplayRegistryTest {
         val ready = StateId("Ready")
         val chart = StateChartDefinition(waiting, listOf(AtomicState(waiting), AtomicState(ready)), listOf(Transition(waiting, ready, ActionMatcher.of<Switch>("Switch"), effect = EffectKey("retain"))))
         return Machine(DefinitionId(latchKey.definition), DefinitionVersion(latchKey.version), chart) {
-            effect("retain") { context, action -> if (retainsValue) (action as Switch).privateValue else context }
+            effect("retain") { _, action -> if (retainsValue) (action as Switch).privateValue else "SECRET2" }
         }
     }
 
@@ -81,7 +91,7 @@ class DeveloperReplayRegistryTest {
         val original = latch()
         return original.recordInputs(
             original.initialSnapshot("initial"),
-            listOf(MachineInput.Start(MachineTime.Zero), MachineInput.Dispatch(Switch(secret), MachineTime(5.milliseconds))),
+            listOf(MachineInput.Start(MachineTime.Zero), MachineInput.Dispatch(Switch(latchSecret), MachineTime(5.milliseconds))),
         )
     }
 
@@ -89,7 +99,11 @@ class DeveloperReplayRegistryTest {
         TypedReplayRegistration(
             counterKey,
             countCodec,
-            listOf(NamedReplayMachine("recorded", counter()), NamedReplayMachine("alternate", counter(delta = 1))),
+            listOf(
+                NamedReplayMachine("recorded", counter()),
+                NamedReplayMachine("alternate", counter(delta = 1)),
+                NamedReplayMachine("extra-effect", counter(emitEffect = true)),
+            ),
             { snapshot -> buildJsonObject { put("count", snapshot.context) } },
         )
 
@@ -131,10 +145,14 @@ class DeveloperReplayRegistryTest {
             assertEquals(2, typed.steps.size)
             assertEquals(12L, typed.steps.last().timeMillis)
             assertEquals(ReplayCheckView.Matched(2), typed.checks.first().result)
-            val delta = assertIs<ReplayCheckView.Diverged>(typed.checks.last().result)
+            val delta = assertIs<ReplayCheckView.Diverged>(typed.checks[1].result)
             assertEquals(1, delta.position)
             assertEquals(buildJsonObject { put("count", 2) }, delta.recorded)
             assertEquals(buildJsonObject { put("count", 3) }, delta.actual)
+            val effect = assertIs<ReplayCheckView.Diverged>(typed.checks[2].result)
+            assertEquals(0, effect.position)
+            assertTrue(effect.identicalProjection)
+            assertTrue(ReplayDifferenceKind.EffectIntent in effect.categories)
             assertFalse(typed.toString().contains(secret))
         }
         withArtifact(latchCodec.encode(latchRecording()).encodeToByteArray()) { file ->
@@ -143,9 +161,13 @@ class DeveloperReplayRegistryTest {
             assertEquals(ReplayCheckView.Matched(2), typed.checks.first().result)
             val delta = assertIs<ReplayCheckView.Diverged>(typed.checks.last().result)
             assertEquals(1, delta.position)
-            assertEquals(buildJsonObject { put("length", secret.length) }, delta.recorded)
-            assertEquals(buildJsonObject { put("length", "initial".length) }, delta.actual)
-            assertEquals(buildJsonObject { put("length", secret.length) }, typed.steps.last().after)
+            assertEquals(buildJsonObject { put("length", latchSecret.length) }, delta.recorded)
+            assertEquals(buildJsonObject { put("length", latchSecret.length) }, delta.actual)
+            assertTrue(delta.identicalProjection)
+            assertEquals(listOf(ReplayDifferenceKind.Context), delta.categories)
+            assertFalse(typed.toString().contains(latchSecret))
+            assertFalse(typed.toString().contains("SECRET2"))
+            assertEquals(buildJsonObject { put("length", latchSecret.length) }, typed.steps.last().after)
             assertFalse(typed.toString().contains(secret))
         }
     }

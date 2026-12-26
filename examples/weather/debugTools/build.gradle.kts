@@ -78,6 +78,7 @@ kotlin {
             kotlin.srcDir("src/observationDemoJvmTest/kotlin")
         }
         jvmTest.dependencies {
+            implementation(project(":developer-replay"))
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
             implementation(libs.compose.uiTest)
@@ -197,4 +198,60 @@ tasks.register<JavaExec>("exportMcpCausalDecisionFixture") {
     val receipt = layout.buildDirectory.file("weather-mcp-fixture/causal.json")
     outputs.file(receipt)
     args(receipt.get().asFile.absolutePath)
+}
+
+val currentWeatherReplayArtifact = layout.buildDirectory.file("weather-mcp-fixture/current-weather-replay.json")
+val exportCurrentWeatherReplay =
+    tasks.register<JavaExec>("exportCurrentWeatherReplay") {
+        group = "verification"
+        description = "Export actual CurrentWeather typed Store recording from the developer test host"
+        dependsOn("jvmTestClasses")
+        classpath(usbInspectorTestClasses.map { it.classpath })
+        mainClass.set("actron.example.weather.app.debug.WeatherDeveloperReplayExport")
+        outputs.file(currentWeatherReplayArtifact)
+        args(currentWeatherReplayArtifact.get().asFile.absolutePath)
+        doFirst {
+            currentWeatherReplayArtifact
+                .get()
+                .asFile.parentFile
+                .mkdirs()
+        }
+    }
+
+tasks.register<Exec>("verifyCurrentWeatherReplayMcp") {
+    group = "verification"
+    description = "Verify real app-owned definition with the opt-in developer replay toolkit through MCP"
+    dependsOn("exportCurrentWeatherReplay")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val python = providers.gradleProperty("actronBugMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_weather_replay.py").absolutePath,
+            "--classpath",
+            usbInspectorTestClasses.get().classpath.asPath,
+            "--artifact",
+            currentWeatherReplayArtifact.get().asFile.absolutePath,
+            "--java-executable",
+            exportCurrentWeatherReplay
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
+        )
+    }
+}
+
+tasks.register("writeCurrentWeatherReplayHostClasspath") {
+    group = "verification"
+    description = "Write the developer-only JVM host classpath for explicit local MCP configuration"
+    dependsOn("jvmTestClasses")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val output = layout.buildDirectory.file("weather-mcp-fixture/current-weather-host-classpath.txt")
+    outputs.file(output)
+    doLast {
+        val file = output.get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(usbInspectorTestClasses.get().classpath.asPath)
+    }
 }

@@ -1,8 +1,14 @@
 """Adapter validation tests; actual Kotlin receipt and SDK witness are separate."""
 import copy
+import json
+import os
+import subprocess
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from bug_source import BugReader
+from bug_source import BugAdmissionError, BugReader
 
 
 def typed():
@@ -49,6 +55,87 @@ class BugSourceTest(unittest.TestCase):
         for action in (lambda: reader.verify(entry["session"]), lambda: reader.regression(entry["session"])):
             with self.assertRaises(ValueError):
                 action()
+
+    def test_owner_supplies_one_explicit_trusted_host_not_artifact_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            selected = Path(directory) / "recording.json"
+            selected.write_text("{}")
+            with patch("bug_source.subprocess.run") as launch:
+                with self.assertRaises(ValueError):
+                    BugReader.load("developer-test-cp", "-Xmx", selected)
+                launch.assert_not_called()
+                launch.return_value.stdout = json.dumps(typed()).encode()
+                reader = BugReader.load("developer-test-cp", "owner.AppReplayHost", selected)
+                self.assertEqual(reader.sessions()["sessions"][0]["definition"], "another-machine")
+                self.assertEqual(
+                    launch.call_args.args[0],
+                    ["java", "-cp", "developer-test-cp", "owner.AppReplayHost", str(selected)],
+                )
+
+    def test_explicit_java_launcher_and_sdk_environment_are_forwarded_only_at_startup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            selected = Path(directory) / "recording.json"
+            selected.write_text("{}")
+            java = Path(directory) / ("java.exe" if os.name == "nt" else "java")
+            java.touch()
+            java.chmod(0o700)
+            with patch("bug_source.subprocess.run") as launch:
+                launch.return_value.stdout = json.dumps(typed()).encode()
+                env = {"PATH": "trusted-startup-path"}
+                BugReader.load("developer-test-cp", "owner.AppReplayHost", selected, java_executable=java, env=env)
+                self.assertEqual(launch.call_args.args[0], [str(java), "-cp", "developer-test-cp", "owner.AppReplayHost", str(selected)])
+                self.assertEqual(launch.call_args.kwargs["env"], env)
+
+    def test_safe_failure_stage_does_not_echo_private_host_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            selected = Path(directory) / "recording.json"
+            selected.write_text("{}")
+            with patch("bug_source.subprocess.run") as launch:
+                command = ["java", "PRIVATE-CLASSPATH"]
+                failures = (
+                    (subprocess.CalledProcessError(1, command, stderr=b"Error: Could not find or load main class PRIVATE"), "host_classpath_or_linkage"),
+                    (subprocess.CalledProcessError(1, command, stderr=b"UnsupportedClassVersionError: PRIVATE"), "host_jvm_version"),
+                    (subprocess.CalledProcessError(7, command, stderr=b"PRIVATE"), "host_nonzero_exit"),
+                    (subprocess.CalledProcessError(1, command, stderr=b"Selected artifact not admitted: PRIVATE"), "host_registry_rejected"),
+                    (subprocess.TimeoutExpired(command, 30), "host_timeout"),
+                    (FileNotFoundError("PRIVATE"), "host_launch_failed"),
+                )
+                for failure, code in failures:
+                    launch.side_effect = failure
+                    with self.assertRaises(BugAdmissionError) as caught:
+                        BugReader.load("developer-test-cp", "owner.AppReplayHost", selected)
+                    self.assertEqual(caught.exception.code, code)
+                    self.assertNotIn("PRIVATE", str(caught.exception))
+                launch.side_effect = None
+                for raw, code in (
+                    (b"", "host_empty_report"),
+                    (b"too much" * 100000, "host_report_too_large"),
+                    (b"PRIVATE invalid json", "host_report_json"),
+                    (b'{"private":"PRIVATE"}', "host_report_schema"),
+                ):
+                    launch.return_value.stdout = raw
+                    with self.assertRaises(BugAdmissionError) as caught:
+                        BugReader.load("developer-test-cp", "owner.AppReplayHost", selected)
+                    self.assertEqual(caught.exception.code, code)
+                    self.assertNotIn("PRIVATE", str(caught.exception))
+
+    def test_semantic_categories_are_allowlisted_without_guessing_from_projection(self):
+        receipt = typed()
+        receipt["checks"] = [{
+            "label": "candidate", "status": "diverged", "position": 0,
+            "recorded": {"count": 1}, "actual": {"count": 1},
+            "recorded_outcome": "handled", "actual_outcome": "handled",
+            "categories": ["context"], "identical_projection": True,
+        }]
+        reader = BugReader(receipt)
+        category = reader.verify(reader.sessions()["sessions"][0]["session"])["checks"][0]
+        self.assertEqual(category["categories"], ["context"])
+        self.assertTrue(category["identical_projection"])
+        for update in ({"categories": ["private value"]}, {"identical_projection": False}):
+            invalid = copy.deepcopy(receipt)
+            invalid["checks"][0].update(update)
+            with self.assertRaises(ValueError):
+                BugReader(invalid)
 
     def test_inconsistent_reports_are_rejected(self):
         invalid = []
