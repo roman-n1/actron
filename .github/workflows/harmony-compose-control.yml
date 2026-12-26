@@ -1,0 +1,40 @@
+name: HarmonyOS ovCompose preparation
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/harmony-compose-control.yml'
+      - 'verification/compose-ports/harmony/**'
+
+permissions:
+  contents: read
+
+jobs:
+  harmony-compose-prepare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-harmony-ovcompose-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test build preflight and pinned host preparation (no SDK)
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture=verification/compose-ports/harmony
+          python3 -B -m unittest discover -s "$fixture" -v
+          work="$RUNNER_TEMP/ovcompose"
+          mkdir -p "$work"
+          if env -u OHOS_SDK_HOME python3 -B "$fixture/build_ovcompose.py" --check-sdk > "$work/preflight.log" 2>&1; then
+            echo "Missing OpenHarmony SDK should fail preflight" >&2
+            exit 1
+          fi
+          grep -F 'set OHOS_SDK_HOME' "$work/preflight.log"
+          git clone -q --no-checkout https://github.com/Tencent-TDS/ovCompose-sample.git "$work/vendor"
+          git -C "$work/vendor" checkout -q --detach ee4cb678ebb663cc7b2a79a520ec6a9a5c830c93
+          python3 -B "$fixture/prepare_ovcompose.py" --vendor "$work/vendor" --output "$work/control" --mode counter --ohos-only
+          test ! -e "$work/control/harmonyApp/entry/libs/arm64-v8a/libkn.so"
+          test -z "$(git -C "$work/vendor" status --porcelain)"
+          git -C "$work/control" diff --check
+          echo 'Preparation verified. No native ELF, HAP, or device run was tested.'
