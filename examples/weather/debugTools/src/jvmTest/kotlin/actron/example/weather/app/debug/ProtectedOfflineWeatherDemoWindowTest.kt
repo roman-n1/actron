@@ -17,6 +17,8 @@ class ProtectedOfflineWeatherDemoWindowTest {
         runComposeUiTest {
             setContent { MaterialTheme { ProtectedOfflineWeatherDemoWindow() } }
             onNodeWithText("Start protected demo").performClick()
+            onNodeWithText("Start QA typed recording").assertDoesNotExist()
+            onNodeWithText("Preview typed recording").assertDoesNotExist()
             onNodeWithText("Request protected viewer").performClick()
             waitUntil(timeoutMillis = 45_000) {
                 onAllNodesWithText("Allow protected viewer").fetchSemanticsNodes().isNotEmpty()

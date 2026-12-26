@@ -248,3 +248,41 @@ tasks.register("writeCurrentWeatherReplayHostClasspath") {
         file.writeText(usbInspectorTestClasses.get().classpath.asPath)
     }
 }
+
+val qaTypedExportReceipt = layout.buildDirectory.file("weather-mcp-fixture/qa-selected-typed-recording.json")
+tasks.register<Test>("qaTypedExportUiTest") {
+    group = "verification"
+    description = "Click the desktop QA opt-in/preview/confirm flow and retain its exact chosen synthetic file"
+    dependsOn("jvmTestClasses")
+    notCompatibleWithConfigurationCache("Developer-only UI test runtime")
+    testClassesDirs = usbInspectorTestClasses.get().testClassesDirs
+    classpath = usbInspectorTestClasses.get().classpath
+    useJUnit()
+    filter { includeTestsMatching("actron.example.weather.app.debug.OfflineWeatherTypedExportUiTest") }
+    systemProperty("actron.weather.qaTypedExportReceipt", qaTypedExportReceipt.get().asFile.absolutePath)
+    outputs.file(qaTypedExportReceipt)
+    outputs.upToDateWhen { false }
+    doFirst {
+        val file = qaTypedExportReceipt.get().asFile
+        file.parentFile.mkdirs()
+        file.delete()
+    }
+}
+
+tasks.register<Exec>("verifyQaTypedExportMcp") {
+    group = "verification"
+    description = "Verify the exact UI-selected typed recording through the app-owned MCP host"
+    dependsOn("qaTypedExportUiTest")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val python = providers.gradleProperty("actronBugMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_qa_typed_export.py").absolutePath,
+            "--classpath",
+            usbInspectorTestClasses.get().classpath.asPath,
+            "--artifact",
+            qaTypedExportReceipt.get().asFile.absolutePath,
+        )
+    }
+}

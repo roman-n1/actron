@@ -77,3 +77,37 @@ under `./gradlew :developer-replay:verifyGeneratedSyntheticBugRegression`.
 This checkout-only tool is not a published compatibility contract or a general
 production raw-recording service. Protect the typed file as application data;
 redaction applies to the report, not to the underlying artifact.
+
+
+## Tester-to-agent handoff from the supported offline desktop demo
+
+```sh
+./gradlew :weather:debugTools:runOfflineWeatherInspector
+```
+
+Choose **Start QA typed recording**, after the warning that raw synthetic
+inputs and states are retained. The normal **Start demo** and the protected
+viewer have no typed export control and attach no raw recorder.
+Run the synthetic search, then choose **Preview typed recording**. The preview
+freezes the selected phase, step count and canonical bytes; later responses
+cannot change what will be saved. **Cancel typed export** writes nothing.
+**Choose local file and save** opens the existing desktop chooser; select the
+local destination explicitly. Closing the preview or demo drops the pending
+selection. This is synthetic QA data only, no network and no automatic send.
+A typed file is not the redacted view-only history: retain it locally and
+review it before any intentional handoff.
+
+To inspect the exact selected file, use the same explicit Weather developer
+host shown above (it also registers the actual CitySearch v19 definition) and
+replace `--bug-artifact` with that local file path. The app projection reports
+only the phase, not the raw query or result. No repository execution or source
+generation oracle is available for this definition.
+
+`./gradlew :weather:debugTools:verifyQaTypedExportMcp --no-configuration-cache
+-PactronBugMcpPython=/tmp/actron-mcp/bin/python` clicks the actual desktop QA
+UI in a Compose test with a test-controlled local file selection. It previews
+Loading, completes the response to Success, then confirms and verifies the
+exact selected Loading file through the app-owned MCP host. The ordinary and
+protected viewers do not gain any typed export controls. The direct headless
+acceptance reuses the same Store and selection controller; it does not claim
+to exercise the native dialog.
