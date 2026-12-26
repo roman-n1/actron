@@ -418,10 +418,14 @@ What holds:
   `currentState`. Its results, completion and failure come back as inputs; a result of a command
   the machine no longer holds is ignored.
 - A command is cancelled when its activation exits, when a newer command supersedes it in a
-  `Latest` lane, or when the store closes. `Sequential` and `Parallel(limit)` lanes queue,
-  `DropIfRunning` drops; a dropped or superseded command is reported to the machine as
-  `CommandAbandoned`. The bookkeeping is `Lanes`, a pure value the scheduler, a recording and a
-  replay branch all run: a cancelled command holds its place in the lane until its job has ended.
+  `Latest` lane, or when the store closes. A newer `Latest` registration removes older
+  owners of that lane from the committed snapshot immediately, even before the scheduler
+  cancels their jobs. A late result, failure or completion from those owners cannot update
+  state. Registrations superseded within one decision never start. `Sequential` and
+  `Parallel(limit)` lanes queue, `DropIfRunning` drops. The executor reports abandonment
+  (already revoked owners are ignored as stale). The bookkeeping is `Lanes`, a pure value
+  the scheduler, a recording and a replay branch all run: a state-exited command holds its
+  place in the lane until its job has ended, except when superseded by `Latest`.
 - A decision that fails (a rule threw) commits nothing and cancels nothing; its cause reaches the
   exception handler. Domain recovery uses explicit machine inputs, not raw Store recovery.
 - A restored snapshot that was already started starts over with its context: commands are not
