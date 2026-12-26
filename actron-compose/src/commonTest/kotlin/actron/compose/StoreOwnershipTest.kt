@@ -1,8 +1,11 @@
 package actron.compose
 
 import actron.core.Store
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -69,25 +72,40 @@ class StoreOwnershipTest {
             val first = EqualStore(1)
             val second = EqualStore(1)
             val key = mutableStateOf(0)
-            val views = mutableListOf<ViewStore<UiState, UiAction, UiEvent>>()
+            val originallyApplied = CompletableDeferred<ViewStore<UiState, UiAction, UiEvent>>()
+            val replacementApplied = CompletableDeferred<ViewStore<UiState, UiAction, UiEvent>>()
+            val updatedApplied = CompletableDeferred<ViewStore<UiState, UiAction, UiEvent>>()
             withNodeComposition(TestNode(), content = {
                 val generation = key.value
-                views +=
+                val view =
                     rememberViewStore(key = generation, autoClose = true) {
                         if (generation == 0) first else second
                     }
-            }, afterSetContent = { pumpFrame ->
-                val original = views.last()
-                key.value = 1
-                repeat(2) { pumpFrame() }
-                assertNotSame(original, views.last())
-                views.last().dispatch(UiAction.Increment)
+                val state = view.state // Observe state so the final assertion witnesses a recomposition.
+                SideEffect {
+                    if (generation == 0) {
+                        originallyApplied.complete(view)
+                    } else if (state == UiState.Ready(2)) {
+                        updatedApplied.complete(view)
+                    } else {
+                        replacementApplied.complete(view)
+                    }
+                }
+            }, afterSetContent = { frames ->
+                val original = frames.awaitApplied(originallyApplied, "factory generation 0")
+                // Publish this test's key write explicitly rather than racing the platform notifier.
+                Snapshot.withMutableSnapshot { key.value = 1 }
+                val replacement = frames.awaitApplied(replacementApplied, "factory generation 1")
+                assertNotSame(original, replacement)
+                replacement.dispatch(UiAction.Increment)
                 assertEquals(emptyList(), first.backing.dispatchedActions)
                 assertEquals(listOf<UiAction>(UiAction.Increment), second.backing.dispatchedActions)
-                val replacement = views.last()
+                assertEquals(1, first.backing.closeCount)
+                assertEquals(0, second.backing.closeCount)
                 second.backing.state.value = UiState.Ready(2)
-                repeat(2) { pumpFrame() }
-                assertSame(replacement, views.last())
+                val updated = frames.awaitApplied(updatedApplied, "factory generation 1 with updated state")
+                assertSame(replacement, updated)
+                assertEquals(UiState.Ready(2), updated.state)
             })
             assertEquals(1, first.backing.closeCount)
             assertEquals(1, second.backing.closeCount)
@@ -95,7 +113,7 @@ class StoreOwnershipTest {
 }
 
 // Value equality deliberately excludes the resource owned by this Store instance.
-private data class EqualStore(
+internal data class EqualStore(
     val id: Int,
 ) : Store<UiState, UiAction, UiEvent> {
     val backing = TestStore(UiState.Ready(1))

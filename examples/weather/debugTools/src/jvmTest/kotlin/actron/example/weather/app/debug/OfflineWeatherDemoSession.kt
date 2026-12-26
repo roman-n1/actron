@@ -1,34 +1,24 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
-import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
-import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.cities.presentation.CitySearchState
 import actron.statechart.machine.Decision
 import actron.statechart.machine.DecisionObserver
 import actron.statechart.machine.MachineInput
-import actron.statechart.machine.MachineStore
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import javax.net.ssl.SSLSocket
 
 /** Local demo host. Observation carries only a phase; fixture controls never come from the viewer. */
 internal class OfflineWeatherDemoSession(
     scope: CoroutineScope,
+    recordTyped: Boolean = false,
 ) : AutoCloseable {
     private val router = OfflineWeatherViewerRouter()
     private val updates = Channel<Unit>(Channel.CONFLATED)
-    private val response = CompletableDeferred<List<CityOption>>()
-    private val requestCount = MutableStateFlow(0)
-    val requests = requestCount.asStateFlow()
-
     private val observer =
         object : DecisionObserver<CitySearchState, CitySearchAction, Unit, CitySearchEvent> {
             override fun onCommitted(
@@ -41,24 +31,16 @@ internal class OfflineWeatherDemoSession(
             }
         }
 
-    private val store =
-        MachineStore(
-            CitySearchMachine.create {
-                requestCount.update { it + 1 }
-                response.await()
-            },
-            CitySearchState.Idle(),
-            scope,
-            observers = listOf(observer),
-        )
+    private val run = liveOfflineCitySearchRun(scope, recordTyped, observers = listOf(observer))
+    val requests = run.requests
 
-    fun start() = store.start()
+    fun start() = run.start()
 
-    fun runSyntheticSearch() = store.dispatch(CitySearchAction.ChangeQuery("Synthetic city"))
+    fun runSyntheticSearch() = run.runSyntheticSearch()
 
-    fun finishSyntheticSearch() {
-        response.complete(emptyList())
-    }
+    fun finishSyntheticSearch() = run.finishSyntheticSearch()
+
+    fun prepareTypedExport() = run.prepareTypedExport()
 
     fun serveProtectedViewer(
         socket: SSLSocket,
@@ -87,7 +69,6 @@ internal class OfflineWeatherDemoSession(
     override fun close() {
         router.close()
         updates.close()
-        store.close()
-        response.cancel()
+        run.close()
     }
 }

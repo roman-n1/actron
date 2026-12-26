@@ -34,15 +34,23 @@ internal object OfflineWeatherDemoInspector {
     }
 }
 
+private enum class OfflineDemoMode {
+    Stopped,
+    ObservationOnly,
+    QaTypedCapture,
+}
+
 @Composable
-internal fun OfflineWeatherDemoWindow() {
-    var running by remember { mutableStateOf(false) }
+internal fun OfflineWeatherDemoWindow(files: HistoryFiles = rememberHistoryFiles()) {
+    var mode by remember { mutableStateOf(OfflineDemoMode.Stopped) }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Text("Offline demo · synthetic data · no network")
-        if (running) {
-            RunningOfflineWeatherDemo(onStop = { running = false })
+        if (mode == OfflineDemoMode.Stopped) {
+            Button(onClick = { mode = OfflineDemoMode.ObservationOnly }) { Text("Start demo") }
+            Text("QA typed recording captures original synthetic inputs and states. It is not the redacted view-only history. Local file only; no automatic sending.")
+            Button(onClick = { mode = OfflineDemoMode.QaTypedCapture }) { Text("Start QA typed recording") }
         } else {
-            Button(onClick = { running = true }) { Text("Start demo") }
+            RunningOfflineWeatherDemo(mode == OfflineDemoMode.QaTypedCapture, files, onStop = { mode = OfflineDemoMode.Stopped })
         }
     }
 }
@@ -61,14 +69,24 @@ private sealed interface DemoViewer {
 }
 
 @Composable
-private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
+private fun RunningOfflineWeatherDemo(
+    recordTyped: Boolean,
+    files: HistoryFiles,
+    onStop: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
-    val session = remember(scope) { OfflineWeatherDemoSession(scope) }
+    val session = remember(scope, recordTyped) { OfflineWeatherDemoSession(scope, recordTyped) }
+    val typedFlow = remember(session) { OfflineTypedExportFlow(session::prepareTypedExport) }
     var viewer by remember { mutableStateOf<DemoViewer>(DemoViewer.Detached) }
     var searchStarted by remember { mutableStateOf(false) }
     var responseSent by remember { mutableStateOf(false) }
     val requests by session.requests.collectAsState()
-    DisposableEffect(session) { onDispose(session::close) }
+    DisposableEffect(session, typedFlow) {
+        onDispose {
+            typedFlow.close()
+            session.close()
+        }
+    }
     LaunchedEffect(session) {
         session.start()
         session.watch {
@@ -96,6 +114,7 @@ private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
         Button(onClick = onStop) { Text("Stop demo") }
     }
     Text("Requests: $requests")
+    if (recordTyped) TypedQaExportControls(typedFlow, files, requests > 0)
 
     Text("Read-only viewer · latest observed phase")
     val status =
@@ -144,4 +163,59 @@ private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
             is OfflineObservationViewStatus.Following -> "${value.latest.name} · skipped: ${value.missed}"
         }
     Text(display, Modifier.testTag("offline-weather-viewer"))
+}
+
+@Composable
+private fun TypedQaExportControls(
+    flow: OfflineTypedExportFlow,
+    files: HistoryFiles,
+    hasSearch: Boolean,
+) {
+    val state by flow.state.collectAsState()
+    Text("QA typed recording · synthetic data · local only")
+    when (val current = state) {
+        TypedQaExportState.Idle -> {
+            Button(enabled = hasSearch, onClick = flow::preview) { Text("Preview typed recording") }
+        }
+
+        is TypedQaExportState.Preview -> {
+            Text("Selected snapshot: ${current.prepared.phase} · ${current.prepared.steps} steps · ${current.prepared.byteCount} bytes", Modifier.testTag("qa-typed-selected"))
+            Text("Typed file retains original synthetic inputs and states, unlike redacted view-only history. Confirm to choose one local file; nothing is sent.")
+            Row {
+                Button(onClick = flow::cancel) { Text("Cancel typed export") }
+                Button(onClick = {
+                    flow.confirm { name, bytes, finish ->
+                        files.save(name, bytes) { result ->
+                            finish(
+                                when (result) {
+                                    HistoryFileResult.Saved -> TypedLocalSaveResult.Saved
+                                    HistoryFileResult.Cancelled -> TypedLocalSaveResult.Cancelled
+                                    else -> TypedLocalSaveResult.Failed
+                                },
+                            )
+                        }
+                    }
+                }) { Text("Choose local file and save") }
+            }
+        }
+
+        TypedQaExportState.Saving -> {
+            Text("Saving selected typed recording…")
+        }
+
+        is TypedQaExportState.Finished -> {
+            Text(
+                when (current.result) {
+                    TypedLocalSaveResult.Saved -> "Typed recording saved locally"
+                    TypedLocalSaveResult.Cancelled -> "Local save cancelled"
+                    TypedLocalSaveResult.Failed -> "Typed recording not saved"
+                },
+            )
+            Button(enabled = hasSearch, onClick = flow::preview) { Text("Preview typed recording") }
+        }
+
+        TypedQaExportState.Closed -> {
+            Unit
+        }
+    }
 }
