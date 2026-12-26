@@ -21,6 +21,8 @@ class TransitionCoverageTest {
     @Test
     fun repeatedAndParallelTransitionsCountIndividuallyWithoutMutatingHistory() {
         val initial = TransitionCoverage(machine.id, machine.version)
+        assertEquals(machine.id, initial.definition)
+        assertEquals(machine.version, initial.version)
         val start = machine.decide(machine.initialSnapshot(Counter()), MachineInput.Start(MachineTime.Zero))
         val decision = machine.decide(start.snapshot, MachineInput.Dispatch(Tick, MachineTime.Zero))
         val first = initial.record(decision)

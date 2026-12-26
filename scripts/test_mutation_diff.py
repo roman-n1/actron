@@ -52,6 +52,33 @@ class MutationDiffTest(unittest.TestCase):
             self.assertEqual({"examples/weather/shared": {("example", "Signals.kt"): (path, {3})}}, dict(planned))
             self.assertEqual([(native, "platform-only")], unmeasured)
 
+    def test_pilot_only_on_relevant_change(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def git(*args):
+                return subprocess.check_output(["git", "-C", tmp, *args], text=True).strip()
+            git("init", "-q")
+            git("config", "user.email", "test@example.invalid")
+            git("config", "user.name", "test")
+            component = root / mutation_diff.PILOT
+            component.parent.mkdir(parents=True)
+            component.write_text("package demo\nfun score() = 1\n")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            (root / "README.md").write_text("documentation")
+            git("add", ".")
+            git("commit", "-qm", "documentation")
+            self.assertEqual({}, mutation_diff.plan(root, base, "HEAD", pilot_on_change=True)[0])
+            runner = root / "scripts/mutation_diff.py"
+            runner.parent.mkdir()
+            runner.write_text("# runner")
+            git("add", ".")
+            git("commit", "-qm", "runner")
+            targets, _ = mutation_diff.plan(root, base, "HEAD", pilot_on_change=True)
+            self.assertEqual({"actron-statechart": {("demo", "TransitionCoverage.kt"):
+                (mutation_diff.PILOT, None)}}, dict(targets))
+
     def test_gate_rejects_all_non_killed_changed_mutants(self):
         scope = {("demo", "Signals.kt"): ("source/Signals.kt", {7, 11})}
         old = mutant("Signals.kt", "demo.SignalsKt", 3, "SURVIVED")

@@ -29,8 +29,9 @@ and error outcomes fail the check. No score threshold or blanket allowance
 masks survivors. A source file that produces no mutants fails selection
 verification; zero applicable changed-line mutants (e.g. only comments changed)
 is reported separately and is not evidence of mutation coverage. The complete
-TransitionCoverage.kt pilot is checked even when an unrelated PR changes only
-tests or documentation.
+TransitionCoverage.kt pilot is checked when its production source, test or runner
+changes, and on an explicit `--pilot` run. Documentation-only PRs with no JVM
+mutation scope do not launch PIT.
 
 Scope initially covers JVM Kotlin source sets of the eight JVM library modules
 and Weather shared/debugTools. Platform-specific code, Android-only crash

@@ -30,6 +30,12 @@ PLATFORM_SETS = {"androidMain", "iosMain", "appleMain", "linuxMain", "mingwMain"
                  "posixMain", "noFileSystemMain", "jsMain", "wasmJsMain", "wasmWasiMain",
                  "webMain", "nativeFileMain", "macosMain", "tvosMain", "watchosMain"}
 PILOT = "actron-statechart/src/commonMain/kotlin/actron/statechart/machine/TransitionCoverage.kt"
+PILOT_TRIGGER_PATHS = {
+    PILOT,
+    PILOT.replace("/commonMain/", "/commonTest/").replace(".kt", "Test.kt"),
+    "scripts/mutation_diff.py", "scripts/jvm_source_file.py", "gradle/mutation-diff.gradle",
+    "build.gradle.kts", ".github/workflows/gradle.yml",
+}
 PACKAGE = re.compile(r"(?m)^\s*package\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*(?:;|$)")
 HUNK = re.compile(r"(?m)^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -86,10 +92,13 @@ def add_target(root, targets, path, lines):
     targets[module][key] = path, lines
 
 
-def plan(root, base, head, pilot=False):
+def plan(root, base, head, pilot=False, pilot_on_change=False):
     targets, unmeasured = defaultdict(dict), []
     if base:
         fork = git(root, "merge-base", base, head).strip()
+        changed = git(root, "diff", "--name-only", "-z", "--no-renames", fork, head)
+        if pilot_on_change and PILOT_TRIGGER_PATHS.intersection(changed.split("\0")):
+            pilot = True
         paths = git(root, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=AMT", fork, head)
         for path in filter(None, paths.split("\0")):
             module, kind = classify(path)
@@ -179,8 +188,11 @@ def main():
     parser.add_argument("--base")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--pilot-on-change", action="store_true", help="Run the full pilot only when its code, test, or runner changed")
     parser.add_argument("--plan", action="store_true")
     args = parser.parse_args()
+    if args.pilot_on_change and not args.base:
+        parser.error("--pilot-on-change needs --base")
     if not args.base and not args.pilot:
         parser.error("provide --base or --pilot")
     root = Path(__file__).resolve().parents[1]
@@ -194,7 +206,7 @@ def main():
             for path in filter(None, untracked.split("\0")):
                 if path.endswith((".kt", ".java", ".gradle", ".gradle.kts", ".kts", ".toml")):
                     raise ValueError(f"Untracked input may change compiled code: {path}")
-        targets, unmeasured = plan(root, args.base, args.head, args.pilot)
+        targets, unmeasured = plan(root, args.base, args.head, args.pilot, args.pilot_on_change)
         for path, reason in unmeasured:
             print(f"Not measured by JVM PIT ({reason}): {path}", flush=True)
         for module, files in sorted(targets.items()):
