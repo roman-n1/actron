@@ -100,6 +100,7 @@ class AgentBugRecordingJvmTest {
             ),
         )
     private val codec = RecordingCodec(Context.serializer(), Input.serializer(), Fetch.serializer(), Shown.serializer())
+    private val snapshotJson = Json { encodeDefaults = true }
 
     private fun machine(
         loseItems: Boolean = false,
@@ -179,7 +180,7 @@ class AgentBugRecordingJvmTest {
         require(active.all { it in setOf("Root", "Idle", "Loading", "Content") })
         return buildJsonObject {
             put("active", JsonArray(active.map { JsonPrimitive(it) }))
-            put("context", Json { encodeDefaults = true }.encodeToJsonElement(Context.serializer(), context))
+            put("context", snapshotJson.encodeToJsonElement(Context.serializer(), context))
         }
     }
 
@@ -219,70 +220,80 @@ class AgentBugRecordingJvmTest {
         }
 
     private fun inspectSelected(file: Path): JsonObject {
-        val recording = importSelectedFile(file)
-        require(recording.length in 1..64)
-        val replay = ReplaySession(machine(loseItems = true), recording)
-        val corrected = ReplaySession(machine(), recording)
+        val admitted = mutableListOf<Recording<Context, Input, Fetch, Shown>>()
+        val registration =
+            TypedReplayRegistration(
+                ReplayDefinitionKey("synthetic-search", "1"),
+                codec,
+                listOf(NamedReplayMachine("recorded", machine(loseItems = true)), NamedReplayMachine("candidate", machine())),
+                ::snapshotData,
+            ) { recording ->
+                require(recording.length in 1..64)
+                recording.steps.forEach {
+                    inputKind(it.input) // Validate fixture-only input values before any source export.
+                    require(it !is RecordedStep.Failed)
+                }
+                admitted += recording
+            }
+        val registry = DeveloperReplayRegistry(listOf(registration), emptyList(), ReplayAdmissionLimits(entries = 64))
+        val report = assertIs<DeveloperReplayAdmission.Typed>(registry.inspectSelected(file))
+        val recording = admitted.single()
+        assertIs<ReplayCheckView.Matched>(report.checks[0].result)
         val steps =
-            (0 until recording.length).map { index ->
-                val step = recording.steps[index]
-                val before = snapshotData(replay.snapshot)
-                val result = replay.stepForward()
-                require(result is ReplayStep.Matched) { "Synthetic build does not reproduce the selected recording" }
+            report.steps.map { step ->
                 buildJsonObject {
-                    put("position", index)
-                    put("input", inputKind(step.input))
-                    put("time_ms", step.input.now.sinceStart.inWholeMilliseconds)
+                    put("position", step.position)
+                    put("input", step.inputKind)
+                    put("time_ms", step.timeMillis)
                     put(
                         "outcome",
-                        when (step) {
-                            is RecordedStep.Committed -> "handled"
-                            is RecordedStep.Ignored -> if (step.reason == IgnoreReason.StaleCommand) "ignored_stale" else "ignored"
-                            is RecordedStep.Failed -> error("Unsupported synthetic failure")
+                        when (step.outcome) {
+                            RecordedOutcomeView.Handled -> "handled"
+                            RecordedOutcomeView.Ignored -> "ignored"
+                            RecordedOutcomeView.IgnoredStale -> "ignored_stale"
+                            RecordedOutcomeView.Failed -> error("Unsupported synthetic failure")
                         },
                     )
-                    put("before", before)
-                    put("after", snapshotData(replay.snapshot))
+                    put("before", step.before)
+                    put("after", step.after)
                 }
             }
-        check(replay.stepForward() is ReplayStep.Finished)
-        val verification = corrected.verification()
+        val verification = report.checks[1].result
         val comparison =
             when (verification) {
-                ReplayVerification.Passed -> {
+                is ReplayCheckView.Matched -> {
                     buildJsonObject { put("status", "matched") }
                 }
 
-                is ReplayVerification.Diverged -> {
-                    val mismatch = verification.mismatch
+                is ReplayCheckView.Diverged -> {
                     buildJsonObject {
                         put("status", "diverged")
-                        put("position", mismatch.position)
-                        put("recorded", snapshotData(recording.snapshotAt(mismatch.position + 1)))
-                        put("actual", snapshotData(mismatch.actual.snapshot))
+                        put("position", verification.position)
+                        put("recorded", verification.recorded)
+                        put("actual", verification.actual)
                     }
                 }
             }
         return buildJsonObject {
             put("format", "actron.synthetic.bug-replay/1")
-            put("definition", "synthetic-search")
-            put("version", "1")
+            put("definition", report.key.definition)
+            put("version", report.key.version)
             put("capability", "typed_replay")
             put("steps", JsonArray(steps))
             put("reproduction", "matched")
             put("comparison", comparison)
-            if (verification is ReplayVerification.Diverged) {
-                put("regression_source", generatedRegression(recording, verification.mismatch))
+            if (verification is ReplayCheckView.Diverged) {
+                // Fixture-specific explicit oracle; a historical mismatch alone does not establish a fix.
+                require(Json.decodeFromJsonElement(Context.serializer(), verification.actual.getValue("context")).items == listOf("dogs"))
+                put("regression_source", generatedRegression(recording, verification.position))
             }
         }
     }
 
     private fun generatedRegression(
         recording: Recording<Context, Input, Fetch, Shown>,
-        mismatch: ReplayMismatch<Context, Input, Fetch, Shown>,
+        position: Int,
     ): String {
-        // Explicit fixture-specific correctness oracle; a historical mismatch alone does not establish a fix.
-        require(mismatch.actual.snapshot.context.items == listOf("dogs"))
         val encoded: String = Base64.getEncoder().encodeToString(codec.encode(recording).encodeToByteArray())
         require(encoded.length <= 32_768)
         return buildString {
@@ -293,7 +304,7 @@ class AgentBugRecordingJvmTest {
             appendLine("        val recording = listOf(")
             encoded.chunked(120).forEach { appendLine("            \"$it\",") }
             appendLine("        ).joinToString(\"\")")
-            appendLine("        AgentBugRecordingJvmTest.assertGeneratedRegression(recording, ${mismatch.position}, \"dogs\")")
+            appendLine("        AgentBugRecordingJvmTest.assertGeneratedRegression(recording, $position, \"dogs\")")
             appendLine("    }")
             appendLine("}")
         }
