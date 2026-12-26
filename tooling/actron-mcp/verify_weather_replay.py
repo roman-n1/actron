@@ -6,19 +6,33 @@ from pathlib import Path
 import sys
 
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp.client.stdio import get_default_environment, stdio_client
+
+from bug_source import BugAdmissionError, BugReader
 
 
-async def verify(classpath, artifact):
-    parameters = StdioServerParameters(
-        command=sys.executable,
-        args=[
-            str(Path(__file__).with_name("server.py")),
-            "--bug-classpath", classpath,
-            "--bug-host-main", "actron.example.weather.app.debug.WeatherDeveloperReplayHost",
-            "--bug-artifact", str(artifact),
-        ],
-    )
+HOST_MAIN = "actron.example.weather.app.debug.WeatherDeveloperReplayHost"
+
+
+async def verify(classpath, artifact, java_executable=None):
+    # Fail before SDK initialization at an explicit readable stage. The preflight
+    # runs the exact trusted host/launcher with the same environment SDK stdio inherits.
+    try:
+        reader = BugReader.load(classpath, HOST_MAIN, artifact, java_executable=java_executable, env=get_default_environment())
+    except BugAdmissionError as error:
+        raise SystemExit(f"Actron Weather host preflight failed ({error.code})") from None
+    [selected] = reader.sessions()["sessions"]
+    if selected["capability"] != "typed_replay" or selected["definition"] != "current-weather" or selected["version"] != "5":
+        raise SystemExit("Actron Weather host preflight failed (host_report_identity)")
+    print("Actron Weather host preflight admitted typed recording", flush=True)
+    flags = [
+        str(Path(__file__).with_name("server.py")),
+        "--bug-classpath", classpath, "--bug-host-main", HOST_MAIN,
+        "--bug-artifact", str(artifact),
+    ]
+    if java_executable is not None:
+        flags += ["--bug-java", str(java_executable)]
+    parameters = StdioServerParameters(command=sys.executable, args=flags)
     async with asyncio.timeout(90):
         async with stdio_client(parameters) as (read, write):
             async with ClientSession(read, write) as client:
@@ -58,8 +72,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--classpath", required=True)
     parser.add_argument("--artifact", type=Path, required=True)
+    parser.add_argument("--java-executable", type=Path)
     args = parser.parse_args()
-    asyncio.run(verify(args.classpath, args.artifact))
+    asyncio.run(verify(args.classpath, args.artifact, args.java_executable))
 
 
 if __name__ == "__main__":

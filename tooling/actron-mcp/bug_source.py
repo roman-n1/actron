@@ -4,6 +4,7 @@ The local Kotlin registry owns codecs, definition/version checks, replay and pro
 No tool receives a file path, classpath, executable definition or command.
 """
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -53,6 +54,29 @@ def unique_fields(pairs):
     return result
 
 
+class BugAdmissionError(ValueError):
+    """Fixed diagnostic stage only: never include file paths, classpaths or host output."""
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__("Selected artifact cannot be admitted by the developer registry")
+
+
+def host_exit_code(stderr: bytes) -> str:
+    # Inspect only fixed JVM/registry markers, never echo a line or an exception.
+    prefix = stderr[:8192]
+    if b"UnsupportedClassVersionError" in prefix:
+        return "host_jvm_version"
+    if any(marker in prefix for marker in (
+        b"Could not find or load main class", b"ClassNotFoundException", b"NoClassDefFoundError",
+        b"LinkageError", b"NoSuchMethodError",
+    )):
+        return "host_classpath_or_linkage"
+    if b"Selected artifact not admitted" in prefix:
+        return "host_registry_rejected"
+    return "host_nonzero_exit"
+
+
 class BugReader:
     def __init__(self, report):
         require(isinstance(report, dict) and report.get("format") == "actron.developer.replay/1")
@@ -66,22 +90,46 @@ class BugReader:
             require(False)
 
     @classmethod
-    def load(cls, classpath: str, host_main: str, selected_artifact: Path):
-        # Both arguments are trusted local startup selections. The host main is selected by the owner at launch; the file and
-        # MCP tools cannot select executable code.
+    def load(cls, classpath: str, host_main: str, selected_artifact: Path,
+             *, java_executable: Path | None = None, env: dict[str, str] | None = None):
+        # The owner selects a trusted JVM and host at startup, never from an artifact or MCP tool.
         if not selected_artifact.is_file() or selected_artifact.is_symlink():
-            raise ValueError("Select a regular local developer recording")
+            raise BugAdmissionError("artifact_not_regular")
         if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*", host_main):
-            raise ValueError("Select an explicit trusted JVM host main class")
+            raise BugAdmissionError("invalid_host_main")
+        java = "java"
+        if java_executable is not None:
+            if (
+                not java_executable.is_absolute()
+                or java_executable.name not in {"java", "java.exe"}
+                or not java_executable.is_file()
+                or not os.access(java_executable, os.X_OK)
+            ):
+                raise BugAdmissionError("invalid_java_launcher")
+            java = str(java_executable)
         try:
             process = subprocess.run(
-                ["java", "-cp", classpath, host_main, str(selected_artifact)],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=True,
+                [java, "-cp", classpath, host_main, str(selected_artifact)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True, env=env,
             )
-            require(0 < len(process.stdout) <= MAX_REPORT)
-            return cls(json.loads(process.stdout.decode("utf-8"), object_pairs_hook=unique_fields))
-        except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, RecursionError):
-            raise ValueError("Selected artifact cannot be admitted by the developer registry") from None
+        except subprocess.TimeoutExpired:
+            raise BugAdmissionError("host_timeout") from None
+        except subprocess.CalledProcessError as error:
+            raise BugAdmissionError(host_exit_code(error.stderr or b"")) from None
+        except OSError:
+            raise BugAdmissionError("host_launch_failed") from None
+        if not process.stdout:
+            raise BugAdmissionError("host_empty_report")
+        if len(process.stdout) > MAX_REPORT:
+            raise BugAdmissionError("host_report_too_large")
+        try:
+            report = json.loads(process.stdout.decode("utf-8"), object_pairs_hook=unique_fields)
+        except (ValueError, RecursionError):
+            raise BugAdmissionError("host_report_json") from None
+        try:
+            return cls(report)
+        except (ValueError, KeyError, TypeError, RecursionError):
+            raise BugAdmissionError("host_report_schema") from None
 
     def validate_typed(self):
         data = self.report
