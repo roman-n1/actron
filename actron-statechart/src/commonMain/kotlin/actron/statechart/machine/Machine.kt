@@ -288,7 +288,9 @@ fun <C : Any, A : Action, CMD : Any, E : Event> Machine(
  * (see [MachineBuilder.onAction]): the context, commands and events change, the configuration
  * and the activations do not.
  * A [MachineInput.CommandResult] whose command is not registered any more is ignored as stale;
- * that is how a late result of a cancelled load cannot complete a newer one.
+ * that is how a late result of a cancelled load cannot complete a newer one. Registering a
+ * [ConcurrencyPolicy.Latest] command also removes the previous owners of its lane in the same
+ * decision, before the executor asynchronously cancels their jobs.
  */
 open class Machine<C : Any, A : Action, CMD : Any, E : Event> internal constructor(
     val id: DefinitionId,
@@ -861,14 +863,14 @@ open class Machine<C : Any, A : Action, CMD : Any, E : Event> internal construct
             val exitedIds = exited.map { it.id }.toSet()
             val exitedNodes = exited.map { it.node }.toSet()
             val timersCancelled = alreadyCancelled + base.timers.filter { (_, record) -> record.activation in exitedIds }.keys
-            val commandsKept = base.commands.filterValues { it.scope !in exitedIds }
+            val commandsKept = commandsOwnedAfterCommit(base.commands, exitedIds, commands)
             val snapshot =
                 base.copy(
                     revision = base.revision + 1,
                     configuration = configuration,
                     context = context,
                     activations = (base.activations - exitedNodes) + entered.associate { it.node to it.id },
-                    commands = commandsKept + commands.associate { it.id to CommandRecord(it.scope, it.lane) },
+                    commands = commandsKept,
                     timers = (base.timers - timersCancelled.toSet()) + timersScheduled.associate { it.id to TimerRecord(it.transition, it.activation, it.deadline) },
                     counters = counters,
                     pendingEntries = (base.pendingEntries - exitedNodes) + entryWork,
@@ -879,7 +881,7 @@ open class Machine<C : Any, A : Action, CMD : Any, E : Event> internal construct
                 transitions = transitions,
                 exited = exited.toList(),
                 entered = entered.toList(),
-                commands = commands.toList(),
+                commands = commands.filter { it.id in snapshot.commands },
                 cancelledScopes = exited.map { it.id },
                 timersScheduled = timersScheduled.toList(),
                 timersCancelled = timersCancelled,
