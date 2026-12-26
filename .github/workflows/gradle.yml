@@ -152,6 +152,20 @@ jobs:
         if: matrix.target == 'jvmTest'
         run: |
           ./gradlew :weather:debugTools:jvmTest --tests '*CitySearchPreviewExportTest' :weather:debugTools:exportCitySearchPreview --console=plain
+      - uses: actions/setup-python@v6
+        if: matrix.target == 'jvmTest'
+        with:
+          python-version: '3.12'
+      - name: Inspect the closed synthetic Weather display via a real MCP client
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        run: |
+          ./gradlew :weather:debugTools:exportWeatherMcpFixture --console=plain
+          python3 -m venv "$RUNNER_TEMP/actron-mcp"
+          "$RUNNER_TEMP/actron-mcp/bin/python" -m pip install -r tooling/actron-mcp/requirements.txt
+          PYTHONDONTWRITEBYTECODE=1 "$RUNNER_TEMP/actron-mcp/bin/python" -m unittest discover -s tooling/actron-mcp -p 'test_*.py'
+          "$RUNNER_TEMP/actron-mcp/bin/python" tooling/actron-mcp/verify_fixture.py \
+            examples/weather/debugTools/build/weather-mcp-fixture/receipt.json
       - name: Upload the Weather IDE graph and source stamp
         if: matrix.target == 'jvmTest'
         uses: actions/upload-artifact@v4

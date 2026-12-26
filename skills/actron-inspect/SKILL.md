@@ -52,6 +52,12 @@ For machine-readable review artifacts, inspect `BehaviouralArtifacts.kt` in
 functions rather than inventing a JSON schema. They can provide definition, source links,
 coverage, graph and transition-matrix data. This tooling is not a runtime dependency.
 
+For the checkout-only [developer MCP fixture](../../tooling/actron-mcp/README.md), the local owner
+explicitly selects a synthetic receipt before launching the server. `actron_list_machines` identifies
+its single fixture instance; `actron_get_state` returns the last recorded display, not live state;
+`actron_get_trace` returns bounded pages and missing observation intervals. Do not equate gaps with
+missing commits or claim a complete causal trace. This reader cannot attach to or control an app.
+
 Present the specific input, affected state/transition identities, observed decision and
 supported explanation. Separate structural errors, behavioral warnings, incomplete analysis,
 and hypotheses. For UI changes verify issue selection, history isolation and viewport behavior;
