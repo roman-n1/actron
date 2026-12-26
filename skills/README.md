@@ -14,6 +14,19 @@ so they can be reused across teams; agents can answer in the user's language.
 | [actron-test](actron-test/SKILL.md) | Virtual-time scenarios, scripted commands, coverage and regression tests |
 | [actron-inspect](actron-inspect/SKILL.md) | Graph diagnostics, recordings, replay, checkpoints and causal traces |
 
+## Developing Actron itself
+
+[actron-egm](actron-egm/SKILL.md) is the repository's development workflow, not an
+extra runtime skill for consumer apps. It routes small changes through EGM Lite
+and larger changes through design and fresh-context review, adds Actron's
+[engineering review standard](actron-egm/references/engineering-standard.md),
+and preserves the requirements in [AGENTS.md](../AGENTS.md).
+The [design index](../docs/designs/README.md) records new full EGM designs.
+Use the official [EGM plugin](https://egm.dev/) for your agent harness; this
+repository does not install or modify it globally.
+
+## Using the library skills
+
 Each directory contains a portable `SKILL.md` and optional Codex UI metadata. These are
 source-controlled instructions, not runtime dependencies, plugins or a background agent.
 
