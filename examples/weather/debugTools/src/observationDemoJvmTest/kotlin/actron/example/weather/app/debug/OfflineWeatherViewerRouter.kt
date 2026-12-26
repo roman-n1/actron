@@ -1,24 +1,41 @@
 package actron.example.weather.app.debug
 
+internal enum class OfflineObservationMode(
+    val version: Int,
+) {
+    Phase(1),
+    Display(2),
+}
+
 /** Test fixture. Each attachment owns its queue and view; the Store owns this stable reducer. */
-internal class OfflineWeatherViewerRouter {
+internal class OfflineWeatherViewerRouter(
+    private val mode: OfflineObservationMode = OfflineObservationMode.Phase,
+) {
     private var latest: Latest = Latest.NotObserved
     private var slot: Slot = Slot.Detached
     private var admission: Admission = Admission.AcceptingRequests
 
+    fun observe(phase: OfflineSearchPhase) = observe(OfflineObservationPayload.PhaseOnly(phase))
+
     @Synchronized
-    fun observe(phase: OfflineSearchPhase) {
+    fun observe(payload: OfflineObservationPayload) {
+        require(
+            when (mode) {
+                OfflineObservationMode.Phase -> payload is OfflineObservationPayload.PhaseOnly
+                OfflineObservationMode.Display -> payload is OfflineObservationPayload.Display
+            },
+        )
         if (admission == Admission.Closed) return
-        latest = Latest.Observed(phase)
+        latest = Latest.Observed(payload)
         val current = slot
-        if (current is Slot.Attached) current.queue.offerPhase(phase)
+        if (current is Slot.Attached) current.queue.offer(payload)
     }
 
     /** Negotiation alone cannot expose data or displace an existing viewer. */
     @Synchronized
     fun requestAttach(protocolVersion: Int): OfflineViewerRequestResult {
         if (admission == Admission.Closed) return OfflineViewerRequestResult.Closed
-        if (protocolVersion != SUPPORTED_PROTOCOL_VERSION) return OfflineViewerRequestResult.UnsupportedVersion
+        if (protocolVersion != mode.version) return OfflineViewerRequestResult.UnsupportedVersion
         if (admission is Admission.AwaitingApproval) return OfflineViewerRequestResult.Busy
         val request = OfflineViewerRequest()
         admission = Admission.AwaitingApproval(request)
@@ -39,10 +56,10 @@ internal class OfflineWeatherViewerRouter {
         admission = Admission.AcceptingRequests
         detachCurrent()
         val key = OfflineViewerAttachment()
-        // This viewer follows the latest committed phase, not the ordered history.
+        // This viewer follows the latest committed observation, not the ordered history.
         val queue = OfflineWeatherObservationPipe(1, OfflineObservationDelivery.LatestSnapshot)
         val baseline = latest
-        if (baseline is Latest.Observed) queue.offerPhase(baseline.phase)
+        if (baseline is Latest.Observed) queue.offer(baseline.payload)
         slot = Slot.Attached(key, queue, OfflineWeatherObservationView())
         return OfflineViewerAttachResult.Attached(key)
     }
@@ -108,7 +125,7 @@ internal class OfflineWeatherViewerRouter {
         data object NotObserved : Latest
 
         data class Observed(
-            val phase: OfflineSearchPhase,
+            val payload: OfflineObservationPayload,
         ) : Latest
     }
 
@@ -123,7 +140,7 @@ internal class OfflineWeatherViewerRouter {
     }
 
     companion object {
-        const val SUPPORTED_PROTOCOL_VERSION = 1
+        val SUPPORTED_PROTOCOL_VERSION: Int get() = OfflineObservationMode.Phase.version
     }
 }
 

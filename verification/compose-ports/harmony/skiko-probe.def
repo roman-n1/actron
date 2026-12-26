@@ -1,0 +1,2 @@
+headers = skiko-probe.h
+package = actron_skiko_native

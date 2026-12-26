@@ -10,7 +10,7 @@ import javax.net.ssl.SSLSocket
 internal object ProtectedOfflineWeatherViewer {
     /**
      * Only the local session owner can authorize a negotiated request. One client's demand
-     * drains at most one fixed-size phase frame. No application IDs, payloads or commands cross
+     * drains at most one bounded display or phase frame. No application IDs, raw values or commands cross
      * this boundary, and no socket operation runs under the router's monitor.
      */
     fun serve(
@@ -102,9 +102,21 @@ internal object ProtectedOfflineWeatherViewer {
     ): Boolean =
         when (update) {
             is OfflineObservationPoll.Ready -> {
-                output.writeByte(READY)
-                output.writeLong(update.observation.ordinal)
-                output.writeByte(phaseCode(update.observation.phase))
+                when (val payload = update.observation.payload) {
+                    is OfflineObservationPayload.PhaseOnly -> {
+                        output.writeByte(READY)
+                        output.writeLong(update.observation.ordinal)
+                        output.writeByte(phaseCode(payload.phase))
+                    }
+
+                    is OfflineObservationPayload.Display -> {
+                        val bytes = WeatherLiveSearchSnapshot.encode(payload.frame)
+                        output.writeByte(DISPLAY_READY)
+                        output.writeLong(update.observation.ordinal)
+                        output.writeInt(bytes.size)
+                        output.write(bytes)
+                    }
+                }
                 true
             }
 
@@ -130,12 +142,38 @@ internal object ProtectedOfflineWeatherViewer {
             OfflineSearchPhase.Error -> 6
         }
 
-    fun readObservation(input: DataInputStream): OfflineObservationPoll =
+    fun readObservation(
+        input: DataInputStream,
+        mode: OfflineObservationMode = OfflineObservationMode.Phase,
+    ): OfflineObservationPoll =
         when (input.readUnsignedByte()) {
-            READY -> OfflineObservationPoll.Ready(OfflineSearchObservation(input.readLong(), readPhase(input)))
-            DRAINED -> OfflineObservationPoll.Drained(input.readLong())
-            CLOSED -> OfflineObservationPoll.Closed
-            else -> throw IOException("Unknown synthetic viewer frame")
+            READY -> {
+                require(mode == OfflineObservationMode.Phase) { "Unexpected phase frame" }
+                OfflineObservationPoll.Ready(OfflineSearchObservation(input.readLong(), readPhase(input)))
+            }
+
+            DISPLAY_READY -> {
+                require(mode == OfflineObservationMode.Display) { "Unexpected display frame" }
+                val ordinal = input.readLong()
+                val size = input.readInt()
+                require(size in 1..WeatherLiveSearchSnapshot.MAX_BYTES) { "Invalid display frame size" }
+                val bytes = ByteArray(size)
+                input.readFully(bytes)
+                val frame = WeatherLiveSearchSnapshot.decode(bytes)
+                OfflineObservationPoll.Ready(OfflineSearchObservation(ordinal, OfflineObservationPayload.Display(frame)))
+            }
+
+            DRAINED -> {
+                OfflineObservationPoll.Drained(input.readLong())
+            }
+
+            CLOSED -> {
+                OfflineObservationPoll.Closed
+            }
+
+            else -> {
+                throw IOException("Unknown synthetic viewer frame")
+            }
         }
 
     private fun readPhase(input: DataInputStream): OfflineSearchPhase =
@@ -156,4 +194,5 @@ internal object ProtectedOfflineWeatherViewer {
     private const val READY = 3
     private const val DRAINED = 4
     private const val CLOSED = 5
+    private const val DISPLAY_READY = 6
 }

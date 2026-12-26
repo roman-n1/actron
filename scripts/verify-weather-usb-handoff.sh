@@ -35,7 +35,14 @@ import xml.etree.ElementTree as ET
 
 suite = ET.parse(sys.argv[1]).getroot()
 cases = suite.findall("testcase")
-assert len(cases) == 1 and not any(child.tag in {"failure", "error", "skipped"} for child in cases[0]), "Protected observation test did not pass"
+expected = {
+    "actualAndroidProviderRequiresIndependentOwnerApprovalAcrossTheProtectedTunnel",
+    "actualAndroidDisplaySnapshotCarriesRedactedCommittedGraph",
+}
+assert len(cases) == 2 and {case.attrib["name"].split("[")[0] for case in cases} == expected
+assert not any(child.tag in {"failure", "error", "skipped"} for case in cases for child in case), "Protected observation tests did not pass"
 assert "Actual Android CitySearch follows explicit consent over mutually authenticated adb reverse" in "\n".join(node.text or "" for node in suite.iter("system-out"))
 print("Actual Android CitySearch follows explicit consent over mutually authenticated adb reverse")
+assert "Actual Android CitySearch sends a redacted committed display graph after fresh consent" in "\n".join(node.text or "" for node in suite.iter("system-out"))
+print("Actual Android CitySearch sends a redacted committed display graph after fresh consent")
 PY
