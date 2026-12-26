@@ -70,7 +70,9 @@ Experimental examples have separate evidence and limits:
 
 ## Work with your agent
 
-Read [Skills for your AI](../../skills/README.md). For each task use the version
+Read [Skills for your AI](../../skills/README.md). For development of Actron itself,
+use [Actron EGM](../../skills/actron-egm/SKILL.md); consumer projects use their own
+development process. For each task use the version
 resolved by your app:
 
 - `$actron-model`: decide which machine and execution boundary to use.
