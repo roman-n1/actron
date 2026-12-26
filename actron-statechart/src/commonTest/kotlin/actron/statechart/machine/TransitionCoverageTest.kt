@@ -44,7 +44,13 @@ class TransitionCoverageTest {
         assertFailsWith<IllegalArgumentException> { TransitionCoverage(machine.id, machine.version, mapOf(TransitionId(0) to -1L)) }
         assertFailsWith<IllegalArgumentException> { TransitionCoverage(machine.id, machine.version, mapOf(TransitionId(0) to 0L)) }
         val approachingMaximum = TransitionCoverage(machine.id, machine.version, mapOf(decision.transitions.single() to Long.MAX_VALUE - 1))
-        assertEquals(Long.MAX_VALUE, approachingMaximum.record(decision).hits.values.single())
+        assertEquals(
+            Long.MAX_VALUE,
+            approachingMaximum
+                .record(decision)
+                .hits.values
+                .single(),
+        )
         val saturated = TransitionCoverage(machine.id, machine.version, mapOf(decision.transitions.single() to Long.MAX_VALUE))
         assertEquals(saturated, saturated.record(decision))
     }
