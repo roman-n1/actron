@@ -56,7 +56,20 @@ For the checkout-only [developer MCP fixture](../../tooling/actron-mcp/README.md
 explicitly selects a synthetic receipt before launching the server. `actron_list_machines` identifies
 its single fixture instance; `actron_get_state` returns the last recorded display, not live state;
 `actron_get_trace` returns bounded pages and missing observation intervals. Do not equate gaps with
-missing commits or claim a complete causal trace. This reader cannot attach to or control an app.
+missing commits or claim a complete causal trace. In the separate developer live synthetic task,
+only the Kotlin owner can authorize the protected Inspector attachment. Pending/revoked readers
+expose no machine. Distinguish the known through ordinal from the actual drained watermark and
+carry the full instance identity and decimal cursor unchanged. No MCP tool can drive consent,
+application actions or reconnect after closure.
+The typed host attachment consumes only an already-approved Inspector read
+capability and exact definition vocabulary; do not make a new MCP listener or
+consent path for an app. This remains a developer fixture, not a published API.
+For the separate closed causal-decision fixture, use `actron_get_decisions`
+and `actron_explain_decision` rather than guessing from committed displays:
+distinguish stale command identity from a guard-rejected matching transition;
+follow observed command/timer parent and root sequences, and explicitly report
+evicted ancestors. These are actual synthetic decision observations, not live
+application evidence or source mapping. Never re-run a guard to explain it.
 
 Present the specific input, affected state/transition identities, observed decision and
 supported explanation. Separate structural errors, behavioral warnings, incomplete analysis,

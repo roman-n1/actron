@@ -23,6 +23,12 @@ class DeveloperWeatherPackagingTest {
                 "actron.example.weather.app.debug.OfflineDeviceViewerIdentityKt",
                 "actron.example.weather.app.debug.DisposableOfflineViewerIdentities",
                 "actron.example.weather.app.debug.WeatherMcpFixtureExport",
+                "actron.example.weather.app.debug.WeatherLiveMcpFixture",
+                "actron.example.weather.app.debug.PrivateMcpReadBridge",
+                "actron.example.weather.app.debug.ProtectedWeatherMcpReadSource",
+                "actron.example.weather.app.debug.LiveDisplayWindow",
+                "actron.example.weather.app.debug.OwnerApprovedMetadataAttachment",
+                "actron.example.weather.app.debug.McpCausalDecisionFixture",
             )
         for (name in namesToCheck) {
             Class.forName(name)
