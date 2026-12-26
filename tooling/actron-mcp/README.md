@@ -81,3 +81,125 @@ read-only projection and revocation as the session closes. Do not bypass
 redaction, copy raw application state into the host, or allow the MCP tool to
 approve itself. A future test-only intent/replay capability must remain explicitly
 separate from this read-only surface.
+
+## Live synthetic Store witness (developer host only)
+
+The next slice connects the same three tools to the protected local Inspector
+**display v2** protocol, for a single synthetic Store on a POSIX JVM developer host.
+Use the same Python environment as above:
+
+```sh
+./gradlew :weather:debugTools:verifyWeatherLiveMcpFixture \
+  -PactronWeatherMcpPython=/tmp/actron-mcp-venv/bin/python
+```
+
+This explicit task owns the disposable Store, mutual-TLS loopback identities and
+local owner approval. The Kotlin viewer negotiates the existing protocol and
+requires its actual `ATTACHED` response before exposing display metadata. It calls
+the existing canonical decoder; a bounded retained view emits only ordinals,
+phase, active nodes and transition indices. It pulls at most two frames per host
+view; there is no data-plane work in a Store callback beyond the existing projection
+and bounded queue. Neither the MCP process nor a tool acquires or approves a grant.
+
+The private host bridge is a Unix-domain socket in a temporary directory owned by
+the fixture. On each connection it sends one bounded read-only view and closes;
+it never accepts commands or request bodies. The independently launched MCP
+stdio server reads the explicitly selected socket afresh for each tool call.
+Local owner-coordination signals used by `verify_live.py` are separate test process
+pipes, not MCP tools or application transport. A normal app build has no bridge,
+MCP server or synthetic owner actions.
+
+The live mode is `live_synthetic`, with `awaiting_owner`, `attached`, or `closed`
+status. A pending/closed connection lists no machines; stale state/trace requests
+fail without returning the previously observed display. Each attachment gets its
+own UUID-scoped instance. Any identity change, invalid frame, decreasing watermark,
+transport loss or explicit revocation terminally closes that reader. A new
+attachment requires a new owner-approved source and host invocation; no automatic
+reconnection or stale capability exists. Calls linearize at their protected viewer
+read; a call already admitted before a revocation is not retroactively erased.
+
+Live responses distinguish `known_through` (latest observed ordinal or received
+watermark) from `drained_through` (latest actual drain). A trace page's `complete`
+means only that the currently known interval was exhausted; it does not mean the
+running Store has stopped. The bounded receiver and host retention can omit
+observations. Such missing ordinal intervals are reported as gaps, not reconstructed
+commits. A real SDK client checks the pending, Idle, Loading (with loss), Success
+and revoked states against owner-scripted actual Store operations in the Gradle
+task. The independent Python SDK tests also exercise a scripted bridge for
+malformed replies, identity changes, disappearing connections and Long precision;
+those unit tests alone are **not** a real-Store/live-transport receipt.
+
+## Causal decision diagnosis (closed, CPU-only synthetic witness)
+
+Committed-display history cannot explain ignored inputs. This separate fixture
+runs a minimal search statechart through the actual `Machine.decideExplained`
+engine and the existing `CausalTraceHub` observer. It does **not** operate the
+Weather City Search Store, execute commands or schedule real work. The
+test owner supplies the exact timer and command-result inputs to the pure
+machine; neither MCP tools nor a remote viewer generate them.
+
+```sh
+./gradlew :weather:debugTools:exportMcpCausalDecisionFixture
+python tooling/actron-mcp/verify_causal.py examples/weather/debugTools/build/weather-mcp-fixture/causal.json
+python tooling/actron-mcp/server.py --causal-fixture examples/weather/debugTools/build/weather-mcp-fixture/causal.json
+```
+
+The owner explicitly selects the closed synthetic receipt. It is an allow-listed
+subset of `CausalTraceEvent.attributes()` plus the actual candidate dispositions
+and guard results, plus the active definition node before the decision. No actions, context, query strings, response bodies, guard
+labels, exception messages or unreviewed application metadata leave the fixture.
+No inferred guard evaluations or source mapping are presented.
+
+- `actron_list_machines`: exact fixture definition/version/instance.
+- `actron_get_decisions(instance, after, limit)`: bounded pages of observed
+  decisions, including ignored ones and missing sequence intervals.
+- `actron_explain_decision(instance, sequence)`: actual outcome and provenance,
+  command/timer ID, parent/root sequence, exact selected transition, candidate
+  and observed guard result. Missing ancestors remain explicit even when the
+  original observer had retained them. A missing event cannot be explained.
+
+Example: sequence 6 is `ignored:StaleCommand` (command 1, parent 3, root 2
+evicted). Sequence 7 is `ignored:NoTransition`, specifically guard rejected at
+transition 3; sequence 8 accepts command 2 with the same transition and guard
+true. No guard is re-run to answer any query. All IDs/cursors except definition-
+scoped transition indices are decimal strings, so adjacent Long values remain
+distinct in Web/JS clients.
+
+This is actual engine/observer and MCP stdio evidence; live diagnostics,
+admission-rejected input, executor timing, terminal side effects and
+cross-machine causal sessions are separate follow-on work, not covered by this
+single synthetic machine. The existing display protocol is unchanged.
+
+### Transport-independent attachment boundary (checkout-only prototype)
+
+The host-side `OwnerApprovedMetadataAttachment` is independent of Weather and
+sockets. The existing Inspector owner supplies an **already authorized**
+read-only poll/release capability and the exact instance, definition/version,
+declared node IDs and transition range. It accepts structural metadata only,
+copies admitted frames, bounds demand/retention, distinguishes drained from
+known observations, and terminally drops history after a closed or invalid
+feed. It cannot grant consent, dispatch a machine input or serialize arbitrary
+application values.
+
+Weather's protected display-v2 client delegates to this same attachment only
+after the provider actually replies `ATTACHED`. The in-process variant uses
+the existing Inspector router's exact owner-approved key; it opens no socket.
+A new owner-approved attachment invalidates the old one; a pending request
+does not. The Weather adapter still requires the canonical redacted display
+round-trip before exposing metadata. The MCP Python host remains restricted
+to the synthetic Weather schema and does not discover arbitrary applications.
+
+This is deliberately still test-classpath-only. The path to a real application
+adapter is to extract the common protected Inspector session contract (the
+current remote router and negotiation are developer fixtures), provision an
+immutable attachment vocabulary from the app's explicitly permitted machine
+definitions, and share that same owner session with local/remote viewer and
+MCP consumers. The app supplies sanitized display and causal metadata, and the
+owner authorizes the exact instance; the core and regular release binaries
+must not acquire an MCP/network dependency. The host can then expand the
+strict reader beyond Weather's synthetic vocabulary while retaining bounds,
+identity checks and revocation. Verify on an actual installed app with fresh
+approval/denial, reconnect, two instances with the same definition, slow-reader
+loss, closed/replaced capabilities, malformed frames, and release artifact
+exclusion before claiming production support. Do not create a second listener
+or permission path solely for MCP.

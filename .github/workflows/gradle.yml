@@ -166,6 +166,15 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 "$RUNNER_TEMP/actron-mcp/bin/python" -m unittest discover -s tooling/actron-mcp -p 'test_*.py'
           "$RUNNER_TEMP/actron-mcp/bin/python" tooling/actron-mcp/verify_fixture.py \
             examples/weather/debugTools/build/weather-mcp-fixture/receipt.json
+      - name: Verify the live synthetic Store via protected MCP host
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        run: ./gradlew :weather:debugTools:verifyWeatherLiveMcpFixture -PactronWeatherMcpPython="$RUNNER_TEMP/actron-mcp/bin/python" --console=plain
+      - name: Verify synthetic causal decisions through MCP
+        if: matrix.target == 'jvmTest'
+        run: |
+          ./gradlew :weather:debugTools:exportMcpCausalDecisionFixture --console=plain
+          "$RUNNER_TEMP/actron-mcp/bin/python" tooling/actron-mcp/verify_causal.py examples/weather/debugTools/build/weather-mcp-fixture/causal.json
       - name: Upload the Weather IDE graph and source stamp
         if: matrix.target == 'jvmTest'
         uses: actions/upload-artifact@v4
