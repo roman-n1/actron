@@ -17,7 +17,9 @@ class OfflineWeatherDemoWindowTest {
         runComposeUiTest {
             setContent { MaterialTheme { OfflineWeatherDemoWindow() } }
             onNodeWithText("Start demo").performClick()
-            onNodeWithText("Attach viewer").performClick()
+            onNodeWithText("Read-only viewer · latest observed phase").assertExists()
+            onNodeWithText("Request viewer").performClick()
+            onNodeWithText("Allow viewer").performClick()
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Idle · skipped: 0").fetchSemanticsNodes().isNotEmpty() }
 
             onNodeWithText("Detach viewer").performClick()
@@ -25,7 +27,8 @@ class OfflineWeatherDemoWindowTest {
             onNodeWithText("Run synthetic search").performClick()
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Requests: 1").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("offline-weather-viewer").assertTextEquals("Disconnected")
-            onNodeWithText("Attach viewer").performClick()
+            onNodeWithText("Request viewer").performClick()
+            onNodeWithText("Allow viewer").performClick()
             onNodeWithTag("offline-weather-viewer").assertTextEquals("Loading · skipped: 0")
             onNodeWithText("Complete fake response").performClick()
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Success · skipped: 0").fetchSemanticsNodes().isNotEmpty() }
@@ -35,5 +38,29 @@ class OfflineWeatherDemoWindowTest {
 
             onNodeWithText("Stop demo").performClick()
             onNodeWithTag("offline-weather-viewer").assertDoesNotExist()
+        }
+
+    @Test
+    fun pendingAndCancelledViewerReceivesNoStatusUntilExplicitlyAllowed() =
+        runComposeUiTest {
+            setContent { MaterialTheme { OfflineWeatherDemoWindow() } }
+            onNodeWithText("Start demo").performClick()
+            onNodeWithText("Request viewer").performClick()
+            onNodeWithTag("offline-weather-viewer").assertTextEquals("Disconnected")
+
+            onNodeWithText("Run synthetic search").performClick()
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Requests: 1").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("offline-weather-viewer").assertTextEquals("Disconnected")
+            onNodeWithText("Cancel request").performClick()
+            onNodeWithTag("offline-weather-viewer").assertTextEquals("Disconnected")
+            onNodeWithText("Allow viewer").assertDoesNotExist()
+
+            onNodeWithText("Request viewer").performClick()
+            onNodeWithTag("offline-weather-viewer").assertTextEquals("Disconnected")
+            onNodeWithText("Allow viewer").performClick()
+            onNodeWithTag("offline-weather-viewer").assertTextEquals("Loading · skipped: 0")
+            onNodeWithText("Complete fake response").performClick()
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Success · skipped: 0").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("Requests: 1").assertExists()
         }
 }
