@@ -10,6 +10,7 @@ import actron.statechart.machine.CommandRegistration
 import actron.statechart.machine.Decision
 import actron.statechart.machine.EffectEnvelope
 import actron.statechart.machine.ExecutorCheckpoint
+import actron.statechart.machine.IgnoreReason
 import actron.statechart.machine.LaneChange
 import actron.statechart.machine.LaneId
 import actron.statechart.machine.Lanes
@@ -210,7 +211,8 @@ class Branch<C : Any, A : Action, CMD : Any, E : Event>(
         ending.keys.retainAll(snapshot.commands.keys)
         // The live executor reports an abandoned command at once; here the report is decided at once.
         for (entry in abandoned) {
-            ending[entry.registration.id] = entry.registration
+            // Latest may already have revoked this owner in the committing decision.
+            if (entry.registration.id in snapshot.commands) ending[entry.registration.id] = entry.registration
             apply(MachineInput.CommandAbandoned(entry.registration.id, entry.reason, now))
         }
         return decision
@@ -238,17 +240,34 @@ private fun <C : Any, A : Action, CMD : Any, E : Event> Recording<C, A, CMD, E>.
             }
     for (recorded in commands) {
         if (recorded.command == registration.command && recorded.lane == registration.lane) {
-            return buildList {
-                for (step in steps) {
-                    when (val input = step.input) {
-                        is MachineInput.CommandResult -> if (input.command == recorded.id) add(MachineInput.CommandResult(registration.id, input.action, now))
-                        is MachineInput.CommandCompleted -> if (input.command == recorded.id) add(MachineInput.CommandCompleted(registration.id, now))
-                        is MachineInput.CommandFailed -> if (input.command == recorded.id) add(MachineInput.CommandFailed(registration.id, input.failure, now))
-                        else -> Unit
-                    }
-                }
-            }
+            return steps.answersFrom(recorded.id, registration.id, now)
         }
     }
     return emptyList()
+}
+
+private fun <C : Any, A : Action, CMD : Any, E : Event> List<RecordedStep<C, A, CMD, E>>.answersFrom(
+    recorded: CommandId,
+    current: CommandId,
+    now: MachineTime,
+): List<MachineInput<A>> =
+    buildList {
+        // A late output was never an answer of this owner. Remapping its id
+        // to an equal new command would incorrectly turn it into a fresh result.
+        val owned = this@answersFrom.filterNot { it is RecordedStep.Ignored && it.reason == IgnoreReason.StaleCommand }
+        for (step in owned) appendAnswer(step.input, recorded, current, now)
+    }
+
+private fun <A : Action> MutableList<MachineInput<A>>.appendAnswer(
+    input: MachineInput<A>,
+    recorded: CommandId,
+    current: CommandId,
+    now: MachineTime,
+) {
+    when (input) {
+        is MachineInput.CommandResult -> if (input.command == recorded) add(MachineInput.CommandResult(current, input.action, now))
+        is MachineInput.CommandCompleted -> if (input.command == recorded) add(MachineInput.CommandCompleted(current, now))
+        is MachineInput.CommandFailed -> if (input.command == recorded) add(MachineInput.CommandFailed(current, input.failure, now))
+        else -> Unit
+    }
 }
