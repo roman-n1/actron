@@ -9,6 +9,7 @@ import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ComposeNode
 import androidx.compose.runtime.Composition
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withRunningRecomposer
 import kotlinx.coroutines.Deferred
@@ -177,9 +178,11 @@ internal class TestStore(
 internal fun BucketReader(
     viewStore: ViewStore<UiState, UiAction, UiEvent>,
     log: MutableList<Int>,
+    onApplied: (Int) -> Unit,
 ) {
     val bucket = viewStore.select { (it as UiState.Ready).value / 10 }
     log += bucket
+    SideEffect { onApplied(bucket) }
 }
 
 @Composable

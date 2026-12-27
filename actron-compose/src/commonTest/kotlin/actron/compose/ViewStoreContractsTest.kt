@@ -1,10 +1,13 @@
 package actron.compose
 
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withRunningRecomposer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -27,17 +30,27 @@ class ViewStoreContractsTest {
             val store = TestStore(UiState.Ready(1))
             val buckets = mutableListOf<Int>()
             val parents = mutableListOf<Int>()
+            val rawApplied = listOf(1, 2, 12, 15).associateWith { CompletableDeferred<Unit>() }
+            val changedBucketApplied = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
                 val viewStore = rememberViewStore(store)
                 parents += 1
-                BucketReader(viewStore, buckets)
-            }, afterSetContent = { pumpFrame ->
+                BucketReader(viewStore, buckets) { bucket ->
+                    if (bucket == 1) changedBucketApplied.complete(Unit)
+                }
+                RawStateReader(viewStore, rawApplied)
+            }, afterSetContent = { frames ->
+                frames.awaitApplied(rawApplied.getValue(1), "initial raw state")
                 store.state.value = UiState.Ready(2)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(rawApplied.getValue(2), "raw state 2")
+                assertEquals(listOf(0), buckets)
                 store.state.value = UiState.Ready(12)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(rawApplied.getValue(12), "raw state 12")
+                frames.awaitApplied(changedBucketApplied, "selected bucket 1")
+                assertEquals(listOf(0, 1), buckets)
                 store.state.value = UiState.Ready(15)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(rawApplied.getValue(15), "raw state 15")
+                assertEquals(listOf(0, 1), buckets)
             })
 
             assertEquals(listOf(0, 1), buckets, "the reader recomposed once for 1 -> 12 (a new bucket) and not for 1 -> 2 or 12 -> 15 (the same bucket)")
@@ -382,4 +395,15 @@ class ViewStoreContractsTest {
                 },
             )
         }
+}
+
+// Separate restart scope: observing actual state propagation must not make the parent
+// or its derived-state reader subscribe to the whole source state.
+@Composable
+private fun RawStateReader(
+    viewStore: ViewStore<UiState, UiAction, UiEvent>,
+    applied: Map<Int, CompletableDeferred<Unit>>,
+) {
+    val value = (viewStore.state as UiState.Ready).value
+    SideEffect { applied.getValue(value).complete(Unit) }
 }
