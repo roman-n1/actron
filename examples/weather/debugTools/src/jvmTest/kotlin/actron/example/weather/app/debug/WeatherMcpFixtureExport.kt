@@ -112,22 +112,9 @@ private fun fixtureReceipt(
             put("through", through)
         }
         putJsonArray("frames") {
-            observations.forEach { observation ->
-                val display = observation.payload as OfflineObservationPayload.Display
-                // Reuse the canonical Inspector admission, including schema, graph and redaction checks.
-                val frame = WeatherLiveSearchSnapshot.decode(WeatherLiveSearchSnapshot.encode(display.frame))
-                add(
-                    buildJsonObject {
-                        put("ordinal", observation.ordinal)
-                        put("phase", observation.phase.name)
-                        putJsonArray("active") { frame.active.forEach { add(it) } }
-                        putJsonArray("transitions") {
-                            frame.hits.keys
-                                .sorted()
-                                .forEach { add(it) }
-                        }
-                    },
-                )
-            }
+            observations.forEach { add(mcpDisplayMetadata(it)) }
         }
     }
+
+/** Only the canonical redacted Inspector display and its attachment ordinal leave this boundary. */
+internal fun mcpDisplayMetadata(observation: OfflineSearchObservation): JsonObject = observation.metadataFrame().weatherDisplayJson()

@@ -66,8 +66,9 @@ internal class ComposeHarness(
 internal suspend fun TestScope.withComposeHarness(block: suspend ComposeHarness.() -> Unit) {
     val frames = CompositionFrames(testScheduler)
     try {
-        withContext(frames.clock) {
+        withContext(frames.context) {
             withRunningRecomposer { recomposer ->
+                testScheduler.runCurrent()
                 val applications = Snapshot.registerApplyObserver { _, _ -> frames.signalAppliedSnapshot() }
                 val harness = ComposeHarness(recomposer, frames)
                 try {
