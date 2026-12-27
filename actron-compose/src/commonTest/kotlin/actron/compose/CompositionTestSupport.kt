@@ -46,7 +46,11 @@ internal class CompositionFrames(
         wakeups.close()
     }
 
-    suspend operator fun invoke() {
+    fun signalAppliedSnapshot() {
+        wakeups.trySend(Unit)
+    }
+
+    operator fun invoke() {
         scheduler.runCurrent()
         Snapshot.sendApplyNotifications()
         frameTimeNanos += 16_000_000L
@@ -105,6 +109,8 @@ internal suspend fun TestScope.withNodeComposition(
     try {
         withContext(frames.clock) {
             withRunningRecomposer { recomposer ->
+                // Registered before any tested writes, after the recomposer attaches its observer.
+                val applications = Snapshot.registerApplyObserver { _, _ -> frames.signalAppliedSnapshot() }
                 val composition = Composition(TestApplier(root), recomposer)
                 try {
                     composition.setContent(content)
@@ -114,6 +120,7 @@ internal suspend fun TestScope.withNodeComposition(
                     repeat(2) { frames() }
                 } finally {
                     composition.dispose()
+                    applications.dispose()
                     frames()
                 }
             }
