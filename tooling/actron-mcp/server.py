@@ -90,15 +90,18 @@ class Recording:
             delivery = object_with(data["delivery"], ("kind", "through"))
             require(delivery["kind"] == "closed")
             through = bounded_int(delivery["through"], 0, MAX_ORDINAL)
-            entries = data["frames"]
-            require(isinstance(entries, list) and len(entries) <= min(through, MAX_FRAMES))
-            frames = tuple(Frame.parse(entry, through) for entry in entries)
-            ordinals = tuple(frame.ordinal for frame in frames)
-            require(ordinals == tuple(sorted(set(ordinals))))
-            return cls(through, frames)
+            return cls.parse_window(through, data["frames"])
         except (ValueError, RecursionError):
             # Never include contents, arbitrary field names or parser diagnostics.
             raise ValueError("Invalid synthetic Inspector receipt") from None
+
+    @classmethod
+    def parse_window(cls, through, entries):
+        require(isinstance(entries, list) and len(entries) <= min(through, MAX_FRAMES))
+        frames = tuple(Frame.parse(entry, through) for entry in entries)
+        ordinals = tuple(frame.ordinal for frame in frames)
+        require(ordinals == tuple(sorted(set(ordinals))))
+        return cls(through, frames)
 
     @classmethod
     def load(cls, path):
@@ -156,38 +159,67 @@ class Recording:
         }
 
 
-def build_server(recording):
-    server = FastMCP(
-        "Actron synthetic Inspector reader",
-        instructions="Closed, offline synthetic display only. Gaps are missing observations, not missing machine transitions.",
-    )
-    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+class OfflineReader:
+    def __init__(self, recording):
+        self.recording = recording
 
+    def list_machines(self):
+        return self.recording.list_machines()
+
+    def get_state(self, instance):
+        self.check_instance(instance)
+        return self.recording.latest()
+
+    def get_trace(self, instance, after, limit):
+        self.check_instance(instance)
+        return self.recording.trace(after, limit)
+
+    @staticmethod
     def check_instance(instance):
         if instance != INSTANCE:
             raise ValueError("Unknown machine instance; list recorded machines first")
 
+
+def build_server(recording):
+    return build_reader_server(OfflineReader(recording))
+
+
+def build_reader_server(reader):
+    server = FastMCP(
+        "Actron synthetic Inspector reader",
+        instructions="Synthetic read-only Inspector display. Check each result's mode and status. Gaps are missing observations, not missing machine transitions.",
+    )
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
     @server.tool(annotations=read_only)
     def actron_list_machines() -> dict[str, Any]:
-        """List the one machine represented by this explicit offline receipt."""
-        return recording.list_machines()
+        """List the machine only if the selected reader can expose it."""
+        return reader.list_machines()
 
     @server.tool(annotations=read_only)
     def actron_get_state(instance: str) -> dict[str, Any]:
-        """Return the last retained committed display, not a live state."""
-        check_instance(instance)
-        return recording.latest()
+        """Return the last retained committed display and its observation status."""
+        return reader.get_state(instance)
 
     @server.tool(annotations=read_only)
     def actron_get_trace(instance: str, after: str = "0", limit: int = 64) -> dict[str, Any]:
         """Page through observed committed displays and missing ordinal intervals."""
-        check_instance(instance)
-        return recording.trace(after, limit)
+        return reader.get_trace(instance, after, limit)
 
     return server
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--causal-fixture":
+        from causal_source import serve_causal
+
+        serve_causal(sys.argv[2])
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "--live-socket":
+        from live_source import LiveReader, UnixSnapshotSource
+
+        build_reader_server(LiveReader(UnixSnapshotSource(Path(sys.argv[2])))).run(transport="stdio")
+        return
     if len(sys.argv) != 2:
         raise SystemExit("Supply the explicit synthetic fixture receipt at launch")
     try:
