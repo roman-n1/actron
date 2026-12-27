@@ -28,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Test HarmonyOS staging with synthetic ELF files
+        run: python3 -m unittest discover -s verification/native-host/ohos -p 'test_*.py'
       - name: Run Actron through its C smoke entry point
         shell: bash
         run: |

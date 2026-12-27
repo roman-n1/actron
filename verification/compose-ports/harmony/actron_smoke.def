@@ -1,0 +1,2 @@
+headers = actron_smoke.h
+package = actron_smoke_native

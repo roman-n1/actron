@@ -16,6 +16,11 @@ the signatures in `actron-statechart/src/commonMain/kotlin/actron/statechart/mac
 
 ## Modeling decisions
 
+Apply [actron-minimize](../actron-minimize/SKILL.md) before choosing a state or transition:
+minimize representable invalid combinations and redundant facts while preserving every permitted
+behavior, including cancellation, restore and effects. If the sibling skill is not installed,
+use the resolved version's state cookbook and the same principle; do not claim formal minimality.
+
 - Our concrete StateChart `Machine` is the only application reducer. Do not introduce a
   handwritten reducer interface, standalone Store DSL, or legacy coroutine chart adapter.
   `StoreBuilder` and `createRuntimeStore` are internal engine infrastructure.

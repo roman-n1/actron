@@ -1,6 +1,7 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.example.weather.core.domain.City
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
@@ -40,12 +41,16 @@ class ProtectedAndroidObservationTest {
             check(folderName.matches(Regex("actron-protected-[0-9a-f]{32}")))
             val port = requireNotNull(args.getString("actronProtectedPort")).toInt()
             require(port in 1..65535)
+            val mode = OfflineObservationMode.valueOf(requireNotNull(args.getString("actronProtectedMode")))
             val root: File = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
             val folder = File(root, folderName)
             val tls = loadOfflineDeviceIdentity(folder)
-            val router = OfflineWeatherViewerRouter()
+            val router = OfflineWeatherViewerRouter(mode)
+            val snapshotter = WeatherLiveSearchSnapshot
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val response = CompletableDeferred<List<CityOption>>()
+            val query = "PRIVATE-NATIVE-QUERY"
+            val option = CityOption(City("PRIVATE-NATIVE-CITY", 61.123456, -73.654321), "PRIVATE-NATIVE-REGION")
             val loading = CompletableDeferred<Unit>()
             val success = CompletableDeferred<Unit>()
             val requests = AtomicInteger()
@@ -58,9 +63,21 @@ class ProtectedAndroidObservationTest {
                         decision: Decision<CitySearchState, Unit, CitySearchEvent>,
                     ) {
                         val phase = decision.snapshot.context.offlinePhase()
-                        router.observe(phase)
+                        when (mode) {
+                            OfflineObservationMode.Phase -> router.observe(phase)
+                            OfflineObservationMode.Display -> router.observe(OfflineObservationPayload.Display(snapshotter.capture(decision)))
+                        }
                         if (phase == OfflineSearchPhase.Loading) loading.complete(Unit)
-                        if (phase == OfflineSearchPhase.Success) success.complete(Unit)
+                        val state = decision.snapshot.context
+                        if (state is CitySearchState.Success) {
+                            check(state.query == query && state.revision > 0 && state.results == listOf(option))
+                            check(
+                                decision.snapshot.configuration.active
+                                    .map { it.value } == listOf("Success"),
+                            )
+                            check(decision.transitions.map { it.index } == listOf(6))
+                            success.complete(Unit)
+                        }
                     }
                 }
             val store =
@@ -81,7 +98,7 @@ class ProtectedAndroidObservationTest {
                 // Owner control is a local explicit test signal, not a byte from the viewer.
                 connect(tls, port, router) {
                     OfflineAndroidOwnerSignal.await(folder, "allow")
-                    store.dispatch(CitySearchAction.ChangeQuery("Synthetic private city"))
+                    store.dispatch(CitySearchAction.ChangeQuery(query))
                     runBlocking {
                         withTimeout(10_000) {
                             loading.await()
@@ -94,7 +111,7 @@ class ProtectedAndroidObservationTest {
                 val complete =
                     scope.launch {
                         runInterruptible(Dispatchers.IO) { OfflineAndroidOwnerSignal.await(folder, "complete") }
-                        response.complete(emptyList())
+                        response.complete(listOf(option))
                     }
                 try {
                     // Same machine, separate authenticated tunnel, fresh local approval.
@@ -114,7 +131,12 @@ class ProtectedAndroidObservationTest {
                 response.cancel()
                 scope.cancel()
             }
-            val evidence = Bundle().apply { putString("actronProtectedResult", "same-request") }
+            val result =
+                when (mode) {
+                    OfflineObservationMode.Phase -> "same-request"
+                    OfflineObservationMode.Display -> "same-request-redacted"
+                }
+            val evidence = Bundle().apply { putString("actronProtectedResult", result) }
             InstrumentationRegistry.getInstrumentation().sendStatus(0, evidence)
         }
 
