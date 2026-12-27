@@ -1,8 +1,11 @@
 package actron.compose
 
 import actron.core.Store
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -17,7 +20,20 @@ class StoreOwnershipTest {
         runTest(UnconfinedTestDispatcher()) {
             val value = mutableStateOf(1)
             val seen = mutableListOf<Int>()
-            withComposition(content = { seen += value.value }, afterSetContent = { value.value = 2 })
+            val initialApplied = CompletableDeferred<Unit>()
+            val changedApplied = CompletableDeferred<Unit>()
+            withNodeComposition(TestNode(), content = {
+                val snapshot = value.value
+                SideEffect {
+                    seen += snapshot
+                    if (snapshot == 1) initialApplied.complete(Unit)
+                    if (snapshot == 2) changedApplied.complete(Unit)
+                }
+            }, afterSetContent = { frames ->
+                frames.awaitApplied(initialApplied, "initial snapshot")
+                Snapshot.withMutableSnapshot { value.value = 2 }
+                frames.awaitApplied(changedApplied, "changed snapshot")
+            })
             assertEquals(listOf(1, 2), seen)
         }
 
