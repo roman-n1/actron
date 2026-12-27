@@ -81,6 +81,7 @@ kotlin {
         getByName("androidDeviceTest").dependencies {
             implementation("androidx.activity:activity-compose:1.13.0")
             implementation("androidx.compose.ui:ui-test-junit4:1.11.0")
+            implementation(libs.androidx.test.espresso)
             implementation("androidx.test:runner:1.7.0")
             implementation("androidx.test:rules:1.7.0")
             implementation("androidx.test.ext:junit:1.3.0")

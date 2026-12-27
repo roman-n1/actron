@@ -59,10 +59,8 @@ internal class StoreInputs<S : State, A : Action, E : Event>(
     fun commit(
         state: S,
         nextState: S,
-        publish: () -> Unit,
     ) {
         val input = processing.commit()
-        publish()
         val currentRevision = ++revision
         trace { StoreTrace.StateCommitted(input, currentRevision, state, nextState) }
     }
