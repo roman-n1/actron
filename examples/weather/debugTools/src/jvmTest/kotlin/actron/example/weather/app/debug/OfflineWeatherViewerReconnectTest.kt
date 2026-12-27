@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class OfflineWeatherViewerReconnectTest {
     @Test
-    fun replacementViewerFollowsTheSameRunningStoreWithoutReplayingOldDelivery() =
+    fun incompatibleViewerCannotReplaceTheCurrentViewerOrRestartTheRunningStore() =
         runTest {
             val response = CompletableDeferred<List<CityOption>>()
             val router = OfflineWeatherViewerRouter()
@@ -53,7 +53,7 @@ class OfflineWeatherViewerReconnectTest {
             try {
                 store.start()
                 runCurrent()
-                val a = router.attach()
+                val a = router.approveCompatibleViewer()
                 router.present(router.poll(a))
                 assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Idle, 0), router.status(a))
 
@@ -72,9 +72,14 @@ class OfflineWeatherViewerReconnectTest {
                 runCurrent()
                 assertIs<CitySearchState.Loading>(store.state.value.context)
                 assertEquals(listOf("Synthetic private input"), requestedQueries)
-                val b = router.attach()
+                val b = router.approveCompatibleViewer()
                 router.present(router.poll(b))
                 assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Loading, 0), router.status(b))
+
+                assertEquals(
+                    OfflineViewerRequestResult.UnsupportedVersion,
+                    router.requestAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION + 1),
+                )
 
                 // The old delivery was polled before detach but arrives after the new baseline.
                 router.present(held)
@@ -91,5 +96,14 @@ class OfflineWeatherViewerReconnectTest {
                 router.close()
                 store.closeAndJoin()
             }
+            assertEquals(
+                OfflineViewerRequestResult.Closed,
+                router.requestAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION),
+            )
         }
+}
+
+private fun OfflineWeatherViewerRouter.approveCompatibleViewer(): OfflineViewerAttachment {
+    val request = assertIs<OfflineViewerRequestResult.Pending>(requestAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION))
+    return assertIs<OfflineViewerAttachResult.Attached>(allow(request.request)).key
 }

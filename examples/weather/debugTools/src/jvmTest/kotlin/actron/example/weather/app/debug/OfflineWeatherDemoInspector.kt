@@ -50,6 +50,10 @@ internal fun OfflineWeatherDemoWindow() {
 private sealed interface DemoViewer {
     data object Detached : DemoViewer
 
+    data class AwaitingConfirmation(
+        val request: OfflineViewerRequest,
+    ) : DemoViewer
+
     data class Attached(
         val key: OfflineViewerAttachment,
         val status: OfflineObservationViewStatus,
@@ -93,14 +97,35 @@ private fun RunningOfflineWeatherDemo(onStop: () -> Unit) {
     }
     Text("Requests: $requests")
 
-    Text("Read-only viewer")
+    Text("Read-only viewer · latest observed phase")
     val status =
         when (val current = viewer) {
             DemoViewer.Detached -> {
                 Button(onClick = {
-                    val key = session.attach()
-                    viewer = DemoViewer.Attached(key, session.read(key))
-                }) { Text("Attach viewer") }
+                    viewer =
+                        when (val result = session.requestViewer()) {
+                            is OfflineViewerRequestResult.Pending -> DemoViewer.AwaitingConfirmation(result.request)
+                            else -> DemoViewer.Detached
+                        }
+                }) { Text("Request viewer") }
+                OfflineObservationViewStatus.Disconnected
+            }
+
+            is DemoViewer.AwaitingConfirmation -> {
+                Text("Allow this local viewer to read synthetic search phases?")
+                Row {
+                    Button(onClick = {
+                        viewer =
+                            when (val result = session.allowViewer(current.request)) {
+                                is OfflineViewerAttachResult.Attached -> DemoViewer.Attached(result.key, session.read(result.key))
+                                OfflineViewerAttachResult.Denied -> DemoViewer.Detached
+                            }
+                    }) { Text("Allow viewer") }
+                    Button(onClick = {
+                        session.cancelViewer(current.request)
+                        viewer = DemoViewer.Detached
+                    }) { Text("Cancel request") }
+                }
                 OfflineObservationViewStatus.Disconnected
             }
 

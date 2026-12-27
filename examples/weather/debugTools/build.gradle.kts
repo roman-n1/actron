@@ -74,6 +74,9 @@ kotlin {
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
         }
+        named("jvmTest") {
+            kotlin.srcDir("src/observationDemoJvmTest/kotlin")
+        }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
@@ -119,6 +122,14 @@ tasks.register<JavaExec>("runOfflineWeatherInspector") {
     dependsOn("jvmTestClasses")
     classpath(usbInspectorTestClasses.map { it.classpath })
     mainClass.set("actron.example.weather.app.debug.OfflineWeatherDemoInspector")
+}
+
+tasks.register<JavaExec>("runProtectedOfflineWeatherInspector") {
+    group = "application"
+    description = "Open the separate protected loopback demo with synthetic data"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.ProtectedOfflineWeatherDemoInspector")
 }
 
 val weatherDebugJar = tasks.named<Jar>("jvmJar")

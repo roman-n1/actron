@@ -1,0 +1,21 @@
+name: Flat chart editor
+
+on:
+  pull_request:
+    paths:
+      - 'tooling/flat-chart-editor/**'
+      - '.github/workflows/flat-chart-editor.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  editor-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: bash tooling/flat-chart-editor/test.sh

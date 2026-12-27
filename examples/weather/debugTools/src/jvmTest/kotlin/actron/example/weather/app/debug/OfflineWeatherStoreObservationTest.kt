@@ -83,6 +83,49 @@ class OfflineWeatherStoreObservationTest {
         }
 
     @Test
+    fun latestViewCatchesUpAfterTheStoreBecomesQuietWithoutRepeatingWork() =
+        runTest {
+            var requests = 0
+            val response = CompletableDeferred<List<CityOption>>()
+            val session =
+                offlineObservationSession(OfflineObservationDelivery.LatestSnapshot) {
+                    requests++
+                    response.await()
+                }
+            val view = OfflineWeatherObservationView()
+            try {
+                session.store.start()
+                runCurrent()
+                view.accept(session.queue.poll())
+                assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Idle, 0), view.status)
+
+                // Stop reading while real committed updates fill the one-slot queue.
+                session.store.dispatch(CitySearchAction.ChangeQuery("Synthetic private input"))
+                runCurrent()
+                assertIs<CitySearchState.Debouncing>(session.store.state.value.context)
+                advanceTimeBy(350.milliseconds)
+                runCurrent()
+                assertIs<CitySearchState.Loading>(session.store.state.value.context)
+                assertEquals(1, requests)
+                response.complete(emptyList())
+                runCurrent()
+                assertIs<CitySearchState.Success>(session.store.state.value.context)
+                assertEquals(2L, session.queue.droppedCount)
+
+                // No further input, no redispatch and no invented intermediate steps.
+                view.accept(session.queue.poll())
+                assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Success, 2), view.status)
+                view.accept(session.queue.poll())
+                assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Success, 2), view.status)
+                assertEquals(1, requests)
+            } finally {
+                session.close()
+            }
+            view.accept(session.queue.poll())
+            assertEquals(OfflineObservationViewStatus.Disconnected, view.status)
+        }
+
+    @Test
     fun endingAnActiveSessionCancelsTheRequestAndDiscardsItsPendingObservation() =
         runTest {
             val requestStarted = CompletableDeferred<Unit>()
@@ -155,8 +198,11 @@ class OfflineWeatherStoreObservationTest {
         }
 }
 
-private fun TestScope.offlineObservationSession(repository: CitySearchRepository): OfflineObservationSession {
-    val queue = OfflineWeatherObservationPipe(1)
+private fun TestScope.offlineObservationSession(
+    delivery: OfflineObservationDelivery = OfflineObservationDelivery.Ordered,
+    repository: CitySearchRepository,
+): OfflineObservationSession {
+    val queue = OfflineWeatherObservationPipe(1, delivery)
     val observer = CommittedCitySearchObserver(queue)
     val store =
         MachineStore(

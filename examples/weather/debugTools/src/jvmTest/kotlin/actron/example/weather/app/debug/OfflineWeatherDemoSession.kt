@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import javax.net.ssl.SSLSocket
 
 /** Local demo host. Observation carries only a phase; fixture controls never come from the viewer. */
 internal class OfflineWeatherDemoSession(
@@ -59,12 +60,21 @@ internal class OfflineWeatherDemoSession(
         response.complete(emptyList())
     }
 
-    fun attach() = router.attach()
+    fun serveProtectedViewer(
+        socket: SSLSocket,
+        approve: (OfflineViewerRequest) -> Boolean,
+    ) = ProtectedOfflineWeatherViewer.serve(socket, router, approve)
+
+    fun requestViewer() = router.requestAttach(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION)
+
+    fun cancelViewer(request: OfflineViewerRequest) = router.cancel(request)
+
+    fun allowViewer(request: OfflineViewerRequest) = router.allow(request)
 
     fun detach(attachment: OfflineViewerAttachment) = router.detach(attachment)
 
     fun read(attachment: OfflineViewerAttachment): OfflineObservationViewStatus {
-        // One slot: consume at most one waiting observation plus the tail-loss watermark.
+        // One latest slot: consume its observation plus the tail-loss watermark.
         // Concurrent producer activity signals another read without accumulating notifications.
         repeat(2) { router.present(router.poll(attachment)) }
         return router.status(attachment)
