@@ -22,8 +22,8 @@ import actron.statechart.machine.Lanes
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineTime
 import actron.statechart.machine.PendingEffect
-import actron.statechart.machine.stateMachine
 import actron.statechart.machine.typedInvokedMachine
+import actron.statechart.machine.typedStateMachine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -74,7 +74,7 @@ class InvocationPersistenceTest {
         DefinitionVersion(parentVersion),
         Parent.Idle(),
         child =
-            stateMachine(DefinitionId("child"), DefinitionVersion(childVersion), StateId("Working")) {
+            typedStateMachine(DefinitionId("child"), DefinitionVersion(childVersion), initialId = StateId("Working")) {
                 state(StateId("Working")) {
                     onEnter {
                         context += 1

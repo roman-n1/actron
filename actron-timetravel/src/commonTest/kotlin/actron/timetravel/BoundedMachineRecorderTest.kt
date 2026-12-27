@@ -32,7 +32,7 @@ class BoundedMachineRecorderTest {
     private val idle = StateId("Idle")
     private val busy = StateId("Busy")
     private val machine =
-        stateMachine<Int, Act, String, Ev>(DefinitionId("bounded"), DefinitionVersion("1"), idle) {
+        typedStateMachine<Int, Act, String, Ev>(DefinitionId("bounded"), DefinitionVersion("1"), idle) {
             state(idle) { on<Act.Go>(busy) }
             state(busy) {
                 onEnter {

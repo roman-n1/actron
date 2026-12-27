@@ -10,10 +10,10 @@ import actron.statechart.StateId
 import actron.statechart.StateNode
 import actron.statechart.Transition
 
-/** One machine with simultaneously active typed regions. Shared inputs are broadcast to
+/** Root-region form of [typedStateMachine] with simultaneously active typed regions. Shared inputs are broadcast to
  * all matching regions in one decision; each region owns its commands and timers.
  */
-fun <C : Any, A : Action, CMD : Any, E : Event> parallelStateMachine(
+fun <C : Any, A : Action, CMD : Any, E : Event> typedStateMachine(
     id: DefinitionId,
     version: DefinitionVersion,
     build: ParallelStateMachineBuilder<C, A, CMD, E>.() -> Unit,
