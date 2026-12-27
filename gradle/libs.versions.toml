@@ -1,5 +1,5 @@
 [versions]
-decompose = "3.5.0"
+decompose = "3.7.0"
 ktlint = "1.8.0"
 detekt = "2.0.0-alpha.6"
 actron = "1.0.0-beta.4"
@@ -29,6 +29,7 @@ compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-mu
 compose-uiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-multiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
 decompose-core = { module = "com.arkivanov.decompose:decompose", version.ref = "decompose" }
+decompose-extensions-compose = { module = "com.arkivanov.decompose:extensions-compose", version.ref = "decompose" }
 coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
 rin = { group = "io.github.takahirom.rin", name = "rin", version.ref = "rin" }

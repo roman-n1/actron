@@ -88,7 +88,7 @@ dependencies {
     implementation(project(":weather:shared"))
     debugImplementation(project(":weather:debugTools"))
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("com.arkivanov.decompose:decompose:3.5.0")
+    implementation(libs.decompose.core)
     implementation("io.ktor:ktor-client-core:3.5.0")
     if (citySearchFixture == "retry") {
         implementation(libs.coroutines.core)

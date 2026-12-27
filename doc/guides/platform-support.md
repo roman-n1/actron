@@ -7,7 +7,7 @@ Central release.
 | Modules | Targets |
 | --- | --- |
 | Statechart (including Store runtime, journals, logging and causal tracing), persistence, test, timetravel | Android JVM, JVM, JS, Wasm JS, Wasm WASI; all Native targets listed below |
-| Decompose (including sessions) | Android JVM, JVM, JS, Wasm JS; all three iOS targets, macOS Arm64, both tvOS targets, watchOS Arm64 and Simulator Arm64 |
+| Decompose (including sessions) | Android JVM, JVM, JS, Wasm JS; all three iOS targets, macOS Arm64, Linux x64 and Arm64, both tvOS targets, watchOS Arm64 and Simulator Arm64 |
 | Compose (including pending effects) and timetravel-compose | Android JVM, JVM desktop, browser JS/Wasm JS, iOS Arm64 and Simulator Arm64, macOS Native Arm64 (experimental in Compose) |
 | Diagnostics SDK adapter | Android JVM, JVM |
 | Diagnostics Crashlytics adapter | Android JVM |
@@ -22,8 +22,8 @@ Native targets for headless modules:
 Actron does not add [deprecated Kotlin/Native targets](https://kotlinlang.org/docs/native-target-support.html).
 Android JVM is separate from deprecated Android Native targets. JVM desktop and macOS
 Native are also separate. `wasmWasi` runs without a browser; it is not `wasmJs`.
-Decompose 3.5 does not publish Linux, Windows Native, watchOS Device Arm64, or WASI
-variants. Compose and SDK adapters use their own upstream platform coverage; they are
+Decompose 3.7.0 publishes both Linux variants. It does not publish Windows Native,
+watchOS Device Arm64, or WASI variants. Compose and SDK adapters use their own upstream platform coverage; they are
 not required to use the machine runtime. The optional StateChart logger writes to
 standard output on every target.
 
@@ -38,7 +38,7 @@ not change the journal format or promise persistence through a power cut.
 
 CI publishes each new variant to an isolated Maven repository, verifies its
 coordinates and payload, and compiles a separate consumer with no project dependency
-on Actron. It also runs the consumer on macOS Arm64, Linux x64, Windows
+on Actron. It also runs the consumer on macOS Arm64, Linux x64 (including retained Decompose machines), Windows
 x64, and the Node.js WASI host. Linux Arm64, iOS, tvOS and watchOS consumer
 variants are compile-checked, not run on devices. All eight Apple consumer profiles
 run on one macOS runner, each with an isolated repository and its own result and timing.

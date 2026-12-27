@@ -46,6 +46,7 @@ jobs:
             gradle-options: --no-parallel --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g
           - target: :actron-statechart:linuxX64Test
             os: ubuntu-latest
+            gradle-options: :actron-decompose:linuxX64Test
           - target: :actron-statechart:mingwX64Test
             os: windows-2025
           - target: :actron-statechart:wasmWasiTest
