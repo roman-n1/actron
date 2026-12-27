@@ -12,6 +12,7 @@ import javax.net.ssl.SSLSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
 
 class ProtectedReverseObservationTest {
     @Test
@@ -24,7 +25,11 @@ class ProtectedReverseObservationTest {
                     Files.copy(certificate, folder.resolve("viewer.der"))
                     Files.copy(password, folder.resolve("password"))
                 }
-            val device = loadOfflineDeviceIdentity(folder.toFile())
+            val device = loadOfflineDeviceViewerIdentity(folder.toFile())
+            val first = device.freshContext()
+            val second = device.freshContext()
+            assertNotSame(first, second, "Each connection authenticates without the previous TLS session cache")
+            assertNotSame(first.clientSessionContext, second.clientSessionContext)
             val remaining: java.util.stream.Stream<Path> = Files.list(folder)
             remaining.use { assertEquals(0L, it.count(), "Identity files removed before TLS use") }
             val router = OfflineWeatherViewerRouter()
@@ -36,8 +41,8 @@ class ProtectedReverseObservationTest {
                 listener.soTimeout = 5_000
                 val provider =
                     FutureTask<Unit> {
-                        repeat(2) { attempt ->
-                            val socket = device.socketFactory.createSocket(loopback, listener.localPort) as SSLSocket
+                        listOf(first, second).forEachIndexed { attempt, context ->
+                            val socket = context.socketFactory.createSocket(loopback, listener.localPort) as SSLSocket
                             socket.enabledProtocols = arrayOf("TLSv1.3")
                             ProtectedOfflineWeatherViewer.provideOverReverseTunnel(socket, router) { attempt == 1 }
                         }
