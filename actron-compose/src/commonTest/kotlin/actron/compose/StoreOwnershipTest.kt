@@ -98,6 +98,7 @@ class StoreOwnershipTest {
             val second = EqualStore(1)
             val key = mutableStateOf(0)
             val views = mutableListOf<ViewStore<UiState, UiAction, UiEvent>>()
+            val originallyApplied = CompletableDeferred<Unit>()
             val replacedApplied = CompletableDeferred<Unit>()
             val updatedApplied = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
@@ -107,9 +108,13 @@ class StoreOwnershipTest {
                         if (generation == 0) first else second
                     }
                 views += view
-                SideEffect { if (generation == 1) replacedApplied.complete(Unit) }
+                SideEffect {
+                    if (generation == 0) originallyApplied.complete(Unit)
+                    if (generation == 1) replacedApplied.complete(Unit)
+                }
                 OwnershipStateReader(view, UiState.Ready(2), updatedApplied)
             }, afterSetContent = { frames ->
+                frames.awaitApplied(originallyApplied, "factory generation 0")
                 val original = views.last()
                 Snapshot.withMutableSnapshot { key.value = 1 }
                 frames.awaitApplied(replacedApplied, "factory key replacement")
@@ -117,10 +122,13 @@ class StoreOwnershipTest {
                 views.last().dispatch(UiAction.Increment)
                 assertEquals(emptyList(), first.backing.dispatchedActions)
                 assertEquals(listOf<UiAction>(UiAction.Increment), second.backing.dispatchedActions)
+                assertEquals(1, first.backing.closeCount)
+                assertEquals(0, second.backing.closeCount)
                 val replacement = views.last()
                 second.backing.state.value = UiState.Ready(2)
                 frames.awaitApplied(updatedApplied, "factory Store state")
                 assertSame(replacement, views.last())
+                assertEquals(UiState.Ready(2), replacement.state)
             })
             assertEquals(1, first.backing.closeCount)
             assertEquals(1, second.backing.closeCount)
@@ -139,7 +147,7 @@ private fun OwnershipStateReader(
 }
 
 // Value equality deliberately excludes the resource owned by this Store instance.
-private data class EqualStore(
+internal data class EqualStore(
     val id: Int,
 ) : Store<UiState, UiAction, UiEvent> {
     val backing = TestStore(UiState.Ready(1))

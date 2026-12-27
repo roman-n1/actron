@@ -7,6 +7,7 @@ import actron.developer.replay.TypedReplayRegistration
 import actron.developer.replay.inspectDeveloperReplayArtifact
 import actron.example.weather.core.domain.City
 import actron.example.weather.core.mvi.NoEvent
+import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.currentweather.presentation.CurrentWeatherAction
 import actron.example.weather.feature.currentweather.presentation.CurrentWeatherMachine
 import actron.example.weather.feature.currentweather.presentation.CurrentWeatherState
@@ -32,7 +33,7 @@ import kotlin.test.assertTrue
 private val currentWeatherCodec =
     RecordingCodec(CurrentWeatherState.serializer(), CurrentWeatherAction.serializer(), Unit.serializer(), NoEvent.serializer())
 
-/** App-owned trusted developer main; selects exactly the existing CurrentWeather machine. */
+/** App-owned trusted developer main; registers existing CurrentWeather and CitySearch definitions. */
 object WeatherDeveloperReplayHost {
     @JvmStatic
     fun main(args: Array<String>) {
@@ -68,7 +69,19 @@ object WeatherDeveloperReplayHost {
                     }
                 },
             )
-        val result = inspectDeveloperReplayArtifact(args, DeveloperReplayRegistry(listOf(registration), emptyList()))
+        val search =
+            CitySearchMachine.create {
+                repositoryCalls++
+                error("Developer replay must not execute a CitySearch repository")
+            }
+        val searchRegistration =
+            TypedReplayRegistration(
+                ReplayDefinitionKey(search.id.value, search.version.value),
+                citySearchTypedCodec,
+                listOf(NamedReplayMachine("city-search-app", search)),
+                { snapshot -> buildJsonObject { put("phase", snapshot.context.typedQaPhase()) } },
+            )
+        val result = inspectDeveloperReplayArtifact(args, DeveloperReplayRegistry(listOf(registration, searchRegistration), emptyList()))
         check(repositoryCalls == 0)
         return result
     }
