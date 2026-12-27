@@ -7,7 +7,9 @@ import actron.statechart.compose.PendingEffectsFixture.Ev
 import actron.statechart.machine.Delivery
 import actron.statechart.machine.EffectId
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,6 +57,12 @@ class CollectPendingEffectsTest {
             val cancelled = CompletableDeferred<Unit>()
             val received = mutableListOf<Delivery<Ev>>()
             val selectedEffects = mutableStateOf(old.store.pendingEffects)
+            val switchedApplied = CompletableDeferred<Unit>()
+            val returnedApplied = CompletableDeferred<Unit>()
+            val nextCallback: suspend (Delivery<Ev>) -> Unit = {
+                received += it
+                it.acknowledge()
+            }
             val callback =
                 mutableStateOf<suspend (Delivery<Ev>) -> Unit>({
                     try {
@@ -65,7 +73,19 @@ class CollectPendingEffectsTest {
                 })
             try {
                 withComposeHarness {
-                    compose { CollectPendingEffects(selectedEffects.value, callback.value) }
+                    compose {
+                        val effects = selectedEffects.value
+                        val handler = callback.value
+                        CollectPendingEffects(effects, handler)
+                        SideEffect {
+                            if (handler === nextCallback) {
+                                when (effects) {
+                                    next.store.pendingEffects -> switchedApplied.complete(Unit)
+                                    old.store.pendingEffects -> returnedApplied.complete(Unit)
+                                }
+                            }
+                        }
+                    }
                     pumpFrame()
                     old.store.dispatch(Act.Navigate("old"))
                     next.store.dispatch(Act.Navigate("next"))
@@ -75,12 +95,12 @@ class CollectPendingEffectsTest {
                             .single()
                             .handling,
                     )
-                    selectedEffects.value = next.store.pendingEffects
-                    callback.value = {
-                        received += it
-                        it.acknowledge()
+                    Snapshot.withMutableSnapshot {
+                        selectedEffects.value = next.store.pendingEffects
+                        callback.value = nextCallback
                     }
-                    pumpFrame()
+                    awaitApplied(switchedApplied, "new pending effects source")
+                    runCurrent()
                     assertTrue(cancelled.isCompleted)
                     assertFalse(
                         old.store.pendingEffects.pending
@@ -92,8 +112,9 @@ class CollectPendingEffectsTest {
                         next.store.pendingEffects.pending
                             .isEmpty(),
                     )
-                    selectedEffects.value = old.store.pendingEffects
-                    pumpFrame()
+                    Snapshot.withMutableSnapshot { selectedEffects.value = old.store.pendingEffects }
+                    awaitApplied(returnedApplied, "original pending effects source")
+                    runCurrent()
                     assertEquals(listOf<Ev>(Ev.Navigate("next"), Ev.Navigate("old")), received.map { it.event })
                     assertEquals(listOf(1, 2), received.map { it.attempt })
                     assertTrue(
@@ -113,6 +134,11 @@ class CollectPendingEffectsTest {
             val f = Fixture(this)
             val gate = CompletableDeferred<Unit>()
             val handled = mutableListOf<String>()
+            val replacedApplied = CompletableDeferred<Unit>()
+            val nextCallback: suspend (Delivery<Ev>) -> Unit = {
+                handled += "second"
+                it.acknowledge()
+            }
             val callback =
                 mutableStateOf<suspend (Delivery<Ev>) -> Unit>({
                     handled += "first-start"
@@ -122,15 +148,17 @@ class CollectPendingEffectsTest {
                 })
             try {
                 withComposeHarness {
-                    compose { CollectPendingEffects(f.store.pendingEffects, callback.value) }
+                    compose {
+                        val handler = callback.value
+                        CollectPendingEffects(f.store.pendingEffects, handler)
+                        SideEffect { if (handler === nextCallback) replacedApplied.complete(Unit) }
+                    }
                     pumpFrame()
                     f.store.dispatch(Act.Navigate("first"))
                     pumpFrame()
-                    callback.value = {
-                        handled += "second"
-                        it.acknowledge()
-                    }
-                    pumpFrame()
+                    Snapshot.withMutableSnapshot { callback.value = nextCallback }
+                    awaitApplied(replacedApplied, "new pending effects callback")
+                    runCurrent()
                     assertEquals(listOf("first-start"), handled)
                     assertTrue(
                         f.store.pendingEffects.pending

@@ -9,18 +9,19 @@ import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ComposeNode
 import androidx.compose.runtime.Composition
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withRunningRecomposer
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
@@ -39,13 +40,19 @@ internal class CompositionFrames(
 ) {
     private val wakeups = Channel<Unit>(Channel.CONFLATED)
     val clock = BroadcastFrameClock { wakeups.trySend(Unit) }
+    private val dispatcher = StandardTestDispatcher(scheduler)
+    val context = dispatcher + clock
     private var frameTimeNanos = 0L
 
     fun close() {
         wakeups.close()
     }
 
-    suspend operator fun invoke() {
+    fun signalAppliedSnapshot() {
+        wakeups.trySend(Unit)
+    }
+
+    operator fun invoke() {
         scheduler.runCurrent()
         Snapshot.sendApplyNotifications()
         frameTimeNanos += 16_000_000L
@@ -58,12 +65,14 @@ internal class CompositionFrames(
      * the snapshot notifications. Await the test's committed SideEffect instead, driving only
      * requested frames. The frame budget bounds a broken endlessly requesting composition;
      * the real deadline also permits notifications from the platform outside the test scheduler.
+     * Frame requests and snapshot observers may signal synchronously on another thread;
+     * a queued test dispatcher never drives a frame inside those callbacks.
      */
     suspend fun <T : Any> awaitApplied(
         applied: Deferred<T>,
         description: String,
     ): T =
-        coroutineScope {
+        withContext(dispatcher) {
             // Headless tests must also wake on state writes before a frame has been requested.
             val writes = Snapshot.registerGlobalWriteObserver { wakeups.trySend(Unit) }
             val deadline = async(Dispatchers.Default) { delay(5.seconds) }
@@ -102,8 +111,13 @@ internal suspend fun TestScope.withNodeComposition(
 ) {
     val frames = CompositionFrames(testScheduler)
     try {
-        withContext(frames.clock) {
+        withContext(frames.context) {
             withRunningRecomposer { recomposer ->
+                // Start the queued recomposer before composing; its startup invalidation
+                // must not be mistaken for a state-driven recomposition.
+                testScheduler.runCurrent()
+                // Registered before any tested writes, after the recomposer attaches its observer.
+                val applications = Snapshot.registerApplyObserver { _, _ -> frames.signalAppliedSnapshot() }
                 val composition = Composition(TestApplier(root), recomposer)
                 try {
                     composition.setContent(content)
@@ -113,6 +127,7 @@ internal suspend fun TestScope.withNodeComposition(
                     repeat(2) { frames() }
                 } finally {
                     composition.dispose()
+                    applications.dispose()
                     frames()
                 }
             }
@@ -177,9 +192,11 @@ internal class TestStore(
 internal fun BucketReader(
     viewStore: ViewStore<UiState, UiAction, UiEvent>,
     log: MutableList<Int>,
+    onApplied: (Int) -> Unit,
 ) {
     val bucket = viewStore.select { (it as UiState.Ready).value / 10 }
     log += bucket
+    SideEffect { onApplied(bucket) }
 }
 
 @Composable

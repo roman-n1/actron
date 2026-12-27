@@ -21,8 +21,8 @@ or Decompose; test and debug tools need not enter a production build.
 
 | I want to… | Start here | Try it in a checkout / what to look for |
 | --- | --- | --- |
-| Model a screen with typed state, actions and effects | [Machine DSL](../../actron-statechart/README.md), [MVI guide](machine-mvi.md) | [Weather](../../examples/weather/README.md): the search has named guards, virtual-time-friendly debounce and state-owned work. |
-| Choose flat, hierarchical, parallel or grouped machines | [State cookbook](state-cookbook.md), [machine composition](../../README.md#2-which-kind-of-state-machine-do-you-need) | Inspect Weather's independent cards and their explicit MachineGroup routes. |
+| Model a screen with typed state, actions and effects | [Direct screen Store](../../README.md#1-a-store-for-a-counter), [Machine DSL](../../actron-statechart/README.md), [MVI guide](machine-mvi.md) | [Weather](../../examples/weather/README.md): the search has named guards, virtual-time-friendly debounce and state-owned work. |
+| Choose flat, hierarchical, parallel or grouped machines | [Two definition DSLs](../../actron-statechart/README.md#choosing-the-definition-dsl), [State cookbook](state-cookbook.md) | Structure comes from the declaration, not a kind flag; inspect Weather's independent MachineGroup routes. |
 | Find invalid or structurally unreachable declarations | [Graph diagnostics](../../actron-statechart/README.md#automatic-graph-diagnostics) | Run `./gradlew :actron-statechart:jvmTest`. Structural analysis is conservative; opaque guards and incomplete exploration do not prove behavioral reachability. |
 | Prove two configurations are different, or simplify a finite model | [Finite model audit](../../actron-test/finite-model-audit.md) | `./gradlew :actron-test:jvmTest --tests '*FiniteModelAudit*Test'`. See legal entry paths, classes and the shortest distinguishing continuation with the first differing observation. Checkout-only API. |
 | Sketch a new flat chart before writing Kotlin | [Flat editor](../../tooling/flat-chart-editor/README.md) | `bash tooling/flat-chart-editor/test.sh` (JDK 21+). Follow the guide to open the editor. It validates and generates a new file, but does not parse a Kotlin machine. |
@@ -71,7 +71,9 @@ Experimental examples have separate evidence and limits:
 
 ## Work with your agent
 
-Read [Skills for your AI](../../skills/README.md). For each task use the version
+Read [Skills for your AI](../../skills/README.md). For development of Actron itself,
+use [Actron EGM](../../skills/actron-egm/SKILL.md); consumer projects use their own
+development process. For each task use the version
 resolved by your app:
 
 - `$actron-model`: decide which machine and execution boundary to use.

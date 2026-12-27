@@ -21,6 +21,8 @@ class TransitionCoverageTest {
     @Test
     fun repeatedAndParallelTransitionsCountIndividuallyWithoutMutatingHistory() {
         val initial = TransitionCoverage(machine.id, machine.version)
+        assertEquals(machine.id, initial.definition)
+        assertEquals(machine.version, initial.version)
         val start = machine.decide(machine.initialSnapshot(Counter()), MachineInput.Start(MachineTime.Zero))
         val decision = machine.decide(start.snapshot, MachineInput.Dispatch(Tick, MachineTime.Zero))
         val first = initial.record(decision)
@@ -37,8 +39,18 @@ class TransitionCoverageTest {
     fun mismatchedVersionAndInvalidCountsAreRejectedAndCountersSaturate() {
         val start = machine.decide(machine.initialSnapshot(Counter()), MachineInput.Start(MachineTime.Zero))
         val decision = machine.decide(start.snapshot, MachineInput.Dispatch(Tick, MachineTime.Zero))
+        assertFailsWith<IllegalArgumentException> { TransitionCoverage(DefinitionId("other"), machine.version).record(decision) }
         assertFailsWith<IllegalArgumentException> { TransitionCoverage(machine.id, DefinitionVersion("other")).record(decision) }
         assertFailsWith<IllegalArgumentException> { TransitionCoverage(machine.id, machine.version, mapOf(TransitionId(0) to -1L)) }
+        assertFailsWith<IllegalArgumentException> { TransitionCoverage(machine.id, machine.version, mapOf(TransitionId(0) to 0L)) }
+        val approachingMaximum = TransitionCoverage(machine.id, machine.version, mapOf(decision.transitions.single() to Long.MAX_VALUE - 1))
+        assertEquals(
+            Long.MAX_VALUE,
+            approachingMaximum
+                .record(decision)
+                .hits.values
+                .single(),
+        )
         val saturated = TransitionCoverage(machine.id, machine.version, mapOf(decision.transitions.single() to Long.MAX_VALUE))
         assertEquals(saturated, saturated.record(decision))
     }

@@ -24,6 +24,8 @@ class DeveloperWeatherPackagingTest {
                 "actron.example.weather.app.debug.ProtectedOfflineWeatherDemoInspector",
                 "actron.example.weather.app.debug.ProtectedOfflineWeatherDemoPeer",
                 "actron.example.weather.app.debug.OfflineDeviceViewerIdentityKt",
+                "actron.example.weather.app.debug.OfflineDeviceViewerIdentity",
+                "actron.example.weather.app.debug.ProtectedOwnerConsent",
                 "actron.example.weather.app.debug.DisposableOfflineViewerIdentities",
                 "actron.example.weather.app.debug.WeatherMcpFixtureExport",
                 "actron.example.weather.app.debug.WeatherLiveMcpFixture",

@@ -1,10 +1,14 @@
 package actron.compose
 
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withRunningRecomposer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -27,17 +31,27 @@ class ViewStoreContractsTest {
             val store = TestStore(UiState.Ready(1))
             val buckets = mutableListOf<Int>()
             val parents = mutableListOf<Int>()
+            val rawApplied = listOf(1, 2, 12, 15).associateWith { CompletableDeferred<Unit>() }
+            val changedBucketApplied = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
                 val viewStore = rememberViewStore(store)
                 parents += 1
-                BucketReader(viewStore, buckets)
-            }, afterSetContent = { pumpFrame ->
+                BucketReader(viewStore, buckets) { bucket ->
+                    if (bucket == 1) changedBucketApplied.complete(Unit)
+                }
+                RawStateReader(viewStore, rawApplied)
+            }, afterSetContent = { frames ->
+                frames.awaitApplied(rawApplied.getValue(1), "initial raw state")
                 store.state.value = UiState.Ready(2)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(rawApplied.getValue(2), "raw state 2")
+                assertEquals(listOf(0), buckets)
                 store.state.value = UiState.Ready(12)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(rawApplied.getValue(12), "raw state 12")
+                frames.awaitApplied(changedBucketApplied, "selected bucket 1")
+                assertEquals(listOf(0, 1), buckets)
                 store.state.value = UiState.Ready(15)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(rawApplied.getValue(15), "raw state 15")
+                assertEquals(listOf(0, 1), buckets)
             })
 
             assertEquals(listOf(0, 1), buckets, "the reader recomposed once for 1 -> 12 (a new bucket) and not for 1 -> 2 or 12 -> 15 (the same bucket)")
@@ -50,13 +64,16 @@ class ViewStoreContractsTest {
             val store = TestStore(UiState.Ready(3))
             val factor = mutableStateOf(1)
             val seen = mutableListOf<Int>()
+            val updatedApplied = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
                 val viewStore = rememberViewStore(store)
                 val multiplier = factor.value
-                seen += viewStore.select { (it as UiState.Ready).value * multiplier }
-            }, afterSetContent = { pumpFrame ->
-                factor.value = 10
-                repeat(2) { pumpFrame() }
+                val selected = viewStore.select { (it as UiState.Ready).value * multiplier }
+                seen += selected
+                SideEffect { if (multiplier == 10) updatedApplied.complete(Unit) }
+            }, afterSetContent = { frames ->
+                Snapshot.withMutableSnapshot { factor.value = 10 }
+                frames.awaitApplied(updatedApplied, "latest mapper")
             })
 
             assertEquals(listOf(3, 30), seen)
@@ -69,19 +86,29 @@ class ViewStoreContractsTest {
             val second = TestStore(UiState.Ready(10))
             val current = mutableStateOf(first)
             val selected = mutableListOf<Int>()
+            val replacementApplied = CompletableDeferred<Unit>()
+            val updatedApplied = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
-                selected += rememberViewStore(current.value).select { (it as UiState.Ready).value }
-            }, afterSetContent = { pumpFrame ->
+                val source = current.value
+                val value = rememberViewStore(source).select { (it as UiState.Ready).value }
+                selected += value
+                SideEffect {
+                    if (source === second) replacementApplied.complete(Unit)
+                    if (value == 12) updatedApplied.complete(Unit)
+                }
+            }, afterSetContent = { frames ->
                 assertEquals(1, selected.last())
                 assertEquals(1, first.state.subscriptionCount.value)
                 Snapshot.withMutableSnapshot { current.value = second }
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(replacementApplied, "replacement source")
+                testScheduler.runCurrent()
                 assertEquals(10, selected.last())
                 assertEquals(0, first.state.subscriptionCount.value)
                 assertEquals(1, second.state.subscriptionCount.value)
                 val afterReplacement = selected.toList()
                 first.state.value = UiState.Ready(99)
-                repeat(2) { pumpFrame() }
+                testScheduler.runCurrent()
+                frames()
                 assertEquals(afterReplacement, selected)
 
                 // Apply the collector's Compose state write on the test scheduler before
@@ -90,7 +117,7 @@ class ViewStoreContractsTest {
                     second.state.value = UiState.Ready(12)
                     testScheduler.runCurrent()
                 }
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(updatedApplied, "replacement source state 12")
                 assertEquals(12, selected.last())
             })
         }
@@ -100,21 +127,35 @@ class ViewStoreContractsTest {
         runTest(testDispatcher) {
             val store = TestStore(UiState.Ready(1))
             val views = mutableListOf<ViewStore<UiState.Ready, UiAction, UiEvent>>()
+            val matchingApplied = CompletableDeferred<Unit>()
+            val left = CompletableDeferred<Unit>()
+            val returnedApplied = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
-                rememberViewStore(store).stateContent<UiState.Ready> { views += this }
-            }, afterSetContent = { pumpFrame ->
+                val view = rememberViewStore(store)
+                val raw = view.state
+                view.stateContent<UiState.Ready> {
+                    views += this
+                    DisposableEffect(Unit) {
+                        onDispose { left.complete(Unit) }
+                    }
+                    SideEffect {
+                        if (raw == UiState.Ready(2)) matchingApplied.complete(Unit)
+                        if (raw == UiState.Ready(3)) returnedApplied.complete(Unit)
+                    }
+                }
+            }, afterSetContent = { frames ->
                 val first = views.first()
                 store.state.value = UiState.Ready(2)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(matchingApplied, "matching Ready state")
                 assertSame(first, views.last())
                 assertEquals(2, first.state.value)
                 val beforeLeaving = views.size
                 store.state.value = UiState.Loading
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(left, "Ready content left composition")
                 assertEquals(beforeLeaving, views.size)
                 assertEquals(2, first.state.value, "a stale callback can still read the last matching state")
                 store.state.value = UiState.Ready(3)
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(returnedApplied, "Ready content returned")
                 assertNotSame(first, views.last())
                 assertEquals(3, views.last().state.value)
             })
@@ -138,12 +179,16 @@ class ViewStoreContractsTest {
             val current = mutableStateOf(ViewStore<UiState, UiAction, UiEvent>(UiState.Ready(1), eventFlow = observed))
             val label = mutableStateOf("first")
             val handled = mutableListOf<String>()
+            val updatedApplied = CompletableDeferred<Unit>()
+            val handledEvent = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
                 val handlerLabel = label.value
                 current.value.eventEffect<UiEvent.ValueChanged> {
                     handled += "${(state as UiState.Ready).value}:$handlerLabel:${it.value}"
+                    handledEvent.complete(Unit)
                 }
-            }, afterSetContent = { pumpFrame ->
+                SideEffect { if (handlerLabel == "updated") updatedApplied.complete(Unit) }
+            }, afterSetContent = { frames ->
                 assertEquals(1, starts)
                 assertEquals(1, events.subscriptionCount.value)
                 // Apply synchronously: Android's global snapshot manager can otherwise take
@@ -152,12 +197,12 @@ class ViewStoreContractsTest {
                     current.value = ViewStore(UiState.Ready(2), eventFlow = observed)
                     label.value = "updated"
                 }
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(updatedApplied, "updated event handler")
                 assertEquals(1, starts)
                 assertEquals(0, completions)
                 assertTrue(events.tryEmit(UiEvent.Reset))
                 assertTrue(events.tryEmit(UiEvent.ValueChanged(42)))
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(handledEvent, "updated handler received event")
                 assertEquals(listOf("2:updated:42"), handled)
             })
             assertEquals(1, completions)
@@ -171,17 +216,26 @@ class ViewStoreContractsTest {
             val second = MutableSharedFlow<UiEvent>(extraBufferCapacity = 4)
             val current = mutableStateOf(ViewStore<UiState, UiAction, UiEvent>(UiState.Ready(0), eventFlow = first))
             val handled = mutableListOf<Int>()
+            val replacement = ViewStore<UiState, UiAction, UiEvent>(UiState.Ready(0), eventFlow = second)
+            val replacedApplied = CompletableDeferred<Unit>()
+            val handledEvent = CompletableDeferred<Unit>()
             withNodeComposition(TestNode(), content = {
-                current.value.eventEffect<UiEvent.ValueChanged> { handled += it.value }
-            }, afterSetContent = { pumpFrame ->
+                val view = current.value
+                view.eventEffect<UiEvent.ValueChanged> {
+                    handled += it.value
+                    handledEvent.complete(Unit)
+                }
+                SideEffect { if (view === replacement) replacedApplied.complete(Unit) }
+            }, afterSetContent = { frames ->
                 assertEquals(1, first.subscriptionCount.value)
-                current.value = ViewStore(UiState.Ready(0), eventFlow = second)
-                repeat(2) { pumpFrame() }
+                Snapshot.withMutableSnapshot { current.value = replacement }
+                frames.awaitApplied(replacedApplied, "replacement event flow")
+                testScheduler.runCurrent()
                 assertEquals(0, first.subscriptionCount.value)
                 assertEquals(1, second.subscriptionCount.value)
                 assertTrue(first.tryEmit(UiEvent.ValueChanged(1)))
                 assertTrue(second.tryEmit(UiEvent.ValueChanged(2)))
-                repeat(2) { pumpFrame() }
+                frames.awaitApplied(handledEvent, "replacement flow received event")
                 assertEquals(listOf(2), handled)
             })
             assertEquals(0, second.subscriptionCount.value)
@@ -382,4 +436,15 @@ class ViewStoreContractsTest {
                 },
             )
         }
+}
+
+// Separate restart scope: observing actual state propagation must not make the parent
+// or its derived-state reader subscribe to the whole source state.
+@Composable
+private fun RawStateReader(
+    viewStore: ViewStore<UiState, UiAction, UiEvent>,
+    applied: Map<Int, CompletableDeferred<Unit>>,
+) {
+    val value = (viewStore.state as UiState.Ready).value
+    SideEffect { applied.getValue(value).complete(Unit) }
 }

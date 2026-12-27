@@ -170,7 +170,7 @@ class TypedHierarchyDslTest {
             val right: Phase = Phase.Active,
         )
         val machine =
-            parallelStateMachine<ParallelContext, Act, String, Ev>(DefinitionId("parallel-final"), DefinitionVersion("1")) {
+            typedStateMachine<ParallelContext, Act, String, Ev>(DefinitionId("parallel-final"), DefinitionVersion("1")) {
                 region("Left", Phase.Active, readState = { it.left }, writeState = { context, phase -> context.copy(left = phase) }) {
                     compound<Phase.Active>(Phase.First()) {
                         onDone<Phase.Finished>()
