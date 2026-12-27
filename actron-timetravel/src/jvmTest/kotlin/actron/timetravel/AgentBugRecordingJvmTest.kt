@@ -235,59 +235,42 @@ class AgentBugRecordingJvmTest {
                 }
                 admitted += recording
             }
-        val registry = DeveloperReplayRegistry(listOf(registration), emptyList(), ReplayAdmissionLimits(entries = 64))
-        val report = assertIs<DeveloperReplayAdmission.Typed>(registry.inspectSelected(file))
+        val historyCodec = HistoryRecordingCodec("synthetic-display/1", String.serializer())
+        val history =
+            HistoryViewRegistration(historyCodec) { entry ->
+                require(entry.snapshot == "synthetic")
+                buildJsonObject { put("label", "synthetic") }
+            }
+        val registry = DeveloperReplayRegistry(listOf(registration), listOf(history), ReplayAdmissionLimits(entries = 64))
+        val report = registry.inspectSelected(file)
+        val encoded = report.toDeveloperReport()
+        if (report !is DeveloperReplayAdmission.Typed) return encoded
         val recording = admitted.single()
         assertIs<ReplayCheckView.Matched>(report.checks[0].result)
-        val steps =
-            report.steps.map { step ->
-                buildJsonObject {
-                    put("position", step.position)
-                    put("input", step.inputKind)
-                    put("time_ms", step.timeMillis)
-                    put(
-                        "outcome",
-                        when (step.outcome) {
-                            RecordedOutcomeView.Handled -> "handled"
-                            RecordedOutcomeView.Ignored -> "ignored"
-                            RecordedOutcomeView.IgnoredStale -> "ignored_stale"
-                            RecordedOutcomeView.Failed -> error("Unsupported synthetic failure")
-                        },
-                    )
-                    put("before", step.before)
-                    put("after", step.after)
-                }
-            }
         val verification = report.checks[1].result
-        val comparison =
-            when (verification) {
-                is ReplayCheckView.Matched -> {
-                    buildJsonObject { put("status", "matched") }
-                }
-
-                is ReplayCheckView.Diverged -> {
+        if (verification !is ReplayCheckView.Diverged) return encoded
+        // Explicit fixture-only business oracle; generic divergence never generates an assertion on its own.
+        require(Json.decodeFromJsonElement(Context.serializer(), verification.actual.getValue("context")).items == listOf("dogs"))
+        return JsonObject(
+            encoded + (
+                "regression" to
                     buildJsonObject {
-                        put("status", "diverged")
-                        put("position", verification.position)
-                        put("recorded", verification.recorded)
-                        put("actual", verification.actual)
+                        put("oracle", "synthetic_expected_dogs")
+                        put("language", "kotlin")
+                        put("source", generatedRegression(recording, verification.position))
                     }
-                }
-            }
-        return buildJsonObject {
-            put("format", "actron.synthetic.bug-replay/1")
-            put("definition", report.key.definition)
-            put("version", report.key.version)
-            put("capability", "typed_replay")
-            put("steps", JsonArray(steps))
-            put("reproduction", "matched")
-            put("comparison", comparison)
-            if (verification is ReplayCheckView.Diverged) {
-                // Fixture-specific explicit oracle; a historical mismatch alone does not establish a fix.
-                require(Json.decodeFromJsonElement(Context.serializer(), verification.actual.getValue("context")).items == listOf("dogs"))
-                put("regression_source", generatedRegression(recording, verification.position))
-            }
+            ),
+        )
+    }
+
+    private fun exportDisplay(file: Path) {
+        val history = HistoryTimeline<String>(2)
+        val machine = history.machine("Synthetic display")
+        repeat(3) {
+            history.append(machine, 0, HistoryDetails("synthetic", "Action", "Handled", emptyList(), emptyList()), "synthetic")
         }
+        val historyCodec = HistoryRecordingCodec("synthetic-display/1", String.serializer())
+        Files.write(file, historyCodec.encode(history.recording("synthetic-display/1", { it })))
     }
 
     private fun generatedRegression(
@@ -339,12 +322,16 @@ class AgentBugRecordingJvmTest {
                     }
                 }
 
+                "export-display" -> {
+                    fixture.exportDisplay(file)
+                }
+
                 "inspect" -> {
                     println(fixture.inspectSelected(file))
                 }
 
                 "generate" -> {
-                    println((fixture.inspectSelected(file).getValue("regression_source") as JsonPrimitive).content)
+                    println(((fixture.inspectSelected(file).getValue("regression") as JsonObject).getValue("source") as JsonPrimitive).content)
                 }
 
                 else -> {

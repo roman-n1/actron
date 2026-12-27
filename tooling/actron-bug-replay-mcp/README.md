@@ -1,6 +1,6 @@
 # Synthetic tester-to-agent typed replay witness (checkout only)
 
-This is separate from the live Inspector's read-only display adapter.
+This test-only witness uses the single read-only adapter in `tooling/actron-mcp/server.py`.
 A real synthetic search Store runs under a virtual clock with a deterministic
 command double. It intentionally discards a good result, then exports the existing
 canonical typed Recording format. A developer explicitly selects that local file
@@ -14,13 +14,14 @@ With Gradle prerequisites and Python 3.12:
 
 ```sh
 python3 -m venv /tmp/actron-bug-mcp
-/tmp/actron-bug-mcp/bin/python -m pip install -r tooling/actron-bug-replay-mcp/requirements.txt
+/tmp/actron-bug-mcp/bin/python -m pip install -r tooling/actron-mcp/requirements.txt
 ./gradlew :actron-timetravel:jvmTest --tests '*AgentBugRecordingJvmTest'
 ./gradlew :actron-timetravel:verifyGeneratedSyntheticBugRegression --no-configuration-cache -PactronBugMcpPython=/tmp/actron-bug-mcp/bin/python
 ```
 
 The Gradle verifier runs the actual Kotlin exporter and independent MCP Python SDK
-client. It writes the exact source received from MCP under the module build
+client. The same stdio session reads independently produced causal evidence and
+actual typed bug replay; a separate view-only history selection proves replay is denied. It writes the exact source received from MCP under the module build
 directory, compiles it with the repository's pinned Kotlin compiler and resolved
 nullability plugin, and runs its JUnit test in two separate JVM processes.
 The corrected build must pass; the intentional mutant must fail the exact named
@@ -30,18 +31,18 @@ business rule is explicitly authored for this synthetic app; a difference alone
 does not establish which behavior is right. The generated source contains
 synthetic typed data only.
 
-The local server command accepts `--classpath` and `--artifact` only at startup,
+The unified server command accepts `--bug-classpath` and `--bug-artifact` only at startup,
 not via MCP. Tools are read-only:
 
 - `actron_list_bug_sessions()`: selected file's synthetic definition/version,
   capability, and step count; no live app discovery.
-- `actron_get_bug_step(session, position)`: zero-based replay-verified before and
-  after snapshots, time, input category, and outcome including ignored stale
-  answers.
-- `actron_verify_bug_replay(session)`: actual startup verification of the buggy
-  definition, and first divergence on the corrected definition.
-- `actron_get_bug_regression(session)`: generated Kotlin source; does not execute
-  the test or write files. The explicit local SDK verifier may save it.
+- `actron_get_bug_step(session, position)`: zero-based recorded before and after snapshots, time, input category and
+  outcome including ignored stale answers, or a separately labeled view-only
+  display entry. Consult candidate checks before claiming a replay match.
+- `actron_verify_bug_replay(session)`: actual startup verification of registered
+  candidates and their first divergences; never available for view-only history.
+- `actron_get_bug_regression(session)`: generated Kotlin source, available only when an explicit
+  fixture oracle provided it; does not execute the test or write files. The explicit local SDK verifier may save it.
 
 The display-only `HistoryRecording` is never treated as executable. The typed
 recording is a different existing Actron format requiring the app's serializers and
