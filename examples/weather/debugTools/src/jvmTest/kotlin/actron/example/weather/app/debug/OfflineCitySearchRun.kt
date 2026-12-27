@@ -1,12 +1,15 @@
 package actron.example.weather.app.debug
 
+import actron.core.InputAttribution
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
 import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.cities.presentation.CitySearchState
+import actron.statechart.machine.Decision
 import actron.statechart.machine.DecisionObserver
 import actron.statechart.machine.MachineClock
+import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineStore
 import actron.timetravel.BoundedMachineRecorder
 import actron.timetravel.RecordingCodec
@@ -75,6 +78,8 @@ internal class OfflineCitySearchRun(
     private val response = CompletableDeferred<List<CityOption>>()
     private val requestCount = MutableStateFlow(0)
     val requests = requestCount.asStateFlow()
+    private val typedLoadingRecorded = MutableStateFlow(false)
+    val typedPreviewReady = typedLoadingRecorded.asStateFlow()
 
     private val machine =
         CitySearchMachine.create {
@@ -106,9 +111,27 @@ internal class OfflineCitySearchRun(
             observers =
                 when (val mode = capture.value) {
                     TypedCapture.Disabled -> observers
-                    is TypedCapture.Enabled -> observers + mode.recorder
+                    is TypedCapture.Enabled -> observers + captureObserver(mode.recorder)
                 },
         )
+
+    /**
+     * The executor can start the repository before decision observers finish. A request count is
+     * not evidence that the typed recorder has appended Loading. Signal only after that append.
+     */
+    private fun captureObserver(
+        recorder: BoundedMachineRecorder<CitySearchState, CitySearchAction, Unit, CitySearchEvent>,
+    ): DecisionObserver<CitySearchState, CitySearchAction, Unit, CitySearchEvent> =
+        object : DecisionObserver<CitySearchState, CitySearchAction, Unit, CitySearchEvent> by recorder {
+            override fun onCommitted(
+                input: InputAttribution,
+                machineInput: MachineInput<CitySearchAction>,
+                decision: Decision<CitySearchState, Unit, CitySearchEvent>,
+            ) {
+                recorder.onCommitted(input, machineInput, decision)
+                if (decision.snapshot.context is CitySearchState.Loading) typedLoadingRecorded.value = true
+            }
+        }
 
     fun start() = store.start()
 
