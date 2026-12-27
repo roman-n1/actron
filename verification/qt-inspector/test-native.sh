@@ -31,11 +31,25 @@ done
 "${CC:-cc}" -std=c17 -Wall -Wextra -Werror -fPIC -I"$adapter" \
     -c "$adapter/InspectorNative.c" -o "$out/InspectorNative.o"
 
-read -r -a flags <<< "$(pkg-config --cflags Qt5Core)"
-read -r -a libs <<< "$(pkg-config --libs Qt5Core)"
+read -r -a flags <<< "$(pkg-config --cflags Qt5Quick Qt5Test)"
+read -r -a libs <<< "$(pkg-config --libs Qt5Quick Qt5Test)"
 moc "$adapter/InspectorAdapter.h" -o "$out/moc_InspectorAdapter.cpp"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -fPIC -I"$adapter" "${flags[@]}" \
     "$adapter/InspectorAdapter.cpp" "$adapter/native-test.cpp" "$out/moc_InspectorAdapter.cpp" "$out/InspectorNative.o" \
     "${libs[@]}" -L"$out" '-Wl,-rpath,$ORIGIN' -lactron_qt_inspector -o "$out/qt-native-inspector"
-"$out/qt-native-inspector" "$recording"
-echo "QtCore + Actron native: adjacent IDs, live/re-preview and Weather Retry recording passed"
+# The canonical export checks its last frame against the actual Compose preview.
+# Python preserves the Kotlin Long exactly and emits it as an opaque string.
+python3 - "$recording" "$out/weather-expectation.json" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+recording = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+frame = recording["entries"][-1]
+assert type(frame["id"]) is int and isinstance(frame["snapshot"], dict) and frame["snapshot"]
+expectation = {"id": str(frame["id"]), "snapshot": frame["snapshot"]}
+Path(sys.argv[2]).write_text(json.dumps(expectation), encoding="utf-8")
+PYTHON
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+    "$out/qt-native-inspector" "$recording" "$out/weather-expectation.json" "$adapter/InspectorSmoke.qml"
+echo "Qt Quick + Actron native: adjacent string IDs, rejected rounded numeric ID, and Compose-checked Weather Retry select/live/re-preview passed"

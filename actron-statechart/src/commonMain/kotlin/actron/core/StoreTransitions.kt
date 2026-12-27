@@ -57,10 +57,9 @@ internal class StoreTransitions<S : State, A : Action, E : Event>(
         state: S,
         nextState: S,
     ): Boolean {
-        // Nothing commits after close(): a handler past its last suspension point would otherwise
-        // still update the state, call the saver and the plugins after the Store was closed. The
-        // current coroutine is checked, not the Store scope, so the cancellation seen here is the
-        // handler's own and is never mistaken for a handler failure.
+        // Reject cancelled handler work before exit/entry effects. This cooperative check is
+        // not the publication boundary: the snapshot CAS arbitrates a racing explicit close,
+        // including a handler past its last cancellation check.
         currentCoroutineContext().ensureActive()
         val variantChanged = state::class != nextState::class
         if (variantChanged) {

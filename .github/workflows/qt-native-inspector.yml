@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get -qq update
-          sudo apt-get -qq install qtbase5-dev qtbase5-dev-tools
+          sudo apt-get -qq install qtbase5-dev qtbase5-dev-tools qtdeclarative5-dev qml-module-qtquick2
           deps="$RUNNER_TEMP/qt-native"
           mkdir -p "$deps"
           base=https://repo.maven.apache.org/maven2/org/jetbrains
