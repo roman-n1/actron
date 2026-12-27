@@ -7,7 +7,9 @@ and inspect which handlers match an action.
 
 For pure Machine commands, clocks and executor checkpoints, use
 [Machine testing](statechart-testing.md). For offline test trace inspection, see
-[Time Travel export](timetravel-export.md). These APIs share the same test-only dependency.
+[Time Travel export](timetravel-export.md). For checking whether finite configurations
+can be combined, use the [finite model audit](finite-model-audit.md) from a checkout.
+These APIs share the same test-only dependency.
 
 ## Dependency
 
