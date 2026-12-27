@@ -75,6 +75,7 @@ readme_example() {
        END { if (!done || !code) exit 1 }' "$ROOT/README.md"
 }
 readme_example compiled-quick-start > "$WORK/positive/ReadmeCounter.kt"
+readme_example compiled-counter-definition > "$WORK/positive/ReadmeCounterDefinition.kt"
 readme_example compiled-screen-state > "$WORK/positive/ReadmeScreenState.kt"
 cp "$WORK/positive/ReadmeScreenState.kt" "$WORK/negative/"
 if [[ "$HEADLESS" == true ]]; then

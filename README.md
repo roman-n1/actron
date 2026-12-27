@@ -57,16 +57,16 @@ and dependency APIs are normalized at their boundaries; see the
 
 ## 1. A Store for a counter
 
-`screenMachine` declares transitions inside each state. Read the immutable `state` and
-propose its replacement with `target`. No separate node IDs or reducer registration
-strings are needed.
+For an ordinary screen, declare the rules directly when constructing `MachineStore`. Read
+the immutable `state` and propose its replacement with `target`. Supply the initial state
+once; no separate node IDs or reducer registration strings are needed. This convenience
+factory is available in the checkout (not the published beta.4).
 
 <!-- compiled-quick-start -->
 ```kotlin
 import actron.core.Action
 import actron.statechart.machine.*
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 
 data class CounterState(val count: Int = 0)
 sealed interface CounterAction : Action {
@@ -74,27 +74,22 @@ sealed interface CounterAction : Action {
     data object Decrement : CounterAction
 }
 
-val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
-    id = DefinitionId("counter"),
-    version = DefinitionVersion("1"),
-    initial = CounterState(),
-) {
-    state<CounterState> {
-        on<CounterAction.Increment> {
-            target { state.copy(count = state.count + 1) }
-        }
-        on<CounterAction.Decrement> {
-            target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+fun counterStore(scope: CoroutineScope) =
+    MachineStore<CounterState, CounterAction, Nothing>(
+        id = DefinitionId("counter"),
+        version = DefinitionVersion("1"),
+        initial = CounterState(),
+        scope = scope,
+    ) {
+        state<CounterState> {
+            on<CounterAction.Increment> {
+                target { state.copy(count = state.count + 1) }
+            }
+            on<CounterAction.Decrement> {
+                target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+            }
         }
     }
-}
-
-fun counterStore(scope: CoroutineScope) = MachineStore(
-    machine = counterMachine,
-    context = CounterState(),
-    scope = scope,
-    coroutineContext = Dispatchers.Default,
-)
 ```
 
 Create the Store once for its owner's lifetime. `store.dispatch(CounterAction.Increment)`
@@ -112,8 +107,34 @@ The queue preserves acceptance order per machine. A single-thread dispatcher or 
 pins processing to one physical thread; Default/IO pools still process inputs sequentially,
 but may use different threads. See the [full threading contract](doc/guides/machine-mvi.md).
 
-The Store engine has no public construction DSL. For retained components, use
-[`retainedMachine`](actron-decompose/README.md).
+When you need to reuse a definition, test decisions without a Store, attach a recorder or
+configure the executor, write exactly the same rules in `screenMachine` and run the
+definition with `MachineStore(machine = counterMachine, context = CounterState(), scope = scope)`.
+The initial value of the definition identifies its initial type; each Store supplies its own
+instance data. Definition IDs and versions remain explicit for recordings.
+
+<!-- compiled-counter-definition -->
+```kotlin
+import actron.statechart.machine.*
+
+val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
+    id = DefinitionId("counter"),
+    version = DefinitionVersion("1"),
+    initial = CounterState(),
+) {
+    state<CounterState> {
+        on<CounterAction.Increment> {
+            target { state.copy(count = state.count + 1) }
+        }
+        on<CounterAction.Decrement> {
+            target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+        }
+    }
+}
+```
+
+The low-level Store engine is not an application DSL. For retained components, pass your
+definition to [`retainedMachine`](actron-decompose/README.md).
 
 ## Platform support
 
@@ -243,7 +264,10 @@ See [Decompose integration](actron-decompose/README.md).
 
 A **state machine** says which transitions are allowed. A **statechart** extends that idea
 with hierarchy, parallel regions and history. Choose the smallest model that explains your
-feature's behaviour.
+feature's behaviour. There are two application definition DSLs: `screenMachine` for
+state-local screen rules with suspend entries, and `typedStateMachine` for explicit commands
+and richer graph structure. Hierarchy and parallelism are declarations inside the latter,
+not a runtime machine-type flag.
 
 | Shape | Example | Actron representation |
 |---|---|---|
@@ -318,7 +342,7 @@ val incremented = counterMachine.decide(
 `decide` does not execute suspend entry work. `MachineStore` runs that work and queues its
 outcomes. Replay applies recorded outcomes without repeating I/O. It requires compatible
 machine definitions/codecs and pure action rules; keep external reads and randomness out of
-those rules. A behavior graph is a conservative envelope, not proof that every edge is reachable.
+those rules. A graph describes declared structure; arbitrary guard predicates are not a proof that every edge is reachable.
 
 The typed DSL supports [sealed phases](actron-statechart/README.md#state-types-shared-by-graph-ui-and-recordings),
 [parallel regions](actron-statechart/README.md#typed-parallel-regions),

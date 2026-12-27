@@ -47,7 +47,7 @@ class ParallelPersistenceTest {
     @Serializable private sealed interface Output : Event
 
     private fun machine() =
-        parallelStateMachine<Context, Input, String, Output>(DefinitionId("parallel"), DefinitionVersion("1")) {
+        typedStateMachine<Context, Input, String, Output>(DefinitionId("parallel"), DefinitionVersion("1")) {
             region("Left", Phase.Idle, { it.left }, { context, state: Phase -> context.copy(left = state) }) {
                 state<Phase.Idle> { on<Input.Load, Phase.Loading> { _, _ -> Phase.Loading } }
                 state<Phase.Loading> {
