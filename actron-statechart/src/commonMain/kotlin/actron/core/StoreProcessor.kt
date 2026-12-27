@@ -29,6 +29,7 @@ internal class StoreProcessor<S : State, A : Action, E : Event>(
             context = { configuration.coroutineContext },
             contextUsed = { configuration.contextUsed() },
             onFailure = reporting::handleException,
+            onClosing = { publication.seal() },
             onClosed = { reporting.trace { StoreTrace.StoreClosed } },
         )
 
