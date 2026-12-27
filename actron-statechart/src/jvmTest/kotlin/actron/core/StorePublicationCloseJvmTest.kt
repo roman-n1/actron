@@ -2,6 +2,7 @@
 
 package actron.core
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -20,8 +21,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -95,6 +98,57 @@ class StorePublicationCloseJvmTest {
                 gate.release.countDown()
                 store.closeAndJoin()
             }
+        }
+
+    @Test
+    fun sealedPublicationCancelsProcessingBeforeRootCancellation() =
+        runTest {
+            val traces = mutableListOf<StoreTrace<Counter, Bump, Nothing>>()
+            val configuration =
+                StoreConfiguration<Counter, Bump, Nothing>(
+                    initialState = Counter(0),
+                    coroutineContext = EmptyCoroutineContext,
+                    settings = emptyList(),
+                    plugins = mutableListOf(),
+                    probes = mutableListOf(),
+                )
+            val inputs = StoreInputs<Counter, Bump, Nothing>(hasProbes = { true }, record = { traces += it })
+            val execution =
+                StoreExecution(
+                    context = { EmptyCoroutineContext },
+                    contextUsed = {},
+                    onFailure = { failure, _ -> throw failure },
+                    onClosing = {},
+                    onClosed = {},
+                )
+            val publication =
+                StorePublication(
+                    configuration = configuration,
+                    inputs = inputs,
+                    execution = execution,
+                    reporting = StoreReporting(configuration),
+                    onStatePublished = { _, _ -> error("A rejected commit must not publish") },
+                    onEventEmitted = { _, _ -> error("A rejected commit must not emit") },
+                )
+            val input = inputs.accept(InputKind.Dispatch(Bump))
+            // Model a close that has sealed the snapshots but has not yet cancelled the root.
+            // Unlike a cancellation exception thrown by application code, this must cancel
+            // the active processing Job and produce a Cancelled, not Failed, receipt.
+            publication.seal()
+            val processing =
+                launch {
+                    assertFailsWith<CancellationException> {
+                        inputs.process(input) { publication.commit(Counter(0), Counter(1)) }
+                    }
+                }
+            processing.join()
+            assertTrue(processing.isCancelled)
+            assertEquals(Counter(0), publication.currentState)
+            assertTrue(traces.filterIsInstance<StoreTrace.StateCommitted<Counter>>().isEmpty())
+            val finished = traces.filterIsInstance<StoreTrace.ProcessingFinished>().single()
+            assertEquals(input, finished.input)
+            assertIs<ProcessingOutcome.Cancelled>(finished.outcome)
+            assertEquals(0, inputs.pendingCount)
         }
 
     @Test
