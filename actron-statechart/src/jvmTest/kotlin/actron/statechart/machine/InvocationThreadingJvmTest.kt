@@ -49,7 +49,7 @@ class InvocationThreadingJvmTest {
                     val release = CompletableDeferred<Unit>()
                     val ready = List(2) { CompletableDeferred<Unit>() }
                     val child =
-                        stateMachine<Context, Append, String, Output>(DefinitionId("thread-child"), DefinitionVersion("1"), StateId("Working")) {
+                        typedStateMachine<Context, Append, String, Output>(DefinitionId("thread-child"), DefinitionVersion("1"), StateId("Working")) {
                             state(StateId("Working")) {
                                 onEnter { command("child") }
                                 internal<Append> { c, a ->

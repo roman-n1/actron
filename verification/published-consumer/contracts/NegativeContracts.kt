@@ -116,3 +116,10 @@ fun forbiddenScreenScopes() =
         }
         state<ContractState.Ready>()
     }
+
+// The previous construction entry points are no longer public source contracts.
+fun forbiddenBehaviorDsl() = actron.statechart.machine.behaviorStateMachine<Counter, Increment, Unit, Ev>(DefinitionId("behavior"), DefinitionVersion("1"), Counter()) { state<Counter>() } // reject: behaviorStateMachine
+
+fun forbiddenSeparateNodeDsl() = actron.statechart.machine.stateMachine<Counter, Increment, Unit, Ev>(DefinitionId("nodes"), DefinitionVersion("1"), actron.statechart.StateId("Idle")) { state(actron.statechart.StateId("Idle")) {} } // reject: stateMachine
+
+fun forbiddenSeparateParallelDsl() = actron.statechart.machine.parallelStateMachine<Counter, Increment, Unit, Ev>(DefinitionId("regions"), DefinitionVersion("1")) {} // reject: parallelStateMachine

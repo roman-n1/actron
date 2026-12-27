@@ -1,6 +1,7 @@
 # actron-statechart
 
-Start with [`screenMachine`](../README.md#1-a-store-for-a-counter) for screen logic.
+Start with [`MachineStore` and the screen DSL](../README.md#1-a-store-for-a-counter) for screen logic; use
+`screenMachine` when you need the reusable definition.
 The [Weather search walkthrough](../README.md#requests-and-results) shows how a declared
 transition, an `after` timer, and a cancellable `onEnter` work together. Its transitions are
 visible in the state they leave. Use this reference when you need
@@ -248,65 +249,22 @@ Machine-wide `onEvent` still receives the common screen state type. The
 lower-level hierarchical DSL still exposes the whole context: a compound's
 handler may run while a child is the active leaf.
 
-## State-local Kotlin behavior
+## Choosing the definition DSL
 
-Start application screens with the declared `screenMachine` DSL shown in the [quick start](#quick-start).
-`behaviorStateMachine` offers `state<Phase>`, `on<Action>`, suspend `onEnter`, and
-`target(state = ...)` on the same decision engine. In both handler scopes, `val state`
-is the complete immutable state captured at invocation. Each action handler can propose
-one full replacement. The runtime uses its concrete type to select the destination.
+There are two application definition DSLs. Use `screenMachine` for screen-local
+declared targets, timers and suspend entry work returning actions. Use
+`typedStateMachine` when commands need identities, lane policies or pure lifecycle hooks,
+or the graph needs hierarchy, history, completion or parallel regions.
 
-Declare shared actions with `on<Action>` directly in `behaviorStateMachine` to avoid
-repeating the same handler in every state. A matching state-local handler always wins,
-regardless of whether the shared handler was declared before or after the state.
-Shared handlers are fallbacks, not additional listeners: a local handler that makes no
-transition still consumes the action. Among shared handlers, the first match wins.
+Within the advanced DSL, the non-ambiguous named argument `initial` selects a typed state
+value; `initialId` selects explicit node IDs sharing one context type. Omit an initial node
+and declare `region` blocks for a root with simultaneously active regions. All three forms
+use the same decision engine. There is no separate runtime machine-kind setting.
 
-```kotlin
-on<CitySearchAction.ChangeQuery> { action ->
-    target(CitySearchState.QueryChanged(action.query, state.revision + 1))
-}
-state<CitySearchState.Loading> {
-    // Only loading-specific responses belong here.
-}
-```
-
-For a long-lived subscription, return data as actions and reduce it against the current
-snapshot. `dispatch` is activation-scoped: a result queued after its owner exits is ignored.
-
-```kotlin
-state<ChatPhase.Connected> {
-    onEnter {
-        repository.messages().collect { message ->
-            dispatch(ChatAction.MessageReceived(message))
-        }
-    }
-    on<ChatAction.MessageReceived> { action ->
-        target(state = ChatPhase.Connected(state.messages + action.message), kind = TransitionKind.Internal)
-    }
-}
-```
-
-An internal target preserves the current state type, activation, commands and timers.
-An external target exits and re-enters even when both values have the same type.
-
-An entry's `state` remains its initial snapshot. A direct `target` from entry work
-is accepted only if the current context still equals that snapshot, as well as matching
-the active entry. Otherwise it is ignored to avoid overwriting newer data. Use `dispatch`
-for results that must merge with current state or choose their destination from it.
-Snapshots must be deeply immutable and have value equality. Replay applies the same
-comparison from recorded input; it does not execute subscription or network code.
-
-Behavior charts carry `TransitionStructure.Conservative`: their edges are potential
-source/target pairs, not proven reachable paths. The inspector labels this explicitly;
-solid edges were observed in the supplied recording, dashed ones were not. Explicit
-charts retain `TransitionStructure.Explicit` and their existing coverage interpretation.
-
-`onEnter` executes outside action processing and is cancelled on state exit. Its transition
-results pass through the queue and are checked against their activation before replacing the
-whole state, so an obsolete coroutine cannot overwrite a newer snapshot. Resume restarts only
-unfinished entry bodies; history replay performs no I/O. Arbitrary Kotlin conditions do not
-declare a complete static reachable graph. All five Weather machines use declared screen transitions. See the [Weather example](../examples/weather/docs/architecture.md).
+Long-lived subscriptions in a screen's `onEnter` return data as actions; the activation
+owns the coroutine, and a late dispatch is ignored. Prefer declared `target` rules rather
+than runtime-selected destinations: the graph, guard diagnostics and test generator then
+share the same declared structure. Unreachable guards still require behavioral verification.
 
 ## Replay-ready machine
 
@@ -689,8 +647,7 @@ exit cancels it and a self-transition restarts it. Checkpoints retain its remain
 Both use the same `guard / target` blocks (their unused input is `Unit`).
 The same declarations feed graph export, decision explanations and guard-outcome coverage.
 They describe structure; arbitrary Kotlin predicates are not statically proven reachable.
-The previous typed `after<Target>(delay) { ... }` overload is replaced by this declaration;
-other typed operations and the behavior DSL remain available.
+This same rule syntax applies across the typed structural forms.
 
 The complete [city search machine](../examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt)
 uses these rules for edits, results and debounce; `CitySearchGraphTest` checks the graph,
@@ -752,10 +709,10 @@ as its ID. Changing an inferred ID requires a definition version bump. See
 
 ## Typed parallel regions
 
-Use `parallelStateMachine` for a single machine with independent, simultaneously active regions:
+Use the root-region form of `typedStateMachine` (without `initial` or `initialId`) for one machine with independent, simultaneously active regions:
 
 ```kotlin
-parallelStateMachine<Context, Action, Command, Event>(id, version) {
+typedStateMachine<Context, Action, Command, Event>(id, version) {
     region("Current", initial = Current.Idle,
         readState = { it.current },
         writeState = { context, state: Current -> context.copy(current = state) },
@@ -835,7 +792,7 @@ Factory-backed targets use `on<Action, Target>()`, or
 remain available for flat states without entry factories. Mixing both ways of supplying a
 target value is rejected at definition time, rather than silently overwriting the supplied data.
 
-These declarations also work inside `parallelStateMachine` regions. State names must remain
+These declarations also work inside root or nested typed parallel regions. State names must remain
 unique within each region, including nested compounds. The same generated graph drives the
 runtime, invariants, Mermaid, diagnostics and recordings. Missing targets, missing history,
 duplicate names and hierarchical leaves without entry factories fail during construction.
@@ -931,10 +888,10 @@ For versioned serialization and `save(store)` / `resume(saved, ...)`, see
 ## State-local machine DSL
 
 Use `screenMachine` for a flat screen with state-owned entry work. For a machine that
-needs explicit graph IDs and commands, `stateMachine` declares the graph and implementations together:
+needs explicit graph IDs and commands, use the `initialId` form of `typedStateMachine`:
 
 ```kotlin
-val machine = stateMachine<Context, Act, Command, Ev>(id, version, initial = idle) {
+val machine = typedStateMachine<Context, Act, Command, Ev>(id, version, initialId = idle) {
     state(idle) {
         on<Act.Submit>(loading,
             guard = { context, action -> action.query.isNotBlank() },

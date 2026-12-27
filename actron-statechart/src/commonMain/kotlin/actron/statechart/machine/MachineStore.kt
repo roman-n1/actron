@@ -163,6 +163,29 @@ fun <C : Any, A : Action, E : Event> MachineStore(
     builder: MachineConfiguration<C, A, E>.() -> Unit = {},
 ): MachineStore<C, A, Unit, E> = MachineStore(machine, context, noCommandHandler(), scope, clock, coroutineContext, admission, observers, pendingEffectsConfig, builder)
 
+/**
+ * Creates an ordinary screen Store with one initial value and the declared screen rules.
+ * The caller still owns [scope]. This is the same [screenMachine] and [MachineStore] pair,
+ * not another DSL or executor. Use a separate definition when sharing it, recording it, or
+ * configuring advanced runtime options.
+ */
+fun <C : Any, A : Action, E : Event> MachineStore(
+    id: DefinitionId,
+    version: DefinitionVersion,
+    initial: C,
+    scope: CoroutineScope,
+    clock: MachineClock = MachineClock.monotonic(),
+    coroutineContext: CoroutineContext = Dispatchers.Default,
+    build: ScreenMachineBuilder<C, A, E>.() -> Unit,
+): MachineStore<C, A, Unit, E> =
+    MachineStore(
+        machine = screenMachine(id, version, initial, build),
+        context = initial,
+        scope = scope,
+        clock = clock,
+        coroutineContext = coroutineContext,
+    )
+
 @OptIn(InternalActronApi::class)
 internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
     private val machine: Machine<C, A, CMD, E>,
