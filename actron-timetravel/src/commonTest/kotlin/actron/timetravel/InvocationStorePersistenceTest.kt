@@ -48,7 +48,7 @@ class InvocationStorePersistenceTest {
         DefinitionVersion("1"),
         Parent.Idle(),
         child =
-            typedStateMachine(DefinitionId("child"), DefinitionVersion("1"), StateId("Working")) {
+            typedStateMachine(DefinitionId("child"), DefinitionVersion("1"), initialId = StateId("Working")) {
                 state(StateId("Working")) {
                     onEnter {
                         check(!failEntry) { "broken entry" }

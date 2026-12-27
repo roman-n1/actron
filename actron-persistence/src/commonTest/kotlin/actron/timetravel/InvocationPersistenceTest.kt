@@ -74,7 +74,7 @@ class InvocationPersistenceTest {
         DefinitionVersion(parentVersion),
         Parent.Idle(),
         child =
-            typedStateMachine(DefinitionId("child"), DefinitionVersion(childVersion), StateId("Working")) {
+            typedStateMachine(DefinitionId("child"), DefinitionVersion(childVersion), initialId = StateId("Working")) {
                 state(StateId("Working")) {
                     onEnter {
                         context += 1
