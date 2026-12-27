@@ -150,9 +150,21 @@ library or a HAP alone is not target runtime proof.
   [XComponent GL rendering problems on an Apple Silicon emulator](https://github.com/Tencent-TDS/ovCompose-sample/issues/8).
 - See the [PR evidence](https://github.com/roman-n1/actron/pull/243) for the
   exact artifact and layout/log digests. Native state and Compose semantics
-  are verified in the experimental guest, but visual rendering and Huawei
-  HarmonyOS NEXT target execution remain open. No vendor binaries are
-  committed and no production Actron target is advertised.
+  are verified in the experimental guest. For the unmodified TEXTURE path,
+  visual rendering is still unresolved.
+- The separate [controlled renderer comparison](renderer-experiment.md) has
+  now demonstrated visible Runs 0 → 1 → 2 with the same actual Actron core
+  on OpenHarmony using an opt-in SURFACE HAR. The comparison does not change
+  the default rendering path. A second visual run also exercised Material
+  Button, Card, clipped Canvas progress and Checkbox. Three native ArkUI
+  layers (BACK, FORE, TOUCHABLE) also rendered and received clicks. Full
+  overlay/interop parity and Huawei HarmonyOS NEXT execution remain separate.
+  No vendor binaries are committed and no production Actron target is advertised.
+
+A separate [pinned Skiko compatibility witness](skiko-compatibility.md) covers
+native text shaping (13 glyphs) and verified ICU conversions on the
+same isolated OpenHarmony platform. It is opt-in and does not change this
+smoke's default build.
 
 The hosted job remains host-only (fixture preparation, SDK/KLIB validation).
 It does not prove a native build, signed HAP or target execution.

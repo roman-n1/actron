@@ -65,6 +65,7 @@ dependencies {
     testImplementation(project(":actron-test"))
     androidTestImplementation(libs.coroutines.core)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.11.0")
+    androidTestImplementation(libs.androidx.test.espresso)
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
