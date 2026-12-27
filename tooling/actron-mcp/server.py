@@ -218,19 +218,25 @@ def main():
     parser.add_argument("receipt", nargs="?", type=Path)  # Existing closed-display invocation
     parser.add_argument("--bug-artifact", type=Path)
     parser.add_argument("--bug-classpath")
+    parser.add_argument("--bug-host-main")
+    parser.add_argument("--bug-java", type=Path)
     args = parser.parse_args()
     if args.receipt and (args.display_fixture or args.causal_fixture or args.live_socket):
         parser.error("Choose one observation source")
-    if bool(args.bug_artifact) != bool(args.bug_classpath):
-        parser.error("Select both the local bug artifact and developer test classpath")
+    if any((args.bug_artifact, args.bug_classpath, args.bug_host_main)) and not all((args.bug_artifact, args.bug_classpath, args.bug_host_main)):
+        parser.error("Select the local bug artifact, trusted JVM host main, and developer classpath together")
+    if args.bug_java and not args.bug_artifact:
+        parser.error("A Java launcher is only applicable to a selected bug artifact")
     if not any((args.receipt, args.display_fixture, args.causal_fixture, args.live_socket, args.bug_artifact)):
         parser.error("Select at least one source at launch")
 
     # Validate the selected closed artifact before exposing any live/read-only tools.
     if args.bug_artifact:
-        from bug_source import BugReader, register_bug_tools
+        from bug_source import BugAdmissionError, BugReader, register_bug_tools
         try:
-            bugs = BugReader.load(args.bug_classpath, args.bug_artifact)
+            bugs = BugReader.load(args.bug_classpath, args.bug_host_main, args.bug_artifact, java_executable=args.bug_java)
+        except BugAdmissionError as error:
+            raise SystemExit(f"Cannot admit selected Actron bug artifact ({error.code})") from None
         except (OSError, ValueError):
             raise SystemExit("Cannot admit selected Actron bug artifact") from None
     try:

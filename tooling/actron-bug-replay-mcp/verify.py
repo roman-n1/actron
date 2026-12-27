@@ -12,8 +12,8 @@ BUG_TOOLS = {"actron_list_bug_sessions", "actron_get_bug_step", "actron_verify_b
 CAUSAL_TOOLS = {"actron_list_machines", "actron_get_decisions", "actron_explain_decision"}
 
 
-def parameters(classpath, artifact, causal):
-    args = [str(SERVER), "--bug-classpath", classpath, "--bug-artifact", str(artifact)]
+def parameters(classpath, artifact, causal, host_main):
+    args = [str(SERVER), "--bug-classpath", classpath, "--bug-host-main", host_main, "--bug-artifact", str(artifact)]
     if causal is not None:
         args += ["--causal-fixture", str(causal)]
     return StdioServerParameters(command=sys.executable, args=args)
@@ -25,9 +25,9 @@ async def verified_call(client, name, args=None):
     return result.structuredContent
 
 
-async def verify(classpath: str, artifact: Path, source: Path | None, causal: Path | None):
+async def verify(classpath: str, artifact: Path, source: Path | None, causal: Path | None, host_main: str):
     async with asyncio.timeout(90):
-        async with stdio_client(parameters(classpath, artifact, causal)) as (read, write):
+        async with stdio_client(parameters(classpath, artifact, causal, host_main)) as (read, write):
             async with ClientSession(read, write) as client:
                 initialization = await client.initialize()
                 tools = await client.list_tools()
@@ -70,6 +70,7 @@ async def verify(classpath: str, artifact: Path, source: Path | None, causal: Pa
                 assert comparison["label"] == "candidate" and comparison["status"] == "diverged" and comparison["position"] == 5
                 assert comparison["recorded"]["context"]["items"] == []
                 assert comparison["actual"]["context"]["items"] == ["dogs"]
+                assert comparison["categories"] == ["context"] and not comparison["identical_projection"]
                 assert steps[5]["time_ms"] == "150"
                 regression = await verified_call(client, "actron_get_bug_regression", {"session": session_id})
                 assert regression["language"] == "kotlin" and "assertGeneratedRegression" in regression["source"]
@@ -84,9 +85,9 @@ async def verify(classpath: str, artifact: Path, source: Path | None, causal: Pa
                 print(f"MCP {initialization.protocolVersion}: 10 actual replay steps, first divergence at 5 (+150 ms)")
 
 
-async def verify_view_only(classpath, artifact):
+async def verify_view_only(classpath, artifact, host_main):
     async with asyncio.timeout(90):
-        async with stdio_client(parameters(classpath, artifact, None)) as (read, write):
+        async with stdio_client(parameters(classpath, artifact, None, host_main)) as (read, write):
             async with ClientSession(read, write) as client:
                 await client.initialize()
                 assert {tool.name for tool in (await client.list_tools()).tools} == BUG_TOOLS
@@ -102,15 +103,33 @@ async def verify_view_only(classpath, artifact):
                 print("Actual HistoryRecording: view-only entries and known gap; replay/source denied")
 
 
+async def verify_masked(classpath, artifact):
+    host_main = "actron.developer.replay.MaskedSyntheticReplayHost"
+    async with asyncio.timeout(90):
+        async with stdio_client(parameters(classpath, artifact, None, host_main)) as (read, write):
+            async with ClientSession(read, write) as client:
+                await client.initialize()
+                assert {tool.name for tool in (await client.list_tools()).tools} == BUG_TOOLS
+                [session] = (await verified_call(client, "actron_list_bug_sessions"))["sessions"]
+                result = await verified_call(client, "actron_verify_bug_replay", {"session": session["session"]})
+                _, mismatch = result["checks"]
+                assert mismatch["position"] == 5 and mismatch["categories"] == ["context"]
+                assert mismatch["identical_projection"] and mismatch["recorded"] == mismatch["actual"]
+                assert "dogs" not in str(mismatch) and "cats" not in str(mismatch)
+                print("Masked same artifact: actual context divergence, identical projected states, no raw values/source")
+
+
 async def run(args):
-    await verify(args.classpath, args.artifact, args.source, args.causal_fixture)
+    await verify(args.classpath, args.artifact, args.source, args.causal_fixture, args.host_main)
+    await verify_masked(args.classpath, args.artifact)
     if args.view_artifact is not None:
-        await verify_view_only(args.classpath, args.view_artifact)
+        await verify_view_only(args.classpath, args.view_artifact, args.host_main)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--classpath", required=True)
+    parser.add_argument("--host-main", required=True)
     parser.add_argument("--artifact", type=Path, required=True)
     parser.add_argument("--source", type=Path)
     parser.add_argument("--causal-fixture", type=Path)

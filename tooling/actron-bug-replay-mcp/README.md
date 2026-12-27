@@ -15,8 +15,8 @@ With Gradle prerequisites and Python 3.12:
 ```sh
 python3 -m venv /tmp/actron-bug-mcp
 /tmp/actron-bug-mcp/bin/python -m pip install -r tooling/actron-mcp/requirements.txt
-./gradlew :actron-timetravel:jvmTest --tests '*AgentBugRecordingJvmTest'
-./gradlew :actron-timetravel:verifyGeneratedSyntheticBugRegression --no-configuration-cache -PactronBugMcpPython=/tmp/actron-bug-mcp/bin/python
+./gradlew :developer-replay:jvmTest --tests '*AgentBugRecordingJvmTest'
+./gradlew :developer-replay:verifyGeneratedSyntheticBugRegression --no-configuration-cache -PactronBugMcpPython=/tmp/actron-bug-mcp/bin/python
 ```
 
 The Gradle verifier runs the actual Kotlin exporter and independent MCP Python SDK
@@ -31,7 +31,7 @@ business rule is explicitly authored for this synthetic app; a difference alone
 does not establish which behavior is right. The generated source contains
 synthetic typed data only.
 
-The unified server command accepts `--bug-classpath` and `--bug-artifact` only at startup,
+The unified server command accepts `--bug-host-main`, `--bug-classpath` and `--bug-artifact` only at startup,
 not via MCP. Tools are read-only:
 
 - `actron_list_bug_sessions()`: selected file's synthetic definition/version,
@@ -56,7 +56,7 @@ general-purpose source artifact, or run untrusted source on the user's machine.
 
 ## Developer-owned registry boundary
 
-`DeveloperReplayRegistry` is checkout-only JVM test tooling, not a second
+`DeveloperReplayRegistry` is an unpublished optional JVM developer module, not a second
 production server or published API. It is the shared admission/inspection
 component now used by the synthetic MCP host. Register one explicit typed
 `RecordingCodec` and trusted pure `Machine` candidates for each exact
@@ -88,3 +88,5 @@ The independent registry tests use two unrelated machine definitions (integer
 counter and private-string latch) and confirm exact version binding, first actual
 divergence, projection redaction even on mismatch, retained checkpoints, known
 history gaps, malformed/unknown/oversized rejection and projection limits.
+
+For the reusable owner-run toolkit and actual CurrentWeather host, see [developer replay module](../../verification/developer-replay/README.md).
