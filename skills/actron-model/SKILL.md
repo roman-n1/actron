@@ -25,8 +25,10 @@ use the resolved version's state cookbook and the same principle; do not claim f
   handwritten reducer interface, standalone Store DSL, or legacy coroutine chart adapter.
   `StoreBuilder` and `createRuntimeStore` are internal engine infrastructure.
 
-- Start MVI screens with `screenMachine<State, Action, Event>`. Keep transitions visible in the
-  state they leave. Use `target { ... }` to return the complete next state, optionally guarded
+- For a simple screen in a checkout that exposes the direct factory, start with
+  `MachineStore<State, Action, Event>(id, version, initial, scope) { ... }`. Use
+  `screenMachine<State, Action, Event>` for a reusable definition, recording, or advanced
+  configuration (also the published beta.4 entry). Keep transitions visible in the state they leave. Use `target { ... }` to return the complete next state, optionally guarded
   by `guard { ... }`. Use `initialType` when initial data is supplied at runtime.
 - In beta.4 and later, screen-local rules and entries receive the concrete source type.
   Use `state<Phase>(id = StateId("phase"))` for stable graph IDs and `guard("reason-key") { ... }`
@@ -47,9 +49,11 @@ use the resolved version's state cookbook and the same principle; do not claim f
   `CollectPendingEffects(store.pendingEffects)` from `actron.statechart.compose`. Acknowledge only
   after handling. Expect possible redelivery and policy-driven discard; do not claim exactly-once
   delivery or persistence across process death.
-- Use `typedStateMachine` for explicit static graph declarations, hierarchy/history and chart
-  timers. Its `internal<Action>` updates avoid exit/re-entry. Behavior graphs conservatively
-  include possible targets; arbitrary Kotlin control flow is not exact static reachability.
+- Use `typedStateMachine` for explicit commands, hierarchy/history and chart timers.
+  Its `internal<Action>` updates avoid exit/re-entry. In the current checkout use
+  `initial` for typed phases, `initialId` for manually named graph nodes, or root
+  `region` declarations when the whole machine is parallel. The graph structure determines
+  the shape; do not introduce a machine-kind flag or a dynamic-target migration DSL.
 - Use parallel regions for concurrent phases within one machine/snapshot. For independently
   owned features, use separate machines and `MachineGroup` typed member routes. A route maps
   synchronously and carries zero or one action per event; separate routes provide fan-out.

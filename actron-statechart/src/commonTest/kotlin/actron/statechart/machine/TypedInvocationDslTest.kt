@@ -61,7 +61,7 @@ class TypedInvocationDslTest {
     }
 
     private fun childMachine() =
-        stateMachine<Int, PhaseAction, String, ChildEvent>(
+        typedStateMachine<Int, PhaseAction, String, ChildEvent>(
             DefinitionId("child"),
             DefinitionVersion("1"),
             actron.statechart.StateId("Working"),

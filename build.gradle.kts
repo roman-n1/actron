@@ -122,3 +122,12 @@ tasks.register("checkComposeNoBooleanLogic") {
     group = "verification"
     dependsOn(":nullability-guard:checkComposeNoBooleanLogic")
 }
+
+// Mutation tools are resolved only for the owning module selected by the JVM diff gate.
+// Normal builds and publication never acquire a dependency on PIT.
+gradle.projectsEvaluated {
+    val selected = providers.gradleProperty("actronMutationModule")
+    if (selected.isPresent) {
+        project(selected.get()).apply(from = rootProject.file("gradle/mutation-diff.gradle"))
+    }
+}

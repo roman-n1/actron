@@ -11,6 +11,7 @@ import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -400,11 +401,14 @@ class ViewStoreJvmTest {
             val store = TestStore(UiState.Ready(1))
             val root = TestNode()
             var childCompositions = 0
+            val updatedApplied = CompletableDeferred<Unit>()
 
             @Composable
             fun Child(viewStore: ViewStore<UiState, UiAction, UiEvent>) {
                 childCompositions++
-                StateNode(viewStore.state)
+                val state = viewStore.state
+                StateNode(state)
+                SideEffect { if (state == UiState.Ready(2)) updatedApplied.complete(Unit) }
             }
 
             withNodeComposition(
@@ -413,13 +417,12 @@ class ViewStoreJvmTest {
                     val viewStore = rememberViewStore { store }
                     Child(viewStore)
                 },
-                afterSetContent = { pumpFrame ->
+                afterSetContent = { frames ->
                     assertEquals(UiState.Ready(1), root.singleChild.state)
                     assertEquals(1, childCompositions)
 
                     store.state.value = UiState.Ready(2)
-                    testScheduler.runCurrent()
-                    pumpFrame()
+                    frames.awaitApplied(updatedApplied, "rendered node state 2")
 
                     assertEquals(UiState.Ready(2), root.singleChild.state)
                     assertEquals(2, childCompositions)
