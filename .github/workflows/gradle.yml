@@ -141,7 +141,7 @@ jobs:
           venv="$RUNNER_TEMP/actron-bug-mcp"
           python -m venv "$venv"
           "$venv/bin/python" -m pip install -r tooling/actron-mcp/requirements.txt
-          ./gradlew :actron-timetravel:verifyGeneratedSyntheticBugRegression --no-configuration-cache -PactronBugMcpPython="$venv/bin/python" --console=plain
+          ./gradlew :developer-replay:verifyGeneratedSyntheticBugRegression :weather:debugTools:verifyCurrentWeatherReplayMcp --no-configuration-cache -PactronBugMcpPython="$venv/bin/python" --console=plain
       - name: Smoke-test the offline Weather simulator
         if: matrix.target == 'jvmTest'
         shell: bash
