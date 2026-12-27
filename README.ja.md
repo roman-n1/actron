@@ -12,6 +12,8 @@
 
 UI は `dispatch` でアクションを送り、`snapshot.context` を読み取ります。次の状態を決めるのはステートマシンです。Store はアクションを受け付けた順に処理し、状態を確定してから非同期処理を開始します。画面遷移、リポジトリ、DI はアプリ側で管理します。
 
+「[MVI をちょっと改善するつもりが、ステートマシンとタイムマシンまで作ってしまった](https://zenn.dev/roman_yarullin/articles/436034ec7193e0)」では、Weather の都市検索を例に、古い検索結果をどう弾くか、画面を巻き戻して何が起きたかをどう調べるかを紹介しています。[Qiita でも読めます](https://qiita.com/roman_yarullin/items/96567026af8d8cb1361d)。
+
 ## 導入
 
 リポジトリに `mavenCentral()` を追加し、下のバージョンを [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart) で公開されているものに置き換えてください。Actron の各モジュールのバージョンはそろえます。
