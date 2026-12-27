@@ -24,6 +24,7 @@ class DeveloperWeatherPackagingTest {
                 "actron.example.weather.app.debug.OfflineDeviceViewerIdentity",
                 "actron.example.weather.app.debug.ProtectedOwnerConsent",
                 "actron.example.weather.app.debug.DisposableOfflineViewerIdentities",
+                "actron.example.weather.app.debug.WeatherMcpFixtureExport",
             )
         for (name in namesToCheck) {
             Class.forName(name)

@@ -166,3 +166,14 @@ tasks.register<JavaExec>("exportCitySearchPreview") {
     outputs.dir(output)
     args(rootProject.layout.projectDirectory.asFile.absolutePath, output.get().asFile.absolutePath, mode.get())
 }
+
+tasks.register<JavaExec>("exportWeatherMcpFixture") {
+    group = "verification"
+    description = "Export a closed synthetic Inspector display receipt for the developer-only MCP reader"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.WeatherMcpFixtureExport")
+    val receipt = layout.buildDirectory.file("weather-mcp-fixture/receipt.json")
+    outputs.file(receipt)
+    args(receipt.get().asFile.absolutePath)
+}
