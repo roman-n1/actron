@@ -1,16 +1,16 @@
-"""Developer-only, offline MCP reader for the synthetic City Search fixture.
+"""Single developer-only Actron Inspector read-side MCP adapter.
 
-The Inspector producer owns the committed projection and approval. This process
-only admits the narrow, closed receipt emitted by that producer, never a record
-containing application context, a live Store, a transport grant or a command.
+Observation and causal producers own their approvals and projections. A separately
+selected developer replay registry owns typed admission, pure verification and
+redaction. The server exposes their bounded reports without runtime commands.
 """
 
+import argparse
 from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
 import stat
-import sys
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -210,23 +210,47 @@ def build_reader_server(reader):
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--causal-fixture":
-        from causal_source import serve_causal
+    parser = argparse.ArgumentParser(description="Actron developer-only read-side MCP adapter")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--display-fixture", type=Path)
+    modes.add_argument("--causal-fixture", type=Path)
+    modes.add_argument("--live-socket", type=Path)
+    parser.add_argument("receipt", nargs="?", type=Path)  # Existing closed-display invocation
+    parser.add_argument("--bug-artifact", type=Path)
+    parser.add_argument("--bug-classpath")
+    args = parser.parse_args()
+    if args.receipt and (args.display_fixture or args.causal_fixture or args.live_socket):
+        parser.error("Choose one observation source")
+    if bool(args.bug_artifact) != bool(args.bug_classpath):
+        parser.error("Select both the local bug artifact and developer test classpath")
+    if not any((args.receipt, args.display_fixture, args.causal_fixture, args.live_socket, args.bug_artifact)):
+        parser.error("Select at least one source at launch")
 
-        serve_causal(sys.argv[2])
-        return
-    if len(sys.argv) == 3 and sys.argv[1] == "--live-socket":
-        from live_source import LiveReader, UnixSnapshotSource
-
-        build_reader_server(LiveReader(UnixSnapshotSource(Path(sys.argv[2])))).run(transport="stdio")
-        return
-    if len(sys.argv) != 2:
-        raise SystemExit("Supply the explicit synthetic fixture receipt at launch")
+    # Validate the selected closed artifact before exposing any live/read-only tools.
+    if args.bug_artifact:
+        from bug_source import BugReader, register_bug_tools
+        try:
+            bugs = BugReader.load(args.bug_classpath, args.bug_artifact)
+        except (OSError, ValueError):
+            raise SystemExit("Cannot admit selected Actron bug artifact") from None
     try:
-        recording = Recording.load(Path(sys.argv[1]))
+        if args.causal_fixture:
+            from causal_source import CausalReceipt, build_causal_server
+            server = build_causal_server(CausalReceipt.load(args.causal_fixture))
+        elif args.live_socket:
+            from live_source import LiveReader, UnixSnapshotSource
+            server = build_reader_server(LiveReader(UnixSnapshotSource(args.live_socket)))
+        elif args.receipt or args.display_fixture:
+            server = build_server(Recording.load(args.receipt or args.display_fixture))
+        else:
+            server = FastMCP("Actron developer artifact reader", instructions="Closed developer-owned evidence; no live app or remote commands.")
     except (OSError, ValueError):
-        raise SystemExit("Cannot admit synthetic Inspector receipt") from None
-    build_server(recording).run(transport="stdio")
+        # Preserve existing admission diagnostics without echoing selected content.
+        message = "Cannot admit synthetic causal receipt" if args.causal_fixture else "Cannot admit synthetic Inspector receipt"
+        raise SystemExit(message) from None
+    if args.bug_artifact:
+        register_bug_tools(server, bugs)
+    server.run(transport="stdio")
 
 
 if __name__ == "__main__":

@@ -113,10 +113,27 @@ tasks.register<JavaExec>("exportSyntheticBugRecording") {
     }
 }
 
+val syntheticHistoryRecording = layout.buildDirectory.file("synthetic-bug-replay/history.json")
+tasks.register<JavaExec>("exportSyntheticHistoryRecording") {
+    group = "verification"
+    description = "Export view-only history with a known retained gap"
+    dependsOn("jvmTestClasses")
+    classpath(syntheticReplayTest.map { it.classpath })
+    mainClass.set("actron.timetravel.AgentBugRecordingJvmTest")
+    outputs.file(syntheticHistoryRecording)
+    args("export-display", syntheticHistoryRecording.get().asFile.absolutePath)
+    doFirst {
+        syntheticHistoryRecording
+            .get()
+            .asFile.parentFile
+            .mkdirs()
+    }
+}
+
 tasks.register<Exec>("verifySyntheticBugMcp") {
     group = "verification"
     description = "Verify actual typed import, replay, and source export through the independent official MCP client"
-    dependsOn("exportSyntheticBugRecording")
+    dependsOn("exportSyntheticBugRecording", "exportSyntheticHistoryRecording", ":weather:debugTools:exportMcpCausalDecisionFixture")
     notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
     val python = providers.gradleProperty("actronBugMcpPython").orElse("python3")
     val generated = layout.buildDirectory.file("synthetic-bug-replay/GeneratedSyntheticBugRegressionTest.kt")
@@ -130,6 +147,10 @@ tasks.register<Exec>("verifySyntheticBugMcp") {
             syntheticBugRecording.get().asFile.absolutePath,
             "--source",
             generated.get().asFile.absolutePath,
+            "--view-artifact",
+            syntheticHistoryRecording.get().asFile.absolutePath,
+            "--causal-fixture",
+            rootProject.file("examples/weather/debugTools/build/weather-mcp-fixture/causal.json").absolutePath,
         )
     }
 }
