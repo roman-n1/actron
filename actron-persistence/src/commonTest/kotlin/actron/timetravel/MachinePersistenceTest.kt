@@ -22,7 +22,7 @@ import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineStore
 import actron.statechart.machine.MachineTime
 import actron.statechart.machine.PendingEffect
-import actron.statechart.machine.stateMachine
+import actron.statechart.machine.typedStateMachine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -50,7 +50,7 @@ class MachinePersistenceTest {
     private val done = StateId("Done")
 
     private fun machine(version: String = "1") =
-        stateMachine<Int, Tick, String, Empty>(DefinitionId("persistent"), DefinitionVersion(version), loading) {
+        typedStateMachine<Int, Tick, String, Empty>(DefinitionId("persistent"), DefinitionVersion(version), loading) {
             state(loading) {
                 onEnter {
                     context += 1
@@ -168,7 +168,7 @@ class MachinePersistenceTest {
     }
 
     private fun worker() =
-        stateMachine<Int, Tick, String, Empty>(DefinitionId("worker"), DefinitionVersion("1"), loading) {
+        typedStateMachine<Int, Tick, String, Empty>(DefinitionId("worker"), DefinitionVersion("1"), loading) {
             state(loading) {
                 onEnter { command("work", LaneId("worker"), ConcurrencyPolicy.Latest) }
                 internal<Tick> { value, _ -> value + 1 }

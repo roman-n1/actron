@@ -6,7 +6,7 @@ import actron.statechart.StateId
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ExecutorCheckpoint
-import actron.statechart.machine.stateMachine
+import actron.statechart.machine.typedStateMachine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -23,9 +23,9 @@ class CheckpointGroupTest {
 
     @Serializable private data object Ev : Event
 
-    private fun count(version: String = "1") = stateMachine<Int, Act, String, Ev>(DefinitionId("count"), DefinitionVersion(version), StateId("Idle")) { state(StateId("Idle")) {} }
+    private fun count(version: String = "1") = typedStateMachine<Int, Act, String, Ev>(DefinitionId("count"), DefinitionVersion(version), StateId("Idle")) { state(StateId("Idle")) {} }
 
-    private fun text() = stateMachine<String, Act, Int, Ev>(DefinitionId("text"), DefinitionVersion("1"), StateId("Idle")) { state(StateId("Idle")) {} }
+    private fun text() = typedStateMachine<String, Act, Int, Ev>(DefinitionId("text"), DefinitionVersion("1"), StateId("Idle")) { state(StateId("Idle")) {} }
 
     private data class Frame(
         val count: ExecutorCheckpoint<Int, String>,

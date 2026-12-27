@@ -58,21 +58,35 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
             try {
                 for (message in messages) handle(message)
             } finally {
+                // No Apply can arrive after this actor has drained its final messages.
+                messages.close()
                 // Closed: the commands never started (queued in a lane, or of a decision the actor did
                 // not get to) and those running, cancelled with the scope, are told once.
                 val queued =
                     lanes.queued.values
                         .flatten()
-                        .map { it.id }
-                        .toMutableList()
-                while (true) {
-                    val message = messages.tryReceive().getOrNull() ?: break
-                    if (message is Message.Apply<*, *, *>) queued += message.decision.commands.map { it.id }
-                }
+                        .map { it.id } + Message.drainUnprocessed(messages)
                 val running = lanes.running.keys.toList()
                 if (queued.isNotEmpty() || running.isNotEmpty()) onClosed(queued, running)
             }
         }
+
+    /** Registered only after the Store has finished constructing its close path. */
+    fun onTermination(closeStore: () -> Unit) {
+        actor.invokeOnCompletion {
+            try {
+                // If the actor entered, its finally already sealed and drained the channel.
+                // Otherwise this seals and drains the registrations it never started.
+                // With no consumer left, a second drain is empty; no extra lifecycle flag
+                // or buffer cancellation is needed. Notify only after the drain.
+                messages.close()
+                val queued = Message.drainUnprocessed(messages)
+                if (queued.isNotEmpty()) onClosed(queued, emptyList())
+            } finally {
+                closeStore()
+            }
+        }
+    }
 
     /**
      * Enqueues [decision]'s intents, made while processing [input]; returns at once. Safe to call
@@ -115,6 +129,18 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
     }
 
     private sealed interface Message {
+        companion object {
+            /** Call after closing the channel, when no actor can consume another message. */
+            fun drainUnprocessed(channel: Channel<Message>): List<CommandId> =
+                generateSequence { channel.tryReceive() }
+                    .takeWhile { it.isSuccess }
+                    .map { it.getOrThrow() }
+                    .filterIsInstance<Apply<*, *, *>>()
+                    .flatMap { it.decision.commands.asSequence() }
+                    .map { it.id }
+                    .toList()
+        }
+
         class Resume<C : Any, CMD : Any>(
             val checkpoint: ExecutorCheckpoint<C, CMD>,
         ) : Message
@@ -225,6 +251,11 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
         recovering: Boolean = false,
     ) {
         val envelope = CommandEnvelope(registration.id, registration.command, registration.scope, registration.lane)
+
+        fun fail(error: Exception) {
+            feed(MachineInput.CommandFailed(registration.id, FailureDescriptor.of(error), clock.now()))
+            report(error)
+        }
         val job =
             scope.launch {
                 try {
@@ -235,22 +266,14 @@ internal class CommandScheduler<C : Any, A : Action, CMD : Any, E : Event>(
                     // The command's own cancellation ends it: its scope exited (the machine already dropped
                     // it), a newer command superseded it (the actor reported it), or the store closed. A
                     // CancellationException thrown while the job is active is a failure, as in core.
-                    if (currentCoroutineContext().isActive) fail(registration.id, e) else throw e
+                    if (currentCoroutineContext().isActive) fail(e) else throw e
                 } catch (e: Exception) {
-                    fail(registration.id, e)
+                    fail(e)
                 }
             }
         jobs[registration.id] = job
         // Runs also for a job cancelled before it started, which its body could not report.
         job.invokeOnCompletion { messages.trySend(Message.Finished(registration.id)) }
-    }
-
-    private fun fail(
-        command: CommandId,
-        error: Exception,
-    ) {
-        feed(MachineInput.CommandFailed(command, FailureDescriptor.of(error), clock.now()))
-        report(error)
     }
 
     private fun finished(id: CommandId) {
