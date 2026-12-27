@@ -27,14 +27,16 @@ fun forbiddenCoroutineChart(scope: CoroutineScope) = actron.statechart.StateChar
 
 fun forbiddenRuntimeBypass(scope: CoroutineScope) = actron.core.createRuntimeStore<MachineSnapshot<Counter>, Increment, Ev>(machine.initialSnapshot(Counter()), scope.coroutineContext) {} // reject: internal API
 
+// Both forbidden binding arguments must be rejected; overload resolution also reports
+// the call and its untyped lambda when no typedStateMachine candidate accepts them.
 fun forbiddenRootBinding() =
-    typedStateMachine<Counter, Increment, SampleCommand, Ev>(
+    typedStateMachine<Counter, Increment, SampleCommand, Ev>( // reject: None of the following candidates is applicable
         DefinitionId("root-binding"),
         DefinitionVersion("1"),
         Counter(),
         readState = { value: Counter -> value.count }, // reject: readState
         writeState = { value: Counter, count: Int -> value.copy(count = count) }, // reject: writeState
-    ) { state<Counter>() }
+    ) { state<Counter>() } // reject: Unresolved reference 'state'
 
 fun forbiddenRootWriters() =
     typedStateMachine<Counter, Increment, SampleCommand, Ev>(
