@@ -3,6 +3,14 @@
 This is the place for documents that record the thinking and specifications behind the code.
 It is not documentation for users.
 
+New development follows [Actron EGM](../../skills/actron-egm/SKILL.md).
+Use existing design documents, ADRs and feature guides as the review artifacts
+where possible. Add a new design here only for a material new contract without
+an existing owner; use a concise PR description for bounded changes. Do not copy
+an existing specification into two competing documents or create a separate
+specification tree for EGM. The notes and ADR conventions below still apply
+to their respective artifacts.
+
 - [Gap analysis: six implementation waves and contracts](./design/2026-10-06-gap-roadmap.md)
 - [Derived behavioural features: first seven, version diff and transition matrix](./design/2026-10-06-derived-behavioural-features.md)
 - [Competitive roadmap: five waves, diagnostics and IDE integration](./design/2026-10-06-competitive-roadmap.md)

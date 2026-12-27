@@ -228,6 +228,72 @@ class DurableMachineTest {
             assertEquals(1, calls)
         }
 
+    private data class LatestRequest(
+        val name: String,
+        val durable: Boolean,
+    ) : Action
+
+    @Test fun latestRevokesOrdinaryPayloadsButKeepsIndependentDurableReceipts() =
+        runTest {
+            val latestMachine =
+                Machine<Int, Action, LatestRequest, Event>(
+                    DefinitionId("latest-durable"),
+                    DefinitionVersion("1"),
+                    StateChartDefinition(active, listOf(AtomicState(active)), emptyList()),
+                ) {
+                    onAction(active, ActionMatcher.of<LatestRequest>("request")) {
+                        val request = action as LatestRequest
+                        val lane = LaneId(if (request.durable) "durable" else "ordinary")
+                        command(request, lane, ConcurrencyPolicy.Latest)
+                    }
+                }
+            val storage = Storage<Int, LatestRequest>()
+
+            fun restore() =
+                DurableMachine(latestMachine, storage) { request, classify ->
+                    if (request.durable) classify(IdempotencyKey(request.name))
+                }
+            val runner = restore()
+            runner.initialize(0, MachineTime.Zero)
+            for (request in listOf(LatestRequest("old-read", false), LatestRequest("new-read", false), LatestRequest("old-operation", true), LatestRequest("new-operation", true))) {
+                runner.commit(MachineInput.Dispatch(request, MachineTime.Zero))
+            }
+            val restored = restore()
+            val checkpoint = restored.initialize(100, MachineTime.Zero)
+            assertEquals(setOf(CommandId(2), CommandId(4)), checkpoint.checkpoint.snapshot.commands.keys)
+            assertEquals(listOf(LatestRequest("new-read", false)), checkpoint.ephemeralCommands.map { it.command })
+            assertEquals(setOf(IdempotencyKey("old-operation"), IdempotencyKey("new-operation")), checkpoint.checkpoint.outbox.keys)
+            assertTrue(
+                checkpoint.checkpoint.outbox.values
+                    .all { it.status == DurableStatus.Pending },
+            )
+            val oldKeys = mutableListOf<IdempotencyKey>()
+            val handler = DurableCommandHandler<LatestRequest, Action> { key, _, _, _ -> oldKeys += key }
+            val oldReceipt = restored.executeObserved(handler) { MachineTime.Zero }
+            assertEquals(DecisionOutcome.Ignored(IgnoreReason.StaleCommand), oldReceipt.decisions.single().outcome)
+            assertEquals(checkpoint.checkpoint.snapshot, oldReceipt.checkpoint.snapshot)
+            assertEquals(
+                DurableStatus.Completed,
+                oldReceipt.checkpoint.outbox
+                    .getValue(IdempotencyKey("old-operation"))
+                    .status,
+            )
+            assertEquals(
+                DurableStatus.Pending,
+                oldReceipt.checkpoint.outbox
+                    .getValue(IdempotencyKey("new-operation"))
+                    .status,
+            )
+            val newestReceipt = restore().executeObserved(handler) { MachineTime.Zero }
+            assertEquals(setOf(CommandId(2)), newestReceipt.checkpoint.snapshot.commands.keys)
+            assertTrue(
+                newestReceipt.checkpoint.outbox.values
+                    .all { it.status == DurableStatus.Completed },
+            )
+            assertFalse(restore().executeNext(handler) { MachineTime.Zero })
+            assertEquals(listOf(IdempotencyKey("old-operation"), IdempotencyKey("new-operation")), oldKeys)
+        }
+
     @Test fun ordinaryWorkCanBeRestartedFromStoredPayloads() =
         runTest {
             val storage = Storage<Int, Pay>()

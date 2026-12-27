@@ -1,13 +1,13 @@
 package actron.statechart.compose
 
+import actron.compose.CompositionFrames
 import androidx.compose.runtime.AbstractApplier
-import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withRunningRecomposer
-import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
 
@@ -18,12 +18,9 @@ import kotlinx.coroutines.withContext
  * frame, runs what the frame scheduled.
  */
 internal class ComposeHarness(
-    private val scheduler: TestCoroutineScheduler,
     private val recomposer: Recomposer,
-    private val frameClock: BroadcastFrameClock,
+    private val frames: CompositionFrames,
 ) {
-    private var frameTimeNanos = 0L
-
     private sealed interface Phase {
         data object AwaitingContent : Phase
 
@@ -54,28 +51,36 @@ internal class ComposeHarness(
     }
 
     fun pumpFrame() {
-        // A headless composition has no platform snapshot manager to publish state writes.
-        Snapshot.sendApplyNotifications()
-        scheduler.runCurrent()
-        frameTimeNanos += 16_000_000L
-        frameClock.sendFrame(frameTimeNanos)
-        scheduler.runCurrent()
+        frames()
+    }
+
+    suspend fun awaitApplied(
+        applied: Deferred<Unit>,
+        description: String,
+    ) {
+        frames.awaitApplied(applied, description)
     }
 }
 
 /** Runs [block] with a running recomposer on the test dispatcher; the composition is disposed after. */
 internal suspend fun TestScope.withComposeHarness(block: suspend ComposeHarness.() -> Unit) {
-    val frameClock = BroadcastFrameClock()
-    withContext(frameClock) {
-        withRunningRecomposer { recomposer ->
-            val harness = ComposeHarness(testScheduler, recomposer, frameClock)
-            try {
-                harness.block()
-            } finally {
-                harness.dispose()
-                harness.pumpFrame()
+    val frames = CompositionFrames(testScheduler)
+    try {
+        withContext(frames.clock) {
+            withRunningRecomposer { recomposer ->
+                val applications = Snapshot.registerApplyObserver { _, _ -> frames.signalAppliedSnapshot() }
+                val harness = ComposeHarness(recomposer, frames)
+                try {
+                    harness.block()
+                } finally {
+                    harness.dispose()
+                    applications.dispose()
+                    harness.pumpFrame()
+                }
             }
         }
+    } finally {
+        frames.close()
     }
 }
 
