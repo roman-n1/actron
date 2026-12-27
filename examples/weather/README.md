@@ -171,3 +171,22 @@ decision details**. The live search records the input step and each automatic
 step (for example, **Idle → QueryChanged → Debouncing**). The app only publishes
 the final stable state. An older recording without the text cannot recreate
 those observations; expanding details never runs the machine again.
+
+### Protected local Android owner demo (explicitly opt-in)
+
+`-Pactron.weather.protectedOwnerDemo=on` adds the separate **Actron local Inspector demo**
+launcher only to a developer debug APK. The ordinary debug and release APK checks must run
+before this build. The demo uses a single synthetic City Search store and a read-only,
+mutually authenticated loopback connection; opening the activity does not connect to a peer.
+Each connection requires a separate local Allow or Cancel button, and backgrounding the
+activity closes the entire session. The source of a display frame remains the committed
+Actron decision and the existing redaction projection.
+
+To exercise the demo from a disposable Android emulator, run
+`bash scripts/verify-weather-owner-ui.sh` from the repository root. It builds the opt-in APK,
+provisions an ephemeral identity and a loopback port in the app's private directory, and
+runs the Android UI and Desktop-side wire controls together. The viewer cannot grant approval:
+only the actual local buttons do so. The test reconnects to the same Loading request, observes
+a redacted Success frame and checks that moving the owner Activity to the background actually
+closes the connection. No real query, network data source, physical-device pairing, LAN listener,
+or production transport is provided by this example.

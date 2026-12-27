@@ -33,6 +33,7 @@ internal class OfflineWeatherDemoSession(
 
     private val run = liveOfflineCitySearchRun(scope, recordTyped, observers = listOf(observer))
     val requests = run.requests
+    val typedPreviewReady = run.typedPreviewReady
 
     fun start() = run.start()
 

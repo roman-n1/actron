@@ -11,8 +11,8 @@ ADDITIONAL = {
     # Publication name, Maven suffix, can execute the consumer on the CI host, Decompose.
     "iosX64": ("IosX64", "iosx64", False, True),
     "macosArm64": ("MacosArm64", "macosarm64", True, True),
-    "linuxX64": ("LinuxX64", "linuxx64", True, False),
-    "linuxArm64": ("LinuxArm64", "linuxarm64", False, False),
+    "linuxX64": ("LinuxX64", "linuxx64", True, True),
+    "linuxArm64": ("LinuxArm64", "linuxarm64", False, True),
     "mingwX64": ("MingwX64", "mingwx64", True, False),
     "tvosArm64": ("TvosArm64", "tvosarm64", False, True),
     "tvosSimulatorArm64": ("TvosSimulatorArm64", "tvossimulatorarm64", False, True),

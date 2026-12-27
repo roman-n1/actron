@@ -3,6 +3,8 @@ package actron.example.weather.app.debug
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -36,6 +38,9 @@ class OfflineWeatherTypedExportUiTest {
                 onNodeWithText("Request viewer").performClick()
                 onNodeWithText("Allow viewer").performClick()
                 onNodeWithText("Run synthetic search").performClick()
+                waitUntil(timeoutMillis = 10_000) {
+                    onAllNodes(hasText("Preview typed recording") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+                }
                 waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Requests: 1").fetchSemanticsNodes().isNotEmpty() }
 
                 onNodeWithText("Preview typed recording").performClick()

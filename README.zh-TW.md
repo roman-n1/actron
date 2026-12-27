@@ -12,14 +12,16 @@
 
 畫面透過 `dispatch` 送出 Action，讀取 `snapshot.context`。狀態機決定下一步，Store 按接收順序處理 Action，提交狀態後再執行可暫停的操作。導覽、Repository 和相依性注入由 App 負責。
 
+[本來只想改一下 Kotlin 的 MVI Reducer，怎麼連時光機都做出來了？](https://ithelp.ithome.com.tw/articles/10425930) 這篇 iT 邦幫忙的文章以 Weather 的城市搜尋為例，示範如何略過過期的搜尋結果，以及如何在不重新發送請求的情況下回放畫面狀態。
+
 ## 面向 AI 程式開發代理的 MCP Inspector
 
 **檢查狀態機行為，找出第一個差異，並從記錄中重現錯誤。**
 開發者 MCP 伺服器將 Inspector 和型別化重播接入結構化、唯讀的工具：
 
-- 觀察經擁有者明確授權的執行中狀態機，檢查已提交的狀態與轉換、命令和計時器的因果關係及缺漏事件。
+- 觀察受支援且經擁有者明確授權的即時開發工作階段，檢查已提交的狀態、轉換和觀測缺漏。透過獨立的因果決策記錄追蹤命令、計時器和過期結果。
 - 匯入測試人員選定的型別化記錄，針對明確註冊的狀態機定義和版本逐步驗證。即使去識別化顯示相同，也能識別 context 或 effect 的差異類型。
-- 應用程式提供明確的正確性判準時，可取得可執行的迴歸測試；發現差異本身不代表哪種行為正確。
+- 可信的應用程式測試夾具提供明確的正確性判準時，可取得可執行的迴歸測試；產生的原始碼僅可用於經核准的合成測試夾具，發現差異本身不代表哪種行為正確。
 
 從原始碼檢出後執行 `./gradlew :weather:debugTools:runOfflineWeatherInspector`，選擇 **Start QA typed recording**，用合成資料執行搜尋，預覽所選記錄並確認儲存到本機。[開發者重播指南](verification/developer-replay/README.md) 說明如何指定該檔案和註冊應用程式自己的狀態機；也可參閱 [MCP 伺服器設定和工具](tooling/actron-mcp/README.md)。
 

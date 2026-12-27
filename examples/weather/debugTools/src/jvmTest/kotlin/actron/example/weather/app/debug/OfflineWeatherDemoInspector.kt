@@ -81,6 +81,7 @@ private fun RunningOfflineWeatherDemo(
     var searchStarted by remember { mutableStateOf(false) }
     var responseSent by remember { mutableStateOf(false) }
     val requests by session.requests.collectAsState()
+    val typedPreviewReady by session.typedPreviewReady.collectAsState()
     DisposableEffect(session, typedFlow) {
         onDispose {
             typedFlow.close()
@@ -114,7 +115,7 @@ private fun RunningOfflineWeatherDemo(
         Button(onClick = onStop) { Text("Stop demo") }
     }
     Text("Requests: $requests")
-    if (recordTyped) TypedQaExportControls(typedFlow, files, requests > 0)
+    if (recordTyped) TypedQaExportControls(typedFlow, files, typedPreviewReady)
 
     Text("Read-only viewer · latest observed phase")
     val status =

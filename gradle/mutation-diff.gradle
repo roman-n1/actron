@@ -1,0 +1,33 @@
+// Applied to only the module selected by scripts/mutation_diff.py.
+// PIT uses the real KMP JVM test task's runtime classpath and compiled production bytecode.
+def kotlinMain = tasks.named('compileKotlinJvm')
+def hostTests = tasks.named('jvmTest', Test)
+def tools = configurations.create('mutationDiffTools') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+dependencies {
+    add(tools.name, 'org.pitest:pitest-command-line:1.30.2')
+    add(tools.name, 'io.github.dan323:pitest-kotlin-plugin:0.4.0')
+}
+tasks.register('pitestDiff', JavaExec) {
+    group = 'verification'
+    description = 'Checks selected JVM classes using the owning module’s JVM tests.'
+    dependsOn(hostTests)
+    // Test's classpath includes production output; explicitly include the test classes too.
+    classpath(tools, hostTests.map { it.classpath }, hostTests.map { it.testClassesDirs })
+    mainClass.set('org.pitest.mutationtest.commandline.MutationCoverageReport')
+    args(
+        '--reportDir', layout.buildDirectory.dir('reports/pitest-diff').get().asFile.absolutePath,
+        '--targetClasses', providers.gradleProperty('actronMutationClasses').get(),
+        '--sourceDirs', ['commonMain', 'jvmMain', 'jvmAndroidMain', 'jvmSharedMain'].collect { file("src/${it}/kotlin").absolutePath }.join(','),
+        '--targetTests', '*',
+        '--mutators', 'DEFAULTS',
+        '--outputFormats', 'HTML,XML',
+        '--timestampedReports', 'false',
+        '--threads', '2'
+    )
+    argumentProviders.add({
+        ['--mutableCodePaths', kotlinMain.get().destinationDirectory.get().asFile.absolutePath]
+    } as org.gradle.process.CommandLineArgumentProvider)
+}

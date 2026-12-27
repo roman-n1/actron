@@ -2,11 +2,16 @@
 
 package actron.example.weather.app.debug
 
+import actron.core.InputAttribution
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
 import actron.example.weather.feature.cities.presentation.CitySearchState
+import actron.statechart.machine.Decision
+import actron.statechart.machine.DecisionObserver
 import actron.statechart.machine.MachineClock
+import actron.statechart.machine.MachineInput
 import actron.timetravel.DecodedRecording
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -20,6 +25,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -159,7 +166,24 @@ class OfflineTypedExportFlowTest {
     @Test
     fun actualDeveloperStoreKeepsLiveTimerAndClockTogetherUnderVirtualUiOwner() =
         runTest {
-            val session = liveOfflineCitySearchRun(backgroundScope, recordTyped = true)
+            // Freeze an earlier observer before the typed recorder receives Loading. The command
+            // can already be running, so waiting on requests alone is deliberately insufficient.
+            val committed = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val beforeRecorder =
+                object : DecisionObserver<CitySearchState, CitySearchAction, Unit, CitySearchEvent> {
+                    override fun onCommitted(
+                        input: InputAttribution,
+                        machineInput: MachineInput<CitySearchAction>,
+                        decision: Decision<CitySearchState, Unit, CitySearchEvent>,
+                    ) {
+                        if (decision.snapshot.context is CitySearchState.Loading) {
+                            committed.complete(Unit)
+                            check(release.await(10, TimeUnit.SECONDS)) { "Test did not release the observer" }
+                        }
+                    }
+                }
+            val session = liveOfflineCitySearchRun(backgroundScope, recordTyped = true, observers = listOf(beforeRecorder))
             val file: Path = Files.createTempFile("actron-qa-live-clock-", ".json")
             try {
                 session.start()
@@ -167,7 +191,16 @@ class OfflineTypedExportFlowTest {
                 // The caller can advance virtual time independently; the live demo waits for its
                 // actual repository request and never substitutes this clock for its own timer.
                 advanceTimeBy(1_000.milliseconds)
-                withContext(Dispatchers.Default) { withTimeout(5_000) { session.requests.first { it == 1 } } }
+                withContext(Dispatchers.Default) {
+                    withTimeout(5_000) {
+                        committed.await()
+                        session.requests.first { it == 1 }
+                    }
+                }
+                assertFalse(session.typedPreviewReady.value)
+                assertEquals("Debouncing", session.prepareTypedExport().phase)
+                release.countDown()
+                withContext(Dispatchers.Default) { withTimeout(5_000) { session.typedPreviewReady.first { it } } }
                 val selected = session.prepareTypedExport()
                 assertEquals("Loading", selected.phase)
                 Files.write(file, selected.bytes())
@@ -181,6 +214,7 @@ class OfflineTypedExportFlowTest {
                 assertEquals("matched", check.getValue("status").jsonPrimitive.content)
                 assertEquals("3", check.getValue("count").jsonPrimitive.content)
             } finally {
+                release.countDown()
                 session.close()
                 Files.deleteIfExists(file)
             }
