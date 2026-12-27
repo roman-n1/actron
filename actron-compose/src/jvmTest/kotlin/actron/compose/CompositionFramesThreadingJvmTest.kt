@@ -14,7 +14,7 @@ class CompositionFramesThreadingJvmTest {
     @Test
     fun frameIsDrivenByTestSchedulerRatherThanNotifier() =
         runTest(UnconfinedTestDispatcher()) {
-            val owner = Thread.currentThread()
+            val owner = checkNotNull(Thread.currentThread())
             val frames = CompositionFrames(testScheduler)
             val applied = CompletableDeferred<Unit>()
             val frameThread = CompletableDeferred<Thread>()
