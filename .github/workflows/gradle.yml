@@ -46,6 +46,7 @@ jobs:
             gradle-options: --no-parallel --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g
           - target: :actron-statechart:linuxX64Test
             os: ubuntu-latest
+            gradle-options: :actron-decompose:linuxX64Test
           - target: :actron-statechart:mingwX64Test
             os: windows-2025
           - target: :actron-statechart:wasmWasiTest
@@ -129,6 +130,19 @@ jobs:
             echo "Weather release contains debug tools" >&2
             exit 1
           fi
+      - name: Set up Python for the synthetic typed bug MCP verifier
+        if: matrix.target == 'jvmTest'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify typed bug import, replay, and generated regression through MCP
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        run: |
+          venv="$RUNNER_TEMP/actron-bug-mcp"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install -r tooling/actron-mcp/requirements.txt
+          ./gradlew :developer-replay:verifyGeneratedSyntheticBugRegression :weather:debugTools:verifyCurrentWeatherReplayMcp :weather:debugTools:verifyQaTypedExportMcp --no-configuration-cache -PactronBugMcpPython="$venv/bin/python" --console=plain
       - name: Smoke-test the offline Weather simulator
         if: matrix.target == 'jvmTest'
         shell: bash
@@ -152,6 +166,29 @@ jobs:
         if: matrix.target == 'jvmTest'
         run: |
           ./gradlew :weather:debugTools:jvmTest --tests '*CitySearchPreviewExportTest' :weather:debugTools:exportCitySearchPreview --console=plain
+      - uses: actions/setup-python@v6
+        if: matrix.target == 'jvmTest'
+        with:
+          python-version: '3.12'
+      - name: Inspect the closed synthetic Weather display via a real MCP client
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        run: |
+          ./gradlew :weather:debugTools:exportWeatherMcpFixture --console=plain
+          python3 -m venv "$RUNNER_TEMP/actron-mcp"
+          "$RUNNER_TEMP/actron-mcp/bin/python" -m pip install -r tooling/actron-mcp/requirements.txt
+          PYTHONDONTWRITEBYTECODE=1 "$RUNNER_TEMP/actron-mcp/bin/python" -m unittest discover -s tooling/actron-mcp -p 'test_*.py'
+          "$RUNNER_TEMP/actron-mcp/bin/python" tooling/actron-mcp/verify_fixture.py \
+            examples/weather/debugTools/build/weather-mcp-fixture/receipt.json
+      - name: Verify the live synthetic Store via protected MCP host
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        run: ./gradlew :weather:debugTools:verifyWeatherLiveMcpFixture -PactronWeatherMcpPython="$RUNNER_TEMP/actron-mcp/bin/python" --console=plain
+      - name: Verify synthetic causal decisions through MCP
+        if: matrix.target == 'jvmTest'
+        run: |
+          ./gradlew :weather:debugTools:exportMcpCausalDecisionFixture --console=plain
+          "$RUNNER_TEMP/actron-mcp/bin/python" tooling/actron-mcp/verify_causal.py examples/weather/debugTools/build/weather-mcp-fixture/causal.json
       - name: Upload the Weather IDE graph and source stamp
         if: matrix.target == 'jvmTest'
         uses: actions/upload-artifact@v4
@@ -159,3 +196,26 @@ jobs:
           name: weather-city-search-preview
           path: examples/weather/debugTools/build/city-search-preview/
           if-no-files-found: error
+      - name: Set up JDK 21 for PIT
+        if: matrix.target == 'jvmTest'
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Gate PIT mutations on changed JVM lines
+        if: matrix.target == 'jvmTest'
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$DIFF_BASE" ]]; then
+            python3 scripts/mutation_diff.py --base "$DIFF_BASE" --pilot-on-change
+          else
+            python3 scripts/mutation_diff.py --pilot
+          fi
+      - name: Upload PIT JVM mutation reports
+        if: always() && matrix.target == 'jvmTest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pitest-jvm-reports
+          path: '**/build/reports/pitest-diff/'
+          if-no-files-found: warn

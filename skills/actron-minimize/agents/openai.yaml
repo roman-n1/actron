@@ -1,0 +1,4 @@
+interface:
+  display_name: "Minimize Actron state space"
+  short_description: "Reduce states without losing behavior"
+  default_prompt: "Use $actron-minimize to review the state space and propose behavior-preserving reductions."

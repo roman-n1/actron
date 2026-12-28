@@ -1,6 +1,7 @@
 package consumer
 
 import actron.core.ExceptionHandler
+import actron.statechart.StateId
 import actron.statechart.machine.AdmissionPolicy
 import actron.statechart.machine.CommandHandler
 import actron.statechart.machine.DefinitionId
@@ -103,5 +104,51 @@ fun hierarchicalScopes(): Machine<ContractState, ContractAction, Unit, ContractE
                 transition<ContractAction.Result, ContractState.Ready> { context: ContractState, _ -> context.query.isNotEmpty() }
             }
             state<ContractState.Ready>(enter = { context: ContractState -> ContractState.Ready(context.query, emptyList()) })
+        }
+    }
+
+fun directScreen(scope: CoroutineScope) =
+    MachineStore<Counter, Increment, Ev>(
+        id = DefinitionId("direct-consumer"),
+        version = DefinitionVersion("1"),
+        initial = Counter(),
+        scope = scope,
+    ) {
+        state<Counter> {
+            on<Increment> { target { state.copy(count = state.count + 1) } }
+        }
+    }
+
+fun explicitNodes(): Machine<Counter, Increment, Unit, Ev> =
+    typedStateMachine(
+        id = DefinitionId("explicit-nodes"),
+        version = DefinitionVersion("1"),
+        initialId = StateId("Idle"),
+    ) {
+        state(StateId("Idle")) {}
+    }
+
+// A StateId may itself be application data. Named initial must still select the typed form.
+fun stateIdAsData(): Machine<StateId, Increment, Unit, Ev> =
+    typedStateMachine(
+        id = DefinitionId("typed-state-id"),
+        version = DefinitionVersion("1"),
+        initial = StateId("data"),
+    ) {
+        state<StateId>()
+    }
+
+data class CounterRegions(
+    val left: Counter = Counter(),
+    val right: Counter = Counter(),
+)
+
+fun rootRegions(): Machine<CounterRegions, Increment, Unit, Ev> =
+    typedStateMachine(DefinitionId("root-regions"), DefinitionVersion("1")) {
+        region("Left", Counter(), { it.left }, { context, state -> context.copy(left = state) }) {
+            state<Counter>()
+        }
+        region("Right", Counter(), { it.right }, { context, state -> context.copy(right = state) }) {
+            state<Counter>()
         }
     }

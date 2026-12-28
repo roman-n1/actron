@@ -171,3 +171,34 @@ decision details**. The live search records the input step and each automatic
 step (for example, **Idle → QueryChanged → Debouncing**). The app only publishes
 the final stable state. An older recording without the text cannot recreate
 those observations; expanding details never runs the machine again.
+
+### Protected local Android owner demo (explicitly opt-in)
+
+`-Pactron.weather.protectedOwnerDemo=on` adds the separate **Actron local Inspector demo**
+launcher only to a developer debug APK. The ordinary debug and release APK checks must run
+before this build. The demo uses a single synthetic City Search store and a read-only,
+mutually authenticated loopback connection; opening the activity does not connect to a peer.
+Each connection requires a separate local Allow or Cancel button, and backgrounding the
+activity closes the entire session. The source of a display frame remains the committed
+Actron decision and the existing redaction projection.
+
+To exercise the demo from a disposable Android emulator, run
+`bash scripts/verify-weather-owner-ui.sh` from the repository root. It builds the opt-in APK,
+provisions an ephemeral identity and a loopback port in the app's private directory, and
+runs the Android UI and Desktop-side wire controls together. The viewer cannot grant approval:
+only the actual local buttons do so. The test reconnects to the same Loading request, observes
+a redacted Success frame and checks that moving the owner Activity to the background actually
+closes the connection. No real query, network data source, physical-device pairing, LAN listener,
+or production transport is provided by this example.
+
+The observation envelope itself is independent of TLS, Android, desktop and browser APIs.
+The shared test fixture carries the existing v1 phase / v2 display packet, ordinal, drained
+watermark and close marker as bounded bytes. A stream adapter reads only a fixed-size header
+before validating the declared payload length; a message-oriented transport can decode the
+same complete packet. The Weather display codec remains responsible for redaction. Tests
+cover identical bytes and adjacent ordinals beyond JavaScript's safe integer range, rejected
+length/version mismatches, and the actual redacted Weather payload. The same fixture also
+shares admission/version and read-only demand bytes, bounded observation delivery, reconnect
+and explicit gap handling across targets. The current TLS adapter retains transport
+authentication and local consent. These are shared fixture contracts, not a browser
+connection or a general public Inspector transport API.

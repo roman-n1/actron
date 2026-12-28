@@ -26,7 +26,7 @@ class StateMachineDslTest {
     private val done = StateId("Done")
 
     private fun machine() =
-        stateMachine<Int, Input, String, Output>(DefinitionId("typed"), DefinitionVersion("1"), idle) {
+        typedStateMachine<Int, Input, String, Output>(DefinitionId("typed"), DefinitionVersion("1"), idle) {
             state(idle) {
                 on<Input.Change>(loading, guard = { _, action -> action.value > 0 }, reduce = { _, action -> action.value })
             }

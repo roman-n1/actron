@@ -74,10 +74,14 @@ kotlin {
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
         }
+        named("commonTest") {
+            kotlin.srcDir("src/observationWire/kotlin")
+        }
         named("jvmTest") {
             kotlin.srcDir("src/observationDemoJvmTest/kotlin")
         }
         jvmTest.dependencies {
+            implementation(project(":developer-replay"))
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
             implementation(libs.compose.uiTest)
@@ -165,4 +169,137 @@ tasks.register<JavaExec>("exportCitySearchPreview") {
     inputs.property("previewMode", mode)
     outputs.dir(output)
     args(rootProject.layout.projectDirectory.asFile.absolutePath, output.get().asFile.absolutePath, mode.get())
+}
+
+tasks.register<JavaExec>("exportWeatherMcpFixture") {
+    group = "verification"
+    description = "Export a closed synthetic Inspector display receipt for the developer-only MCP reader"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.WeatherMcpFixtureExport")
+    val receipt = layout.buildDirectory.file("weather-mcp-fixture/receipt.json")
+    outputs.file(receipt)
+    args(receipt.get().asFile.absolutePath)
+}
+
+tasks.register<JavaExec>("verifyWeatherLiveMcpFixture") {
+    group = "verification"
+    description = "Run the protected synthetic Store and independent MCP client on the local developer host"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.WeatherLiveMcpFixture")
+    val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
+    args(python.get(), rootProject.file("tooling/actron-mcp/verify_live.py").absolutePath)
+}
+
+tasks.register<JavaExec>("exportMcpCausalDecisionFixture") {
+    group = "verification"
+    description = "Export bounded causal metadata from an actual synthetic statechart decision sequence"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.McpCausalDecisionFixture")
+    val receipt = layout.buildDirectory.file("weather-mcp-fixture/causal.json")
+    outputs.file(receipt)
+    args(receipt.get().asFile.absolutePath)
+}
+
+val currentWeatherReplayArtifact = layout.buildDirectory.file("weather-mcp-fixture/current-weather-replay.json")
+val exportCurrentWeatherReplay =
+    tasks.register<JavaExec>("exportCurrentWeatherReplay") {
+        group = "verification"
+        description = "Export actual CurrentWeather typed Store recording from the developer test host"
+        dependsOn("jvmTestClasses")
+        classpath(usbInspectorTestClasses.map { it.classpath })
+        mainClass.set("actron.example.weather.app.debug.WeatherDeveloperReplayExport")
+        outputs.file(currentWeatherReplayArtifact)
+        args(currentWeatherReplayArtifact.get().asFile.absolutePath)
+        doFirst {
+            currentWeatherReplayArtifact
+                .get()
+                .asFile.parentFile
+                .mkdirs()
+        }
+    }
+
+tasks.register<Exec>("verifyCurrentWeatherReplayMcp") {
+    group = "verification"
+    description = "Verify real app-owned definition with the opt-in developer replay toolkit through MCP"
+    dependsOn("exportCurrentWeatherReplay")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val python = providers.gradleProperty("actronBugMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_weather_replay.py").absolutePath,
+            "--classpath",
+            usbInspectorTestClasses.get().classpath.asPath,
+            "--artifact",
+            currentWeatherReplayArtifact.get().asFile.absolutePath,
+            "--java-executable",
+            exportCurrentWeatherReplay
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
+        )
+    }
+}
+
+tasks.register("writeCurrentWeatherReplayHostClasspath") {
+    group = "verification"
+    description = "Write the developer-only JVM host classpath for explicit local MCP configuration"
+    dependsOn("jvmTestClasses")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val output = layout.buildDirectory.file("weather-mcp-fixture/current-weather-host-classpath.txt")
+    outputs.file(output)
+    doLast {
+        val file = output.get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(usbInspectorTestClasses.get().classpath.asPath)
+    }
+}
+
+val qaTypedExportReceipt = layout.buildDirectory.file("weather-mcp-fixture/qa-selected-typed-recording.json")
+val qaTypedExportUiTest =
+    tasks.register<Test>("qaTypedExportUiTest") {
+        group = "verification"
+        description = "Click the desktop QA opt-in/preview/confirm flow and retain its exact chosen synthetic file"
+        dependsOn("jvmTestClasses")
+        notCompatibleWithConfigurationCache("Developer-only UI test runtime")
+        testClassesDirs = usbInspectorTestClasses.get().testClassesDirs
+        classpath = usbInspectorTestClasses.get().classpath
+        useJUnit()
+        filter { includeTestsMatching("actron.example.weather.app.debug.OfflineWeatherTypedExportUiTest") }
+        systemProperty("actron.weather.qaTypedExportReceipt", qaTypedExportReceipt.get().asFile.absolutePath)
+        outputs.file(qaTypedExportReceipt)
+        outputs.upToDateWhen { false }
+        doFirst {
+            val file = qaTypedExportReceipt.get().asFile
+            file.parentFile.mkdirs()
+            file.delete()
+        }
+    }
+
+tasks.register<Exec>("verifyQaTypedExportMcp") {
+    group = "verification"
+    description = "Verify the exact UI-selected typed recording through the app-owned MCP host"
+    dependsOn("qaTypedExportUiTest")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val python = providers.gradleProperty("actronBugMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_qa_typed_export.py").absolutePath,
+            "--classpath",
+            usbInspectorTestClasses.get().classpath.asPath,
+            "--artifact",
+            qaTypedExportReceipt.get().asFile.absolutePath,
+            "--java-executable",
+            qaTypedExportUiTest
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
+        )
+    }
 }
