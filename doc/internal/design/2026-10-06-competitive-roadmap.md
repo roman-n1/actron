@@ -157,6 +157,53 @@ rollback explanations, codec/diff/source paths, command/bridge causality, handle
 real durable CAS/outbox provenance, SDK parenting/report isolation and IDE references/navigation.
 Final platform/API/CI results are recorded in the MR.
 
+## 2026-12-28 — Agent-native integration and ecosystem ergonomics (planned)
+
+The follow-on is informed by the [Kide 2.5.1 source review](https://github.com/Fuusio/kide/tree/c95f6645461dba5a21df907d5ba61f3c5d3dd17d).
+Kide makes a normal application's processors easy for an agent to discover, inspect and drive,
+and correlates presentation and domain work. Actron already has a declarative transition model,
+bounded causal observations and deterministic replay. The objective is to make these existing
+capabilities usable with comparable integration effort, not to adopt another reducer engine.
+These are **planned** slices, not delivered or published capabilities. The existing
+[tooling status ledger](2026-12-22-tooling-roadmap-status.md) remains the authority for acceptance
+evidence; do not duplicate its completed work here.
+
+### Priority and acceptance
+
+| Priority | Deliverable | Acceptance gate |
+| --- | --- | --- |
+| P0 — developer onboarding | A minimal, opt-in debug-only integration for an application-owned MachineStore registry and the existing protected Inspector; register at the application's composition root, not in every screen. Reuse the read-side MCP adapter and give developers and agents a small setup guide. | A separate consumer with two instances of one definition (not hardcoded Weather) connects to a real running app. Discover distinct stable instance IDs and read actual redacted state, decisions and bounded history. Denial, fresh per-connection consent, revoke, missing history, stale IDs, slow consumer and malformed input are tested. Release artifacts have no debug listener, MCP server or registry. Validate actual Android/JVM first; separately verify iOS and browser adapters using real target runners before claiming those platforms. |
+| P1 — end-to-end causal diagnostics | Optional application-boundary hooks connect a machine input through its command to an actual repository/use-case operation, result and next committed decision. Reuse CausalTraceHub / existing diagnostic sinks; support an explicit app-provided correlation handle across coroutine contexts without introducing mandatory domain classes. | Two overlapping synthetic searches have distinct causal chains through a dispatcher switch; cancellation, failure, ignored stale results and an evicted or missing ancestor are explicit. No raw query, response, credentials or inferred causality. Prove with an independently instrumented application operation and a named broken-correlation negative test. |
+| P2 — controlled agent actions | Add a separate, optional developer action capability to the existing protected session, not a second listener. App registers an allow-listed typed action codec for each eligible instance. Read-only remains the default; the local owner explicitly grants and can revoke write authority. | An SDK client sends an allowed synthetic Retry and receives its exact admission and terminal decision receipt (not just an enqueued acknowledgement); the rejected/stale/failed outcomes remain distinct. Wrong instance, unsupported action/payload, revoked grant, replayed request ID and unapproved writes are denied without changing state. Never execute arbitrary external side effects or clear history by default. Separate read/write and test replay scopes; test races between revoke/close and dispatch. |
+| P3 — common tooling surface | Add a thin local CLI + agent skill for auditing, explaining and verifying an explicitly selected recording and exporting a reproducible regression. MCP and CLI depend on the same existing validation/report and owner-owned replay registry; no second engine, protocol format or arbitrary path execution exposed to agents. | Both adapters report the same first divergence and exact IDs on the same frozen recording. View-only recordings reject replay/source generation. Source requires an explicit app test oracle; compile the produced test, pass on fixed code and fail on a named mutation. CLI supports stable structured output and meaningful exit codes for CI; SDK configuration is not required for offline CLI use. |
+| P4 — Navigation 3 | Optional Compose Navigation 3 hosting adapter that reuses the existing Android saved-state and MachineStore lifetime contracts. Preserve Decompose as an independent alternative; no dependency from core to navigation. | A small independently registered two-destination app navigates, restores arguments/back stack and a machine snapshot after system task recreation, handles a subsequent action, and closes each store exactly once on removal. Test configuration change separately from process recreation and prove ordinary core consumers need no Navigation 3 dependency. |
+| P5 — evaluate further adapters | Explore a one-way Jetpack AppState bridge for shared derived values (alpha, Android/JVM only at the reviewed revision). Assess Voyager and Koin ergonomics only against concrete consumer demand; guide/examples before adding modules. | For any bridge, show a real use case and a non-Compose/core-only consumer. The machine is the single writable owner, observation is scoped/cancellable, conflation is explicit for current values and never applied silently to events. No duplicated persistence state or forced alpha/library dependency. Deferred if it adds no measurable value over existing ports. |
+
+Sequence P0 before P2: generic read-only lifecycle and security proof precedes any agent write
+access. P1 can reuse the same correlation contract without requiring P2. P3 is an offline
+adapter and can progress independently once the shared reader contract is stable. P4 and P5
+follow the developer-tooling priority, without displacing already requested multiplatform
+verification. Scope each implementation as its own Actron EGM task; design and review
+security, ownership, platform/API and persistence contracts before changing behavior.
+
+### Non-goals and invariant boundaries
+
+- No parallel state runtime, general-purpose Clean Architecture framework, mandatory
+  ViewModel, Compose, Navigation, Koin, Repository or UseCase base classes.
+- No default unrestricted remote dispatch, global auto-attachment, reflection-based arbitrary
+  action injection, default raw state exposure or automatic trust of requested transport
+  endpoints. An owner-approved read session is not permission to write.
+- No unbounded intent/effect queues or stronger delivery claims than the real contract.
+  Preserve bounded admission, explicit acknowledged/retried retained effects, activation
+  and command ownership, revision checks, deterministic decisions and replay without live I/O.
+- Preserve Total Null Safe, single fact owner, explicit state and lifetime, GRASP/SOLID,
+  minimal state space and TDD+M; prove failure modes with named negative/mutation witnesses.
+  A prototype, successful compile, optional test or generated source is not proof of
+  target runtime, real-app integration, correct behavior or release availability.
+- Adopt ideas, not copied implementation. Any future API and platform claims must be
+  checked against the exact released module or commit; update the
+  [capability map](../../guides/capabilities.md) only as each scope becomes verified.
+
 ## Related
 
 - [Derived features](2026-10-06-derived-behavioural-features.md)
