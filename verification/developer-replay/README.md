@@ -51,15 +51,30 @@ context/effects. Equal projected snapshots can still differ in hidden fields;
 ## Run the actual application example
 
 ```sh
-./gradlew :weather:debugTools:exportCurrentWeatherReplay \
-  :weather:debugTools:writeCurrentWeatherReplayHostClasspath --no-configuration-cache
-python -m venv /tmp/actron-mcp
-/tmp/actron-mcp/bin/python -m pip install -r tooling/actron-mcp/requirements.txt
-/tmp/actron-mcp/bin/python tooling/actron-mcp/server.py \
+ACTRON_CHECKOUT="$(pwd -P)"
+./gradlew :weather:debugTools:exportCurrentWeatherReplay --rerun \
+  :weather:debugTools:writeCurrentWeatherReplayHostClasspath --no-configuration-cache --info
+python3 -m venv /tmp/actron-mcp
+/tmp/actron-mcp/bin/python -m pip install -r "$ACTRON_CHECKOUT/tooling/actron-mcp/requirements.txt"
+# Set this to the absolute Java executable used by the exportCurrentWeatherReplay
+# task (the Gradle --info output shows its launched process).
+ACTRON_REPLAY_JAVA=/absolute/path/to/jdk/bin/java
+/tmp/actron-mcp/bin/python "$ACTRON_CHECKOUT/tooling/actron-mcp/server.py" \
+  --bug-java "$ACTRON_REPLAY_JAVA" \
   --bug-host-main actron.example.weather.app.debug.WeatherDeveloperReplayHost \
-  --bug-classpath "$(cat examples/weather/debugTools/build/weather-mcp-fixture/current-weather-host-classpath.txt)" \
-  --bug-artifact examples/weather/debugTools/build/weather-mcp-fixture/current-weather-replay.json
+  --bug-classpath "$(cat "$ACTRON_CHECKOUT/examples/weather/debugTools/build/weather-mcp-fixture/current-weather-host-classpath.txt")" \
+  --bug-artifact "$ACTRON_CHECKOUT/examples/weather/debugTools/build/weather-mcp-fixture/current-weather-replay.json"
 ```
+
+Use absolute paths to the Python interpreter, script, Java executable, classpath
+entries and selected artifact in the agent’s MCP configuration, so the launch
+does not depend on its working directory. The trusted host computes the replay
+report at startup; step and verify tools read that report. After a fix, rebuild
+the candidate host/classpath, restart MCP with the same recording, and inspect
+the new verification. Run any generated regression separately against the new
+build; share generated source only for an approved synthetic fixture with an
+explicit oracle. Raw tester captures stay local: Base64 is reversible, not
+redaction, and raw application records must never be embedded into source.
 
 The actual CurrentWeather MachineStore runs with synthetic weather data and a
 test repository, records its typed steps, and the trusted replay host verifies
@@ -88,6 +103,12 @@ redaction applies to the report, not to the underlying artifact.
 Choose **Start QA typed recording**, after the warning that raw synthetic
 inputs and states are retained. The normal **Start demo** and the protected
 viewer have no typed export control and attach no raw recorder.
+The demo retains at most 64 steps. It offers an export only when the initial
+snapshot and step zero are still retained, the selection is nonempty, and its
+canonical bytes fit within 512 KiB. It refuses to pass a retained suffix off as
+a complete prefix. For other registered typed files, `origin` and `step_count`
+identify the admitted evidence; a retained checkpoint cannot fill in missing
+prior steps.
 Run the synthetic search, then choose **Preview typed recording**. The preview
 freezes the selected phase, step count and canonical bytes; later responses
 cannot change what will be saved. **Cancel typed export** writes nothing.
@@ -99,7 +120,9 @@ review it before any intentional handoff.
 
 To inspect the exact selected file, use the same explicit Weather developer
 host shown above (it also registers the actual CitySearch v19 definition) and
-replace `--bug-artifact` with that local file path. The app projection reports
+replace `--bug-artifact` with that absolute local file path. Use a developer
+build compatible with the recorded definition and version; the QA verifier
+uses the exact Java launcher of its UI test task. The app projection reports
 only the phase, not the raw query or result. No repository execution or source
 generation oracle is available for this definition.
 

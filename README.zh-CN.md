@@ -14,6 +14,19 @@
 
 [从 MVI 到“时光机”：用 Actron 回放一次城市搜索（iT 邦幫忙，繁体中文）](https://ithelp.ithome.com.tw/articles/10425930)。文章以 Weather 为例，介绍如何忽略过期的搜索结果，以及如何在不重新发送请求的情况下回放界面状态。
 
+## 面向 AI 编程智能体的 MCP Inspector
+
+**检查状态机行为，定位第一个差异，并从记录中复现错误。**
+开发者 MCP 服务器将 Inspector 和类型化回放接入结构化、只读的工具：
+
+- 观察受支持且经所有者明确授权的实时开发会话，检查已提交的状态、转换和观测缺失。通过独立的因果决策记录追踪命令、定时器和过期结果。
+- 导入测试人员选定的类型化记录，针对明确注册的状态机定义和版本逐步验证。即使脱敏显示相同，也能识别上下文或 effect 的差异类型。
+- 可信的应用测试夹具提供明确的正确性判据时，可获取可执行的回归测试；生成的源码仅可用于经批准的合成测试夹具，发现差异本身不代表哪种行为正确。
+
+从源码检出后运行 `./gradlew :weather:debugTools:runOfflineWeatherInspector`，选择 **Start QA typed recording**，用合成数据执行搜索，预览所选记录并确认保存到本地。[开发者回放指南](verification/developer-replay/README.md) 介绍如何指定该文件和注册应用自己的状态机；参见 [MCP 服务器设置和工具](tooling/actron-mcp/README.md)。
+
+这是仅限源码检出、显式选择启用的开发工具，不是已发布的运行时依赖。脱敏的只读历史不能直接执行回放，原始类型化记录应作为应用数据加以保护。不提供远程操作或自动发送能力。
+
 ## 安装
 
 在仓库配置中加入 `mavenCentral()`，用 [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart) 上已发布的版本替换占位符。所有 Actron 模块使用同一个版本。

@@ -11,6 +11,8 @@
 Describe states, actions and transitions in Kotlin. Actron processes actions in order,
 publishes state, and runs suspending entry work such as network requests. The same machine definition
 supports diagrams, tests, recordings and replay.
+**[MCP Inspector for coding agents](#mcp-inspector-for-ai-coding-agents)** connects
+that evidence to agent-assisted debugging (opt-in developer tooling).
 
 A screen has three parts:
 
@@ -24,7 +26,8 @@ The UI sends actions and reads `snapshot.context`. Only machine decisions change
 An entry calls its repository and sends the result back with `dispatch`.
 
 [Start with `screenMachine`](#1-a-store-for-a-counter) · [Debounced search](#requests-and-results) ·
-[Installation](#installation) · [Weather demo](#see-the-state-behind-the-screen) ·
+[MCP Inspector](#mcp-inspector-for-ai-coding-agents) · [Installation](#installation) ·
+[Weather demo](#see-the-state-behind-the-screen) ·
 [Agent skills](#skills-for-your-ai) · [Modules](#modules)
 
 [I Just Wanted to Improve MVI. I Ended Up with a State Machine and a Time Machine.](https://proandroiddev.com/i-just-wanted-to-improve-mvi-i-ended-up-with-a-state-machine-and-a-time-machine-73aa1d514993)
@@ -54,6 +57,45 @@ Lifecycle phases and domain outcomes model absence explicitly. Source and compil
 enforce this policy across the library, examples, tests and tooling in CI. Nullable platform
 and dependency APIs are normalized at their boundaries; see the
 [null-free API and enforcement policy](doc/guides/absence-policy.md) for the exact scope.
+
+## MCP Inspector for AI coding agents
+
+**Inspect machine behavior, find the first divergence, and reproduce a bug from its recording.**
+The developer MCP server adapts Actron's Inspector and typed replay to structured,
+read-only tools for coding agents:
+
+- Observe a supported owner-approved live developer session: inspect committed states,
+  transitions and explicit observation gaps. Inspect separate causal decision evidence
+  to trace command/timer lineage and identify stale results.
+- Import a tester-selected typed recording, step through it and verify replay against
+  an explicitly registered machine definition and version. Report the first observed
+  difference, including context or effect changes hidden by the display projection.
+- Obtain an executable regression test when a trusted application fixture supplies an
+  explicit correctness oracle. Share generated source only for approved synthetic
+  fixtures. A matching replay or a difference alone is not proof of correctness.
+
+Try the supported **offline Weather QA demo** from a checkout:
+
+```sh
+./gradlew :weather:debugTools:runOfflineWeatherInspector
+```
+
+Choose **Start QA typed recording** (not the ordinary **Start demo**), run a
+synthetic search, preview the selected snapshot, and confirm a local file save. The preview stays frozen if the search
+finishes before confirmation. Follow the [developer replay guide](verification/developer-replay/README.md)
+to select that exact file and register your own machine's serializers and display projection;
+see the [MCP server setup and tools](tooling/actron-mcp/README.md).
+The QA example demonstrates recording and replay; the separate synthetic fixture demonstrates
+compiled regression generation with an explicit oracle.
+
+If a typed file cannot be admitted, use a developer host and importer compatible with
+the tester’s recorded definition/version; check the local launcher and classpath before
+calling it a damaged recording.
+
+This is opt-in, checkout-only developer tooling, not a published runtime dependency.
+The ordinary application and protected observer do not acquire a raw export path, new
+network listener or remote command capability. View-only redacted history is useful for
+inspection but is not executable replay; protect raw typed files as application data.
 
 ## 1. A Store for a counter
 
