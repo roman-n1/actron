@@ -6,6 +6,7 @@ import actron.core.Action
 import actron.core.State
 import actron.core.StateSaver
 import actron.core.Store
+import actron.core.StoreInternalApi
 import actron.core.createRuntimeStore
 import android.content.Intent
 import android.os.Bundle
@@ -20,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -29,6 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** Real Android lifecycle: active -> recreate/stop/remove/key replacement -> active. */
 @RunWith(AndroidJUnit4::class)
@@ -214,7 +218,16 @@ class ActivityLifecycleTest {
                 .single()
                 .view.state.value == 1
         }
-        compose.runOnIdle { fixture.storeKey.value = "replacement" }
+        // The runtime publishes StateFlow before invoking the saver. Wait for the accepted
+        // action to finish, not only for Compose to observe its new state.
+        runBlocking {
+            val runtime = originalObservations.single().store.delegate as StoreInternalApi<Counter, Increment, Nothing>
+            assertTrue(runtime.awaitIdle(10.seconds).isIdle)
+        }
+        compose.runOnIdle {
+            assertEquals(Counter(1), originalObservations.single().saver.restore(Counter(0)))
+            fixture.storeKey.value = "replacement"
+        }
         compose.runOnIdle {
             val replacement = fixture.handles.getValue("left")
             assertNotSame(originalObservations.single().store, replacement.store)

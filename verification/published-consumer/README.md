@@ -31,7 +31,7 @@ running Gradle. This catches a default-JVM-target problem that source-project te
 `app` consumes production modules only. Core, statechart and observability are intentionally
 transitive dependencies. Common code compiles Compose `ViewStore`, pending-effect collection,
 and checkpoint persistence without debugger dependencies. The JVM smoke executes StateChart
-MachineStores, an explicit `MachineGroup` route, and a logging plugin. CI builds with JDK 17 and
+MachineStores, a retained Decompose machine, an explicit `MachineGroup` route, and a logging plugin. CI builds with JDK 17 and
 executes the JVM smoke with a real JDK 11, so
 target-11 bytecode calling newer Java APIs is detected. Locally set
 `ACTRON_CONSUMER_JAVA11_HOME=/path/to/jdk-11` to do the same; otherwise the local smoke uses the
@@ -43,7 +43,9 @@ binary or runtime interoperability with upstream Koma 4.0.0.
 
 The CI workflow groups the eight Apple consumer profiles in one macOS job, with a separate
 result and timing for each profile. Each profile still runs the same isolated consumer
-check, including the macOS Arm64 test. Web and iOS checks compile consumer APIs; they do not
+check, including the macOS Arm64 test. The Linux x64 profile also executes the retained Decompose
+machine test; the Linux Arm64 profile compiles the same test without claiming device execution.
+Web and iOS checks compile consumer APIs; they do not
 run a browser UI or a physical-device app. JVM executes the smoke test. This verifies packaging
 and consumption; it does not replace runtime integration tests or a production pilot.
 

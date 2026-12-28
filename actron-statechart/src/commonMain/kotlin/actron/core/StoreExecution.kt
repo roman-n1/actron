@@ -16,6 +16,7 @@ internal class StoreExecution(
     private val context: () -> CoroutineContext,
     private val contextUsed: () -> Unit,
     private val onFailure: (Throwable, InputAttribution) -> Unit,
+    private val onClosing: () -> Unit,
     private val onClosed: () -> Unit,
 ) {
     // Carried by handlers, plugin hooks and transactions, but not ordinary launches.
@@ -56,6 +57,7 @@ internal class StoreExecution(
     suspend fun attribution(processing: () -> InputAttribution): InputAttribution = if (currentCoroutineContext()[InsideStore]?.owner === this) processing() else currentInputId()
 
     fun close() {
+        onClosing()
         scope.cancel()
     }
 

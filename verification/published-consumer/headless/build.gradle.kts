@@ -66,6 +66,11 @@ kotlin {
                 implementation("$groupId:$module:$artifactVersion")
             }
         }
+        if ("actron-decompose" in modules) {
+            commonTest {
+                kotlin.srcDir("src/decomposeTest/kotlin")
+            }
+        }
         commonTest.dependencies { implementation(kotlin("test")) }
     }
 }

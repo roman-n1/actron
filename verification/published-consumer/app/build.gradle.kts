@@ -59,6 +59,11 @@ kotlin {
                 implementation("$coordinate:actron-diagnostics-crashlytics")
             }
         }
+        if (target == "jvm") {
+            getByName("jvmTest") {
+                kotlin.srcDir("../headless/src/decomposeTest/kotlin")
+            }
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${providers.gradleProperty("consumer.coroutines").get()}")

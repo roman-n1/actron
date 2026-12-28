@@ -14,13 +14,29 @@ require(citySearchFixture in setOf("off", "retry") && (citySearchFixture == "off
     "Weather city search fixture requires a release verification build"
 }
 
+// Only this explicit developer build includes the local protected owner screen.
+val protectedOwnerDemo = providers.gradleProperty("actron.weather.protectedOwnerDemo").orElse("off").get()
+require(protectedOwnerDemo in setOf("off", "on") && (protectedOwnerDemo == "off" || releaseVerification == "off")) {
+    "The protected owner demo is not a release verification build"
+}
+
 android {
     sourceSets.named("main") {
         kotlin.directories += if (citySearchFixture == "retry") "src/verifyCitySearch/kotlin" else "src/onlineCitySearch/kotlin"
     }
-    // The protected observation protocol is a synthetic fixture shared only by JVM and Android tests.
-    sourceSets.named("androidTest") {
-        kotlin.directories += "../debugTools/src/observationDemoJvmTest/kotlin"
+    // Normal builds keep the synthetic protocol test-only; the explicit debug demo owns its copy.
+    if (protectedOwnerDemo == "on") {
+        sourceSets.named("debug") {
+            kotlin.directories += listOf("src/protectedOwnerDemo/kotlin", "../debugTools/src/observationDemoJvmTest/kotlin", "../debugTools/src/observationWire/kotlin")
+            manifest.srcFile("src/protectedOwnerDemo/AndroidManifest.xml")
+        }
+        sourceSets.named("androidTest") {
+            kotlin.directories += "src/protectedOwnerDemoAndroidTest/kotlin"
+        }
+    } else {
+        sourceSets.named("androidTest") {
+            kotlin.directories += listOf("../debugTools/src/observationDemoJvmTest/kotlin", "../debugTools/src/observationWire/kotlin")
+        }
     }
     namespace = "actron.example.weather.android"
     compileSdk =
@@ -65,16 +81,20 @@ dependencies {
     testImplementation(project(":actron-test"))
     androidTestImplementation(libs.coroutines.core)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.11.0")
+    androidTestImplementation(libs.androidx.test.espresso)
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     implementation(project(":weather:shared"))
     debugImplementation(project(":weather:debugTools"))
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("com.arkivanov.decompose:decompose:3.5.0")
+    implementation(libs.decompose.core)
     implementation("io.ktor:ktor-client-core:3.5.0")
     if (citySearchFixture == "retry") {
         implementation(libs.coroutines.core)
+    }
+    if (protectedOwnerDemo == "on") {
+        debugImplementation(libs.coroutines.core)
     }
     implementation(libs.compose.material3)
 }
