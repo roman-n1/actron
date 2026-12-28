@@ -42,6 +42,8 @@ jobs:
           script: |
             ./gradlew :actron-persistence:connectedAndroidDeviceTest --max-workers=2 --no-parallel
             ./gradlew :actron-compose:connectedAndroidDeviceTest :weather:androidApp:connectedDebugAndroidTest --max-workers=2 --no-parallel
+            adb install -t -r actron-compose/build/outputs/apk/androidTest/actron-compose-androidTest.apk
+            python3 scripts/verify-navigation3-process.py --serial "$(adb get-serialno)" --output actron-compose/build/reports/navigation3-process
             adb install -r examples/weather/androidApp/build/outputs/apk/debug/androidApp-debug.apk
             bash scripts/verify-weather-usb-handoff.sh
             bash scripts/verify-weather-process-restore.sh
@@ -63,6 +65,7 @@ jobs:
           path: |
             actron-compose/build/reports/androidTests/
             actron-compose/build/outputs/androidTest-results/
+            actron-compose/build/reports/navigation3-process/
             actron-persistence/build/reports/androidTests/
             actron-persistence/build/outputs/androidTest-results/
             examples/weather/androidApp/build/reports/androidTests/
