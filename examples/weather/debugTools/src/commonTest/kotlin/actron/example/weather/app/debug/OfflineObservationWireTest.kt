@@ -34,6 +34,46 @@ class OfflineObservationWireTest {
     }
 
     @Test
+    fun eachPhaseKeepsItsOwnWireCode() {
+        val phases =
+            listOf(
+                OfflineSearchPhase.Idle to 1,
+                OfflineSearchPhase.QueryChanged to 2,
+                OfflineSearchPhase.Debouncing to 3,
+                OfflineSearchPhase.Loading to 4,
+                OfflineSearchPhase.Success to 5,
+                OfflineSearchPhase.Error to 6,
+            )
+        for ((phase, code) in phases) {
+            val packet = OfflineObservationPacket.Phase(1L, phase)
+            val bytes = byteArrayOf(3, 0, 0, 0, 0, 0, 0, 0, 1, code.toByte())
+            assertContentEquals(bytes, OfflineObservationWire.encode(packet))
+            assertEquals(packet, OfflineObservationWire.decode(bytes, OfflineObservationMode.Phase))
+            assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decode(bytes, OfflineObservationMode.Display) }
+        }
+    }
+
+    @Test
+    fun payloadBoundsApplyToBothWritersAndUntrustedHeaders() {
+        val max = OfflineObservationWire.MAX_DISPLAY_BYTES
+        val payload = ByteArray(max) { 0x7f }
+        val encoded = OfflineObservationWire.encode(OfflineObservationPacket.Display(1L, payload))
+        assertEquals(max, OfflineObservationWire.bodySize(encoded.copyOfRange(0, 13), OfflineObservationMode.Display))
+        val received = assertIs<OfflineObservationPacket.Display>(OfflineObservationWire.decode(encoded, OfflineObservationMode.Display))
+        assertContentEquals(payload, received.bytes)
+        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.encode(OfflineObservationPacket.Display(1L, ByteArray(0))) }
+        assertFailsWith<IllegalArgumentException> {
+            OfflineObservationWire.encode(
+                OfflineObservationPacket.Display(1L, ByteArray(max + 1)),
+            )
+        }
+        val zero = byteArrayOf(6, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0)
+        val negative = byteArrayOf(6, 0, 0, 0, 0, 0, 0, 0, 1, -1, -1, -1, -1)
+        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.bodySize(zero, OfflineObservationMode.Display) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.bodySize(negative, OfflineObservationMode.Display) }
+    }
+
+    @Test
     fun invalidVersionLengthAndTrailingBytesAreRejectedBeforePayloadAllocation() {
         val valid = OfflineObservationWire.encode(OfflineObservationPacket.Display(1, byteArrayOf(17)))
         assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decode(valid, OfflineObservationMode.Phase) }
@@ -45,6 +85,8 @@ class OfflineObservationWireTest {
         assertFailsWith<IllegalArgumentException> { OfflineObservationWire.bodySize(oversized, OfflineObservationMode.Phase) }
         assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decode(byteArrayOf(5, 0), OfflineObservationMode.Display) }
         assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decode(byteArrayOf(99), OfflineObservationMode.Display) }
-        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decode(byteArrayOf(3, 0, 0, 0, 0, 0, 0, 0, 1, 7), OfflineObservationMode.Phase) }
+        assertFailsWith<IllegalArgumentException> {
+            OfflineObservationWire.decode(byteArrayOf(3, 0, 0, 0, 0, 0, 0, 0, 1, 7), OfflineObservationMode.Phase)
+        }
     }
 }
