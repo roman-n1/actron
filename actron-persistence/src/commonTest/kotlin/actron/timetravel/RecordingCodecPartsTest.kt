@@ -11,7 +11,7 @@ import actron.statechart.machine.ExecutorCheckpoint
 import actron.statechart.machine.IgnoreReason
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineTime
-import actron.statechart.machine.stateMachine
+import actron.statechart.machine.typedStateMachine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonElement
@@ -66,7 +66,7 @@ class RecordingCodecPartsTest {
     @Test
     fun checkpointDurationFailureKeepsItsPublicMessageAndLocation() {
         val idle = StateId("Idle")
-        val machine = stateMachine<Int, Tick, String, Empty>(definition, version, idle) { state(idle) {} }
+        val machine = typedStateMachine<Int, Tick, String, Empty>(definition, version, idle) { state(idle) {} }
         val checkpoint = ExecutorCheckpoint<Int, String>(machine.initialSnapshot(0), MachineTime.Zero)
         val saved = codec.encodeCheckpoint(checkpoint)
         assertEquals(checkpoint, codec.decodeCheckpoint(saved, definition, version))

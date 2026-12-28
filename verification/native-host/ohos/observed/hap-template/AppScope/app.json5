@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "org.actron.verification.observed",
+    "vendor": "Actron verification",
+    "versionCode": 1,
+    "versionName": "0.0.1",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}

@@ -1,10 +1,11 @@
 package actron.core
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -21,9 +22,9 @@ internal class StorePublication<S : State, A : Action, E : Event>(
     private val onStatePublished: suspend (S, S) -> Unit,
     private val onEventEmitted: suspend (S, E) -> Unit,
 ) {
-    private val _state: MutableStateFlow<S> by lazy {
-        configuration.stateRead()
-        MutableStateFlow(
+    private val snapshots =
+        StoreSnapshotPublication {
+            configuration.stateRead()
             try {
                 configuration.stateSaver.restore(configuration.initialState)
             } catch (t: Throwable) {
@@ -33,16 +34,17 @@ internal class StorePublication<S : State, A : Action, E : Event>(
                 } else {
                     throw t
                 }
-            },
-        )
-    }
+            }
+        }
 
-    val state: StateFlow<S> get() = _state
+    val state: StateFlow<S> get() = snapshots.state
+
+    fun seal() = snapshots.seal()
 
     private val _event: MutableSharedFlow<E> = MutableSharedFlow()
     val event: Flow<E> = _event
 
-    val currentState: S get() = _state.value
+    val currentState: S get() = snapshots.current
 
     // Once the new state is committed it is visible to collectors, so a failing saver or plugin
     // hook is reported instead of aborting the rest of the transition; otherwise the new state's
@@ -52,7 +54,16 @@ internal class StorePublication<S : State, A : Action, E : Event>(
         state: S,
         nextState: S,
     ) {
-        inputs.commit(state, nextState) { _state.update { nextState } }
+        if (!snapshots.publish(nextState)) {
+            // The snapshot may be sealed before close has cancelled the root. This is a
+            // rejected commit, not a user-thrown CancellationException to be recovered.
+            val closing = CancellationException("[Actron] The Store is closed")
+            currentCoroutineContext().cancel(closing)
+            throw closing
+        }
+        // A winning CAS authorized this commit before close; its accounting and synchronous
+        // saver still complete. closeAndJoin, not close, waits for that processing.
+        inputs.commit(state, nextState)
         try {
             configuration.stateSaver.save(nextState)
         } catch (t: Throwable) {

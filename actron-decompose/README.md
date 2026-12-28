@@ -10,6 +10,12 @@ Use `io.github.roman-n1:actron-decompose` as described in the
 [installation guide](../README.md#installation). Inside this checkout, use
 `implementation(project(":actron-decompose"))`.
 
+The checkout uses Decompose 3.7.0 and supports Kotlin/Native `linuxX64` and `linuxArm64`
+without requiring Compose. On headless Linux, pass an explicit owning coroutine context
+such as `Dispatchers.Default` rather than relying on a UI main dispatcher. These are Linux
+Native targets, not a claim of direct support for any particular device or operating system
+distribution. See the [platform matrix](../doc/guides/platform-support.md).
+
 ## One-call machine installation
 
 Define the screen with [`screenMachine`](../README.md#requests-and-results). Inject its repository

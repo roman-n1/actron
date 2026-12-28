@@ -81,6 +81,9 @@ val store = MachineStore(
 
 `coroutineContext` controls decisions and snapshot commits. `scope` controls entry and command execution,
 timers and event delivery, and supplies their parent lifetime. They are separate contexts.
+Cancelling the execution scope closes admission and shuts down the Store rather than accepting
+inputs for an executor that has ended. Already accepted inputs may be discarded; call
+`closeAndJoin()` when the owner must also wait for command cleanup.
 Pass a scope with the desired command dispatcher; suspending network calls need not block
 Main, but blocking repositories must switch to a suitable dispatcher themselves.
 
