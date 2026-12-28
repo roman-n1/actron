@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Actron read-only observer witness</title>
+<style>body{font:18px system-ui;max-width:680px;margin:50px auto}button{padding:10px 24px}li{padding:8px}#status{display:block;margin:20px 0}</style>
+<h1>Actron read-only observer</h1>
+<button id="connect">Connect</button> <button id="next" disabled>Next observation</button>
+<output id="status">Disconnected</output><output id="gap">Skipped: 0</output><ol id="records"></ol>
+<script src="/viewer.js"></script>
+<script>
+const wire=viewer.actron.example.weather.app.debug;
+const connect=document.getElementById('connect'), next=document.getElementById('next'), status=document.getElementById('status'), records=document.getElementById('records'), gap=document.getElementById('gap');
+function bytes(hex){ return Uint8Array.from(hex.match(/../g),x=>parseInt(x,16)); }
+function hex(buffer){ return Array.from(new Uint8Array(buffer),x=>x.toString(16).padStart(2,'0')).join(''); }
+connect.onclick=()=>{
+  records.replaceChildren();
+  connect.disabled=true; next.disabled=true; let attached=false, acknowledged=0n, missed=0n;
+  gap.textContent='Skipped: 0';
+  const ws=new WebSocket('wss://'+location.host+'/observe', ['__ACTRON_TEST_PROTOCOL__']); window.testSocket=ws;
+  ws.binaryType='arraybuffer';
+  ws.onopen=()=>{ status.textContent='Negotiating'; ws.send(bytes(wire.requestVersion())); };
+  ws.onmessage=e=>{
+    if (!(e.data instanceof ArrayBuffer)) throw Error('Expected binary frame');
+    const data=hex(e.data);
+    if (!attached){
+      const signal=wire.readConsent(data);
+      status.textContent=signal;
+      if(signal==='Attached'){attached=true;next.disabled=false;}
+      return;
+    }
+    const decoded=wire.readPacket(data);
+    let label=decoded;
+    if(decoded.startsWith('display ')){
+      const separator=decoded.indexOf(' ',8);
+      const ordinal=BigInt(decoded.slice(8,separator));
+      const body=decoded.slice(separator+1);
+      if(/PRIVATE-BROWSER|61\.123456|-73\.654321/.test(body)) throw Error('Unredacted payload');
+      const recording=JSON.parse(body);
+      if(recording.entries.length!==1 || recording.schema!=='actron.weather.display/3') throw Error('Unexpected display recording');
+      const phase=recording.entries[0].snapshot.active.join(',');
+      if(ordinal<=acknowledged) throw Error('Non-monotonic frame');
+      missed+=ordinal-acknowledged-1n; acknowledged=ordinal;
+      label='display '+ordinal+' '+phase;
+    }else if(decoded.startsWith('drained ')){
+      const through=BigInt(decoded.slice(8));
+      if(through>acknowledged){missed+=through-acknowledged;acknowledged=through;}
+    }
+    gap.textContent='Skipped: '+missed;
+    const li=document.createElement('li'); li.textContent=label; records.append(li);
+    if(decoded!=='closed') next.disabled=false; status.textContent='Observing';
+  };
+  next.onclick=()=>{next.disabled=true; ws.send(bytes(wire.requestNext()));};
+  ws.onclose=e=>{status.textContent='Disconnected '+e.code;connect.disabled=false;next.disabled=true;};
+  ws.onerror=()=>{status.textContent='Connection rejected';};
+};
+</script></html>
