@@ -223,3 +223,35 @@ removes its own simulator and installs only its own ephemeral CA there, not
 in the host trust store. This is a simulator verification fixture, not a
 production iOS remote Inspector or evidence of physical-device Local Network
 privacy behavior.
+
+### Local Safari compatibility witness (macOS, opt-in)
+
+Enable Safari's **Allow Remote Automation** in its Developer settings yourself.
+Build the real compatibility distribution and run either one of the isolated witnesses:
+
+```sh
+./gradlew :weather:webApp:composeCompatibilityBrowserDistribution --no-parallel --max-workers=2
+python3 scripts/verify-weather-safari.py --dist examples/weather/webApp/build/dist/composeWebCompatibility/productionExecutable --output /tmp/weather-safari-fallback --variant fallback
+python3 scripts/verify-weather-safari.py --dist examples/weather/webApp/build/dist/composeWebCompatibility/productionExecutable --output /tmp/weather-safari-auto --variant auto
+```
+
+The local HTTP server serves only the generated distribution. Its test-only index
+response intercepts the synthetic `witness` geocoding query, first 503 then 200,
+and never changes the distribution files. The fallback variant rejects precisely
+one call to the generated capability probe and restores `WebAssembly.validate`
+immediately; it does not disable WebAssembly generally. The real Safari automation
+session clicks the Compose canvas Retry button, verifies the same query twice,
+observes Witness City / Test Country, and checks that the actual intended JS or
+Wasm bootstrap asset was successfully served. It writes a bounded receipt and
+screenshot. Close the automation session at teardown. This is not a real API/CORS
+or physical-device test. A passing interaction receipt requires separate visual
+inspection of the screenshot before claiming raster parity.
+
+Observed 2026-12-28 on Safari 27.2 (macOS ARM64, source `d76e8c17`): both
+local interaction witnesses passed with the expected assets and two identical
+queries. The fallback screenshot visibly rendered Witness City / Test Country;
+the auto Wasm screenshot was blank despite the accessible result and actual
+canvas click. Prior auto runs sometimes also produced zero-sized Retry geometry.
+Do not treat this as verified stable Wasm rendering or as proof of the cause.
+Mobile Safari is not covered by this witness. The normal distribution bootstrap
+is unchanged.
