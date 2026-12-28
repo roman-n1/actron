@@ -8,7 +8,7 @@ import actron.statechart.machine.DefinitionVersion
 import actron.statechart.machine.ExecutorCheckpoint
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineTime
-import actron.statechart.machine.stateMachine
+import actron.statechart.machine.typedStateMachine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
@@ -22,7 +22,7 @@ class RecordingSnapshotTest {
 
     private val idle = StateId("Idle")
     private val machine =
-        stateMachine<Int, Tick, String, Empty>(DefinitionId("snapshot"), DefinitionVersion("1"), idle) {
+        typedStateMachine<Int, Tick, String, Empty>(DefinitionId("snapshot"), DefinitionVersion("1"), idle) {
             state(idle) { internal<Tick> { value, _ -> value + 1 } }
         }
     private val initial = machine.initialSnapshot(0)

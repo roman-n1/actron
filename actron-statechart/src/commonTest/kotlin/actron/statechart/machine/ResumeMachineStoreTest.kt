@@ -25,7 +25,7 @@ class ResumeMachineStoreTest {
     private val done = StateId("Done")
 
     private fun machine() =
-        stateMachine<Int, Tick, String, Empty>(DefinitionId("resume"), DefinitionVersion("1"), loading) {
+        typedStateMachine<Int, Tick, String, Empty>(DefinitionId("resume"), DefinitionVersion("1"), loading) {
             state(loading) {
                 onEnter {
                     context += 1

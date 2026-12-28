@@ -16,16 +16,16 @@ import actron.statechart.TransitionKind
 import actron.statechart.Trigger
 import kotlin.time.Duration
 
-/** State-local, typed facade over the same replayable Machine engine.
+/** Explicit-node-ID form of [typedStateMachine], for a shared context not encoded by sealed state types.
  * Generated implementation keys are deterministic declaration indices. Bump the definition
  * version when changing the graph, as with the explicit chart API.
  */
-fun <C : Any, A : Action, CMD : Any, E : Event> stateMachine(
+fun <C : Any, A : Action, CMD : Any, E : Event> typedStateMachine(
     id: DefinitionId,
     version: DefinitionVersion,
-    initial: StateId,
+    initialId: StateId,
     build: StateMachineBuilder<C, A, CMD, E>.() -> Unit,
-): Machine<C, A, CMD, E> = StateMachineBuilder<C, A, CMD, E>().apply(build).build(id, version, initial)
+): Machine<C, A, CMD, E> = StateMachineBuilder<C, A, CMD, E>().apply(build).build(id, version, initialId)
 
 @ActronStoreDsl
 class StateMachineBuilder<C : Any, A : Action, CMD : Any, E : Event> internal constructor() {

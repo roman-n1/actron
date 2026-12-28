@@ -17,3 +17,6 @@ xcuserdata
 /.cocoindex_code/
 # CodeGraph local index
 /.codegraph/
+
+# EGM working artifacts, not approved designs or repository rules.
+/.egm/scratch/

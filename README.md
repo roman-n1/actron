@@ -11,6 +11,8 @@
 Describe states, actions and transitions in Kotlin. Actron processes actions in order,
 publishes state, and runs suspending entry work such as network requests. The same machine definition
 supports diagrams, tests, recordings and replay.
+**[MCP Inspector for coding agents](#mcp-inspector-for-ai-coding-agents)** connects
+that evidence to agent-assisted debugging (opt-in developer tooling).
 
 A screen has three parts:
 
@@ -24,8 +26,26 @@ The UI sends actions and reads `snapshot.context`. Only machine decisions change
 An entry calls its repository and sends the result back with `dispatch`.
 
 [Start with `screenMachine`](#1-a-store-for-a-counter) · [Debounced search](#requests-and-results) ·
-[Installation](#installation) · [Weather demo](#see-the-state-behind-the-screen) ·
+[MCP Inspector](#mcp-inspector-for-ai-coding-agents) · [Installation](#installation) ·
+[Weather demo](#see-the-state-behind-the-screen) ·
 [Agent skills](#skills-for-your-ai) · [Modules](#modules)
+
+[I Just Wanted to Improve MVI. I Ended Up with a State Machine and a Time Machine.](https://proandroiddev.com/i-just-wanted-to-improve-mvi-i-ended-up-with-a-state-machine-and-a-time-machine-73aa1d514993)
+The ProAndroidDev article follows a city search in the Weather demo, from cancelling stale requests to replaying a bug report.
+
+<details>
+<summary>Read the article in other languages</summary>
+
+- [Русский · Хабр](https://habr.com/ru/articles/1120688/)
+- [日本語 · Zenn](https://zenn.dev/roman_yarullin/articles/436034ec7193e0) / [Qiita](https://qiita.com/roman_yarullin/items/96567026af8d8cb1361d)
+- [繁體中文 · iT 邦幫忙](https://ithelp.ithome.com.tw/articles/10425930)
+- [Deutsch · DEV](https://dev.to/roman_yarullin/ich-wollte-nur-meinen-mvi-reducer-in-kotlin-aufraumen-jetzt-habe-ich-eine-zeitmaschine-4lkb)
+- [Español · DEV](https://dev.to/roman_yarullin/solo-queria-ordenar-un-poco-mi-reducer-de-mvi-en-kotlin-y-acabe-construyendo-una-maquina-del-tiempo-4nc6)
+- [हिन्दी · DEV](https://dev.to/roman_yarullin/main-to-bs-kotlin-men-apnaa-mvi-reducer-thoddaa-sudhaarnaa-caahtaa-thaa-ab-mere-paas-ttaaim-mshiin-hai-21f8)
+- [한국어 · Velog](https://velog.io/@roman_yarullin/Kotlin으로-MVI-리듀서-좀-정리하려다-타임머신까지-만들었습니다)
+- [Português do Brasil · TabNews](https://www.tabnews.com.br/romanyarullin/fui-so-dar-uma-arrumada-no-reducer-do-mvi-em-kotlin-e-acabei-fazendo-uma-maquina-do-tempo)
+
+</details>
 
 Actron is useful when cancellation, retries, timers or concurrent workflows are part of the
 feature's behavior. A counter can use one state; a loading screen can use sealed phases;
@@ -38,18 +58,57 @@ enforce this policy across the library, examples, tests and tooling in CI. Nulla
 and dependency APIs are normalized at their boundaries; see the
 [null-free API and enforcement policy](doc/guides/absence-policy.md) for the exact scope.
 
+## MCP Inspector for AI coding agents
+
+**Inspect machine behavior, find the first divergence, and reproduce a bug from its recording.**
+The developer MCP server adapts Actron's Inspector and typed replay to structured,
+read-only tools for coding agents:
+
+- Observe a supported owner-approved live developer session: inspect committed states,
+  transitions and explicit observation gaps. Inspect separate causal decision evidence
+  to trace command/timer lineage and identify stale results.
+- Import a tester-selected typed recording, step through it and verify replay against
+  an explicitly registered machine definition and version. Report the first observed
+  difference, including context or effect changes hidden by the display projection.
+- Obtain an executable regression test when a trusted application fixture supplies an
+  explicit correctness oracle. Share generated source only for approved synthetic
+  fixtures. A matching replay or a difference alone is not proof of correctness.
+
+Try the supported **offline Weather QA demo** from a checkout:
+
+```sh
+./gradlew :weather:debugTools:runOfflineWeatherInspector
+```
+
+Choose **Start QA typed recording** (not the ordinary **Start demo**), run a
+synthetic search, preview the selected snapshot, and confirm a local file save. The preview stays frozen if the search
+finishes before confirmation. Follow the [developer replay guide](verification/developer-replay/README.md)
+to select that exact file and register your own machine's serializers and display projection;
+see the [MCP server setup and tools](tooling/actron-mcp/README.md).
+The QA example demonstrates recording and replay; the separate synthetic fixture demonstrates
+compiled regression generation with an explicit oracle.
+
+If a typed file cannot be admitted, use a developer host and importer compatible with
+the tester’s recorded definition/version; check the local launcher and classpath before
+calling it a damaged recording.
+
+This is opt-in, checkout-only developer tooling, not a published runtime dependency.
+The ordinary application and protected observer do not acquire a raw export path, new
+network listener or remote command capability. View-only redacted history is useful for
+inspection but is not executable replay; protect raw typed files as application data.
+
 ## 1. A Store for a counter
 
-`screenMachine` declares transitions inside each state. Read the immutable `state` and
-propose its replacement with `target`. No separate node IDs or reducer registration
-strings are needed.
+For an ordinary screen, declare the rules directly when constructing `MachineStore`. Read
+the immutable `state` and propose its replacement with `target`. Supply the initial state
+once; no separate node IDs or reducer registration strings are needed. This convenience
+factory is available in the checkout (not the published beta.4).
 
 <!-- compiled-quick-start -->
 ```kotlin
 import actron.core.Action
 import actron.statechart.machine.*
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 
 data class CounterState(val count: Int = 0)
 sealed interface CounterAction : Action {
@@ -57,27 +116,22 @@ sealed interface CounterAction : Action {
     data object Decrement : CounterAction
 }
 
-val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
-    id = DefinitionId("counter"),
-    version = DefinitionVersion("1"),
-    initial = CounterState(),
-) {
-    state<CounterState> {
-        on<CounterAction.Increment> {
-            target { state.copy(count = state.count + 1) }
-        }
-        on<CounterAction.Decrement> {
-            target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+fun counterStore(scope: CoroutineScope) =
+    MachineStore<CounterState, CounterAction, Nothing>(
+        id = DefinitionId("counter"),
+        version = DefinitionVersion("1"),
+        initial = CounterState(),
+        scope = scope,
+    ) {
+        state<CounterState> {
+            on<CounterAction.Increment> {
+                target { state.copy(count = state.count + 1) }
+            }
+            on<CounterAction.Decrement> {
+                target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+            }
         }
     }
-}
-
-fun counterStore(scope: CoroutineScope) = MachineStore(
-    machine = counterMachine,
-    context = CounterState(),
-    scope = scope,
-    coroutineContext = Dispatchers.Default,
-)
 ```
 
 Create the Store once for its owner's lifetime. `store.dispatch(CounterAction.Increment)`
@@ -95,8 +149,34 @@ The queue preserves acceptance order per machine. A single-thread dispatcher or 
 pins processing to one physical thread; Default/IO pools still process inputs sequentially,
 but may use different threads. See the [full threading contract](doc/guides/machine-mvi.md).
 
-The Store engine has no public construction DSL. For retained components, use
-[`retainedMachine`](actron-decompose/README.md).
+When you need to reuse a definition, test decisions without a Store, attach a recorder or
+configure the executor, write exactly the same rules in `screenMachine` and run the
+definition with `MachineStore(machine = counterMachine, context = CounterState(), scope = scope)`.
+The initial value of the definition identifies its initial type; each Store supplies its own
+instance data. Definition IDs and versions remain explicit for recordings.
+
+<!-- compiled-counter-definition -->
+```kotlin
+import actron.statechart.machine.*
+
+val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
+    id = DefinitionId("counter"),
+    version = DefinitionVersion("1"),
+    initial = CounterState(),
+) {
+    state<CounterState> {
+        on<CounterAction.Increment> {
+            target { state.copy(count = state.count + 1) }
+        }
+        on<CounterAction.Decrement> {
+            target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+        }
+    }
+}
+```
+
+The low-level Store engine is not an application DSL. For retained components, pass your
+definition to [`retainedMachine`](actron-decompose/README.md).
 
 ## Platform support
 
@@ -226,7 +306,10 @@ See [Decompose integration](actron-decompose/README.md).
 
 A **state machine** says which transitions are allowed. A **statechart** extends that idea
 with hierarchy, parallel regions and history. Choose the smallest model that explains your
-feature's behaviour.
+feature's behaviour. There are two application definition DSLs: `screenMachine` for
+state-local screen rules with suspend entries, and `typedStateMachine` for explicit commands
+and richer graph structure. Hierarchy and parallelism are declarations inside the latter,
+not a runtime machine-type flag.
 
 | Shape | Example | Actron representation |
 |---|---|---|
@@ -301,7 +384,7 @@ val incremented = counterMachine.decide(
 `decide` does not execute suspend entry work. `MachineStore` runs that work and queues its
 outcomes. Replay applies recorded outcomes without repeating I/O. It requires compatible
 machine definitions/codecs and pure action rules; keep external reads and randomness out of
-those rules. A behavior graph is a conservative envelope, not proof that every edge is reachable.
+those rules. A graph describes declared structure; arbitrary guard predicates are not a proof that every edge is reachable.
 
 The typed DSL supports [sealed phases](actron-statechart/README.md#state-types-shared-by-graph-ui-and-recordings),
 [parallel regions](actron-statechart/README.md#typed-parallel-regions),
@@ -345,9 +428,11 @@ See [Weather's recording and preview contract](examples/weather/README.md#sessio
 
 ## Skills for your AI
 
-Start agents with [skills/README.md](skills/README.md). The repository provides three focused
-skills: [modeling and integration](skills/actron-model/SKILL.md),
-[migration planning and implementation](skills/actron-migrate/SKILL.md), [testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
+Start with the [capability map](doc/guides/capabilities.md): choose a job, runnable example,
+and the corresponding agent skill. Start agents with [skills/README.md](skills/README.md).
+The repository provides focused skills: [modeling and integration](skills/actron-model/SKILL.md),
+[migration planning and implementation](skills/actron-migrate/SKILL.md),
+[state-space minimization](skills/actron-minimize/SKILL.md), [testing](skills/actron-test/SKILL.md), and [inspection/replay](skills/actron-inspect/SKILL.md).
 Ask the agent to read the relevant `SKILL.md`; installation is optional.
 For a first test, start with the [Machine testing quick start](actron-test/statechart-testing.md#quick-start-test-the-machine-the-app-runs)
 and the executable Weather debounce scenario it links to.
@@ -391,7 +476,7 @@ Every library module has its own README with setup, examples and its contract.
 |---|---|
 | [actron-decompose](actron-decompose/README.md) | Retained machine setup, lifecycle observation and [session restoration](actron-decompose/session.md) |
 | [actron-compose](actron-compose/README.md) | `ViewStore`, state rendering, transient events and [pending effects](actron-compose/pending-effects.md) |
-| [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |
+| [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), [finite model audit](actron-test/finite-model-audit.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |
 | [actron-statechart](actron-statechart/README.md) | Machine DSL, [Store runtime](actron-statechart/core.md), validation, diagrams, [ordered journals](actron-statechart/observability.md), [opt-in logging](actron-statechart/logging.md) and [optional causal tracing](actron-statechart/diagnostics.md) |
 | [actron-diagnostics-sdk](actron-diagnostics-sdk/README.md) | Optional OpenTelemetry and Sentry adapters for JVM/Android |
 | [actron-diagnostics-crashlytics](actron-diagnostics-crashlytics/README.md) | Optional Android Crashlytics adapter |

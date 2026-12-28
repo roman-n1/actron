@@ -40,3 +40,6 @@ project(":nullability-guard").projectDir = file("verification/nullability-guard"
 include(":actron-persistence")
 
 include(":actron-bom")
+
+include(":developer-replay")
+project(":developer-replay").projectDir = file("verification/developer-replay")

@@ -13,7 +13,7 @@ import actron.observability.FailureDescriptor
  * @property transitions The transitions taken, in selection order
  * @property exited The activations left, innermost first
  * @property entered The activations created, outermost first
- * @property commands The commands to register, in the order the hooks asked for them
+ * @property commands The surviving commands to register, in the order the hooks asked for them
  * @property cancelledScopes The activations whose commands the executor cancels: the exited ones
  * @property timersScheduled The timers to schedule
  * @property timersCancelled The timers to cancel, including a fired one
@@ -79,7 +79,7 @@ enum class IgnoreReason {
     /** No transition of the active nodes matched the action, or every matching guard was false. */
     NoTransition,
 
-    /** The command is not registered any more: its scope exited, or it already ended. */
+    /** The command is not registered any more: its scope exited, it was superseded, or it already ended. */
     StaleCommand,
 
     /** The timer is not scheduled any more: its source was exited, or it already fired. */
@@ -93,7 +93,7 @@ sealed interface ConcurrencyPolicy {
     /** Runs independently of other commands, outside any named lane. */
     data object Independent : ConcurrencyPolicy
 
-    /** A new command cancels the running one in the lane. */
+    /** A new command revokes older lane owners on commit and the executor cancels their jobs. */
     data object Latest : ConcurrencyPolicy
 
     /** Commands in the lane run one after another, in registration order. */

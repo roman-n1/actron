@@ -1,5 +1,5 @@
 [versions]
-decompose = "3.5.0"
+decompose = "3.7.0"
 ktlint = "1.8.0"
 detekt = "2.0.0-alpha.6"
 actron = "1.0.0-beta.4"
@@ -11,6 +11,7 @@ android-minSdk = "24"
 android-compileSdk = "37"
 android-targetSdk = "36"
 androidTools = "32.5.3"
+androidx-test-espresso = "3.7.0"
 compose-multiplatform = "1.12.2"
 compose-material3 = "1.9.0"
 vanniktechMavenPublish = "0.37.0"
@@ -28,6 +29,7 @@ compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-mu
 compose-uiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-multiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
 decompose-core = { module = "com.arkivanov.decompose:decompose", version.ref = "decompose" }
+decompose-extensions-compose = { module = "com.arkivanov.decompose:extensions-compose", version.ref = "decompose" }
 coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
 rin = { group = "io.github.takahirom.rin", name = "rin", version.ref = "rin" }
@@ -39,6 +41,7 @@ coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-
 
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
 android-tools-common = { group = "com.android.tools", name = "common", version.ref = "androidTools" }
+androidx-test-espresso = { module = "androidx.test.espresso:espresso-core", version.ref = "androidx-test-espresso" }
 kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 vanniktech-maven-publish-gradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "vanniktechMavenPublish" }
 
