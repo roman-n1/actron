@@ -16,36 +16,12 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-MAX_BYTES = 64 * 1024
-MAX_ORDINAL = 2**63 - 1
+from receipt_validation import MAX_BYTES, MAX_ORDINAL, MAX_PAGE, bounded_int, object_with, require, unique_fields
+
 MAX_FRAMES = 512
-MAX_PAGE = 64
 INSTANCE = "synthetic-city-search"
 MACHINE = {"instance": INSTANCE, "definition": "city-search", "version": "19"}
 PHASES = frozenset({"Idle", "QueryChanged", "Debouncing", "Loading", "Success", "Error"})
-
-
-def require(condition):
-    if not condition:
-        raise ValueError("Invalid synthetic Inspector receipt")
-
-
-def object_with(value, fields):
-    require(isinstance(value, dict) and value.keys() == set(fields))
-    return value
-
-
-def bounded_int(value, lower, upper):
-    require(type(value) is int and lower <= value <= upper)
-    return value
-
-
-def unique_fields(pairs):
-    result = {}
-    for key, value in pairs:
-        require(key not in result)
-        result[key] = value
-    return result
 
 
 @dataclass(frozen=True)

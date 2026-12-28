@@ -4,6 +4,7 @@ import asyncio
 import json
 from pathlib import Path
 import sys
+import subprocess
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -12,6 +13,14 @@ from mcp.client.stdio import stdio_client
 async def verify(path):
     assert "PRIVATE-" not in path.read_text()
     params = StdioServerParameters(command=sys.executable, args=[str(Path(__file__).with_name("server.py")), "--causal-fixture", str(path)])
+    def cli(*args, expected=0):
+        process = subprocess.run([sys.executable, "-S", str(Path(__file__).with_name("cli.py")),
+                                  "--causal-fixture", str(path), *args],
+                                 capture_output=True, text=True, timeout=5)
+        assert process.returncode == expected and not process.stderr
+        assert "PRIVATE-" not in process.stdout
+        return json.loads(process.stdout)
+
     async with asyncio.timeout(15):
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
@@ -25,7 +34,18 @@ async def verify(path):
                     result = await session.call_tool(name, values)
                     assert not result.isError, name
                     assert "PRIVATE-" not in json.dumps(result.structuredContent)
-                    return result.structuredContent
+                    output = result.structuredContent
+                    if name == "actron_list_machines":
+                        observed = cli("list")
+                    elif name == "actron_get_decisions":
+                        observed = cli("trace", "--after", values.get("after", "0"), "--limit", str(values.get("limit", 64)))
+                    else:
+                        observed = cli("explain", values["sequence"])
+                    assert observed == output, f"CLI/MCP divergence: {name}"
+                    return output
+
+                machines = await call("actron_list_machines", {})
+                assert machines["machines"] == [{"instance": "synthetic-causal-search", "definition": "causal-search", "version": "1"}]
 
                 first = await call("actron_get_decisions", args | {"limit": 2})
                 assert first["gaps"] == [{"first": "1", "last": "2"}]
@@ -55,7 +75,9 @@ async def verify(path):
                 assert missing["kind"] == "not_retained"
                 assert (await session.call_tool("actron_dispatch", args)).isError
                 assert (await session.call_tool("actron_explain_decision", args | {"sequence": "9"})).isError
+                assert cli("explain", "9", expected=2) == {"error": "operation_rejected"}
     print("MCP causal fixture: stale command, rejected revision, fresh result, timer/command lineage and gaps verified")
+    print("SDK-free CLI and MCP agree on actual causal decisions, guard outcomes, exact lineage and missing history")
 
 
 if __name__ == "__main__":

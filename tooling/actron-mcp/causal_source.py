@@ -7,12 +7,10 @@ import re
 import stat
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
-
 # Expose the existing CausalTraceEvent.attributes fields, not application payloads.
-from server import MAX_BYTES, MAX_ORDINAL, MAX_PAGE, object_with, require, unique_fields
+from receipt_validation import MAX_BYTES, MAX_ORDINAL, MAX_PAGE, object_with, require, unique_fields
 
+MODE = "offline_synthetic_decisions"
 INSTANCE = "synthetic-causal-search"
 MACHINE = {"instance": INSTANCE, "definition": "causal-search", "version": "1"}
 PREFIX = "actron."
@@ -179,34 +177,55 @@ class CausalReceipt:
                 gaps.append({"first": str(previous+1), "last": str(sequence-1)})
             previous = sequence
         return {
-            "mode": "offline_synthetic_decisions", "events": [self.explain(seq) for seq in page],
+            "mode": MODE, "events": [self.explain(seq) for seq in page],
             "gaps": gaps, "through": str(self.through), "next_after": str(next_after), "complete": complete,
         }
 
 
-def build_causal_server(receipt):
-    server = FastMCP("Actron synthetic causal decision reader", instructions="Closed synthetic decision evidence, not live Store state. Missing history is not proof of no input.")
-    annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+class CausalReader:
+    """One read-side contract shared by the local CLI and the MCP adapter."""
 
+    def __init__(self, receipt):
+        self.receipt = receipt
+
+    def list_machines(self):
+        return {"mode": MODE, "machines": [MACHINE]}
+
+    @staticmethod
     def check_instance(instance):
         if instance != INSTANCE:
             raise ValueError("Unknown synthetic machine")
 
+    def get_decisions(self, instance, after="0", limit=64):
+        self.check_instance(instance)
+        return self.receipt.trace(after, limit)
+
+    def explain_decision(self, instance, sequence):
+        self.check_instance(instance)
+        return {"mode": MODE} | self.receipt.explain(decimal(sequence, maximum=self.receipt.through))
+
+
+def build_causal_server(receipt):
+    from mcp.server.fastmcp import FastMCP
+    from mcp.types import ToolAnnotations
+
+    reader = CausalReader(receipt)
+    server = FastMCP("Actron synthetic causal decision reader", instructions="Closed synthetic decision evidence, not live Store state. Missing history is not proof of no input.")
+    annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
     @server.tool(annotations=annotations)
     def actron_list_machines() -> dict[str, Any]:
         """List the explicitly selected closed synthetic decision fixture."""
-        return {"mode": "offline_synthetic_decisions", "machines": [MACHINE]}
+        return reader.list_machines()
 
     @server.tool(annotations=annotations)
     def actron_get_decisions(instance: str, after: str = "0", limit: int = 64) -> dict[str, Any]:
         """Return observed decisions including ignored inputs, with bounded gaps and exact cursor strings."""
-        check_instance(instance)
-        return receipt.trace(after, limit)
+        return reader.get_decisions(instance, after, limit)
 
     @server.tool(annotations=annotations)
     def actron_explain_decision(instance: str, sequence: str) -> dict[str, Any]:
         """Return actual outcome, selected transition, observed guard results and retained causal metadata."""
-        check_instance(instance)
-        return {"mode": "offline_synthetic_decisions"} | receipt.explain(decimal(sequence, maximum=receipt.through))
+        return reader.explain_decision(instance, sequence)
 
     return server

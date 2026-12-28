@@ -126,6 +126,11 @@ The existing `verifyGeneratedSyntheticBugRegression` and
 results on actual recordings and compile the identical CLI/MCP source on the
 corrected and deliberately broken synthetic machine.
 
+For the distinct closed synthetic causal decision receipt, choose `--causal-fixture`
+instead of a replay host/artifact and use `list`, `trace`, or `explain`. See the
+[causal fixture CLI guide](../../tooling/actron-mcp/README.md#causal-decision-diagnosis-closed-cpu-only-synthetic-witness).
+It does not replay inputs or generate source.
+
 ## Tester-to-agent handoff from the supported offline desktop demo
 
 ```sh
