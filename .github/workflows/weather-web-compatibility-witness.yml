@@ -4,6 +4,9 @@ on:
     paths:
       - '.github/workflows/weather-web-compatibility-witness.yml'
       - 'examples/weather/webApp/**'
+      - 'scripts/verify-weather*safari.py'
+      - 'scripts/test_weather*safari.py'
+      - 'examples/weather/iosApp/WeatherRecordingPreviewUITests/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +21,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
+      - name: Verify SDK-free Safari witness harnesses
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_weather*safari.py'
       - name: Verify the pinned Safari Skiko workaround contract
         run: node --test examples/weather/webApp/verification/safari-skiko-glue.test.cjs
       - name: Build the real compatibility distribution
