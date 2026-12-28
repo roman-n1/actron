@@ -190,3 +190,12 @@ only the actual local buttons do so. The test reconnects to the same Loading req
 a redacted Success frame and checks that moving the owner Activity to the background actually
 closes the connection. No real query, network data source, physical-device pairing, LAN listener,
 or production transport is provided by this example.
+
+The observation envelope itself is independent of TLS, Android, desktop and browser APIs.
+The shared test fixture carries the existing v1 phase / v2 display packet, ordinal, drained
+watermark and close marker as bounded bytes. A stream adapter reads only a fixed-size header
+before validating the declared payload length; a message-oriented transport can decode the
+same complete packet. The Weather display codec remains responsible for redaction. Tests
+cover identical bytes and adjacent ordinals beyond JavaScript's safe integer range, rejected
+length/version mismatches, and the actual redacted Weather payload. This is a shared codec
+contract, not a browser connection or a general public Inspector transport API.
