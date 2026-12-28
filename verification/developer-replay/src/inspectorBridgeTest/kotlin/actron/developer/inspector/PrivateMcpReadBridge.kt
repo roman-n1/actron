@@ -39,9 +39,7 @@ internal class PrivateMcpReadBridge(
             while (listener.isOpen) {
                 requireNotNull(listener.accept()).use { peer ->
                     try {
-                        val bytes = snapshot()
-                        require(bytes.size <= 64 * 1024)
-                        writeBounded(peer, ByteBuffer.wrap(bytes))
+                        writeSnapshot(peer)
                     } catch (_: IOException) {
                         // A stalled/disconnected reader cannot hold the next reader or the Store.
                     }
@@ -50,6 +48,13 @@ internal class PrivateMcpReadBridge(
         } catch (failure: ClosedChannelException) {
             if (listener.isOpen) throw failure
         }
+    }
+
+    private fun writeSnapshot(peer: SocketChannel) {
+        val bytes = snapshot()
+        // Refuse this complete view before writing any bytes; a legal aggregate can
+        // exceed the wire budget. Do not kill the listener or truncate its history.
+        if (bytes.size <= 64 * 1024) writeBounded(peer, ByteBuffer.wrap(bytes))
     }
 
     private fun writeBounded(

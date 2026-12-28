@@ -326,7 +326,7 @@ implementation, rather than a second reader or consent service.
 
 ```sh
 ./gradlew :developer-replay:jvmTest --tests '*LocalInspectorConsumerTest' \
-  :developer-replay:verifyLocalInspectorConsumer \
+  --tests '*PrivateMcpReadBridgeTest' :developer-replay:verifyLocalInspectorConsumer \
   -PactronWeatherMcpPython=/absolute/path/to/venv/bin/python
 ```
 
@@ -356,3 +356,15 @@ process/socket SDK verifier could not run here: the host denied Unix socket
 creation even when the original test was authorized. The required hosted JVM
 job must run the full verifier before this witness is accepted. No fresh
 independent review, pre-implementation RED, or JVM PIT result is claimed.
+
+The shared private reader refuses a complete snapshot larger than its 64 KiB wire
+budget without writing partial bytes or terminating the listener. A later valid
+read can still succeed, and a snapshot exactly at the limit is delivered in full.
+This remains transport-local refusal, not a claim that arbitrary legal metadata
+groups always fit the bounded wire.
+
+Mac regression: the old implementation refused 65,537 bytes but terminated
+the worker, so the next valid read timed out. Both boundary tests passed after
+the fix. Removing the cap delivered all 65,537 forbidden bytes; replacing
+`<=` with `<` discarded a valid 65,536-byte snapshot. Both selected manual
+mutations failed the corresponding tests; this is not a JVM PIT result.
