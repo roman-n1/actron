@@ -253,3 +253,25 @@ launcher. A failure reports a fixed diagnostic stage (for example
 `host_report_schema`, or `host_nonzero_exit`), not JVM stderr, the selected
 path, the classpath or recording contents. The launcher cannot be supplied by
 a tool or recording, and the original bare `java` startup remains supported.
+
+### Multi-instance read-side slice (developer tests only)
+
+Before introducing a generic application registry or changing the transport, verify that a finite,
+explicitly owner-provided group of already-authorized attachments can expose two independent
+instances of the same non-Weather definition. The group is an immutable list (maximum eight),
+requires unique instance IDs, has no discovery of unapproved Stores, and delegates read and close
+to the existing attachment. Discovery polls each member at most as much as a normal read and is
+not a cross-Store atomic snapshot. Revoking one attachment must not revoke the other; no stale
+frame after its terminal close. An invalid constructor does not take ownership. No new consent,
+network, dispatcher, registry API or production dependency is introduced. The actual Store test
+runs two Switch instances and distinguishes their Off/On transitions; a swapped-ID read or a
+closed attachment retaining old frames must fail. This is a preparatory P0 test boundary, not the
+separate consumer/real protected transport acceptance. Independent review not run for this
+checkout-only slice; generic public and transport contracts still require review.
+
+Local ARM64 Mac verification on 2026-12-28: three JVM tests in
+OwnerApprovedMetadataGroupTest passed; the deliberately inverted instance match, removed
+duplicate check and removed capacity check each failed the corresponding assertion. Restored
+source passed, and ktlintCheck and weather:debugTools:detekt passed. Pre-implementation RED
+was not run; these are three named source mutations in a test-only fixture, not PIT coverage
+of the application or library. No independent review run for this slice.
