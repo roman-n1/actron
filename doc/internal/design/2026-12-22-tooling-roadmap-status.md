@@ -14,10 +14,10 @@
 | 05. Тест из записи | [#192](https://github.com/roman-n1/actron/pull/192), [#193](https://github.com/roman-n1/actron/pull/193): поздний ответ, тест из совместимой записи | Экспорт только для просмотра не становится исполняемым |
 | 06. Путь из графа | [#194](https://github.com/roman-n1/actron/pull/194), [#195](https://github.com/roman-n1/actron/pull/195): точный Retry в City Search и заготовка Kotlin | Исчерпание бюджета не подтверждает недостижимость |
 | 07. Управляемые сбои | [#196](https://github.com/roman-n1/actron/pull/196), [#197](https://github.com/roman-n1/actron/pull/197), [#207](https://github.com/roman-n1/actron/pull/207): сбой и задержка команды, изоляция, Android debug-лаборатория из Inspector | Не обещает подмену произвольной работы в onEnter |
-| 08. Передача в Inspector | [#206](https://github.com/roman-n1/actron/pull/206), [#251](https://github.com/roman-n1/actron/pull/251): очищенная запись Android Emulator / iOS Simulator → Desktop; [#258](https://github.com/roman-n1/actron/pull/258): несовместимый просмотрщик не вытесняет текущий | [#261](https://github.com/roman-n1/actron/pull/261)–[#269](https://github.com/roman-n1/actron/pull/269): согласие, ограниченная очередь и защищённое наблюдение фаз на одном JVM-хосте; не подтверждают LAN, спаривание или поток с физического устройства |
+| 08. Передача в Inspector | [#206](https://github.com/roman-n1/actron/pull/206), [#251](https://github.com/roman-n1/actron/pull/251): очищенная запись Android Emulator / iOS Simulator → Desktop; [#279](https://github.com/roman-n1/actron/pull/279): Android-владелец, явное согласие, повторное подключение и закрытие при сворачивании; [#280](https://github.com/roman-n1/actron/pull/280), [#300](https://github.com/roman-n1/actron/pull/300), [#301](https://github.com/roman-n1/actron/pull/301): общие сообщения и реальный Chromium WSS на синтетических данных; нативный iOS reverse WSS проверен локальным прогоном ниже | Тестовые сценарии на одном хосте не доказывают LAN, спаривание, работу с физического устройства, готовый браузерный Inspector или универсальный публичный транспорт |
 | 09. Сравнение версий | [#215](https://github.com/roman-n1/actron/pull/215), [#222](https://github.com/roman-n1/actron/pull/222), [#229](https://github.com/roman-n1/actron/pull/229): две реальные сборки, изменение guard, ожидаемые различия | Не все изменения двух любых определений сравнимы |
 | 10. Поиск | [#211](https://github.com/roman-n1/actron/pull/211), [#216](https://github.com/roman-n1/actron/pull/216), [#227](https://github.com/roman-n1/actron/pull/227): ограниченный оракул, опциональное объединение, измерение JVM-аллокаций | Не доказательство корректности объединения для других ключей и моделей |
-| 11. IDE | [#220](https://github.com/roman-n1/actron/pull/220), [#231](https://github.com/roman-n1/actron/pull/231), [#234](https://github.com/roman-n1/actron/pull/234), [#236](https://github.com/roman-n1/actron/pull/236): Actron Split, навигация в обе стороны, актуальность, наблюдавшиеся стрелки | Нужен ручной прогон в обычном окне IDE на Mac на том же сценарии |
+| 11. IDE | [#220](https://github.com/roman-n1/actron/pull/220), [#231](https://github.com/roman-n1/actron/pull/231), [#234](https://github.com/roman-n1/actron/pull/234), [#236](https://github.com/roman-n1/actron/pull/236): Actron Split, навигация в обе стороны, актуальность, наблюдавшиеся стрелки; ручная приёмка в обычном Android Studio на Mac пройдена 28 декабря 2026 г. | Не навигировать к произвольному Kotlin-коду без подтверждённой исходной привязки |
 | 12. Визуальный редактор | [#265](https://github.com/roman-n1/actron/pull/265): плоский граф, предпросмотр Kotlin, экспорт только в новый файл; диалоги отмены и сохранения проверены на Mac | Не двустороннее редактирование Kotlin, не импорт произвольных guards и вложенных машин |
 
 ## §03: сравнение на рабочих потребителях
@@ -42,9 +42,28 @@
   Retry и ChangeQuery ведут на разные строки, обратная навигация выделяет точное
   ребро, несохранённая правка запрещает прыжок по устаревшей привязке. Индексация
   не создаёт вторую вкладку; плагин не запускает сборку за пользователя.
+  **Результат 28 декабря 2026 г.** Android Studio Panda 3 Patch 1 (AI-253.31033.145.2533.15176040),
+  обычное окно, проверенный plugin ZIP и минимальная отдельная папка без сборки.
+  ChangeQuery открыл 151:1, Retry — 154:1, выбор каретки в строке 151 подсветил
+  правильное ребро. Несохранённая правка оставила каретку 151:40, а повторный переход
+  по Retry показал `The Kotlin text no longer matches the export.` и не изменил её
+  или байты файла на диске. После Undo и Refresh тот же переход открыл 154:1.
+  Это отдельная приёмка от [эксперимента Safe Mode](https://github.com/roman-n1/actron/actions/runs/52215111663).
 - **iOS Simulator → Desktop.** По [README Weather](../../../examples/weather/README.md)
   открыть Debug Simulator и Desktop-приёмник. Отмена не передаёт запись, явное
   подтверждение отправляет ровно тот очищенный снимок, который был показан до
   отправки. Desktop открывает его только для просмотра; в Release нет debug sender.
   [Хостовый прогон](https://github.com/roman-n1/actron/actions/runs/50723182620/job/156520157228)
   уже подтвердил этот путь на синтетических данных, отдельно от ручного запуска.
+
+- **Живой iOS reverse WSS.** На отдельном ARM64 iOS Simulator (Xcode 27.3)
+  28 декабря 2026 г. прошёл нативный тест
+  `IosReverseObservationWitnessTest.actualNativeProviderKeepsConsentAndBackpressureAcrossReverseWss`
+  (1 тест, 0 ошибок, пропусков и падений). Наблюдатель слушал loopback, а нативная
+  машина CitySearch устанавливала исходящее WSS-соединение. Без доверенного
+  сертификата и свежего локального разрешения данных нет; ранний запрос закрывается,
+  отказ не раскрывает данные, пропущенные обновления видны, новый сеанс требует
+  нового разрешения, отзыв закрывает соединение. Синтетические поля скрыты.
+  Временный сертификат был доверен только одноразовому симулятору и удалён вместе с ним.
+  Проверка не утверждает работу на физическом iPhone или в LAN, не открывает
+  production listener и не предоставляет удалённых команд.

@@ -214,3 +214,12 @@ Use `./gradlew :weather:debugTools:verifyWeatherBrowserObservation` with the wit
 Python dependencies, OpenSSL, certutil and Chromium installed (override
 `-PactronBrowserWitnessChromium=/path/to/chromium` if needed). The viewer uses the
 common Kotlin/JS codec. This does not enable a production HTTP server or remote commands.
+
+The separate iOS Simulator reverse-observation witness keeps the simulator as
+the logical provider while dialing the desktop viewer over outbound WSS.
+Run `python3 examples/weather/debugTools/iosObservationWitness/run_ios_reverse_observation.py --repo .`
+on macOS with the witness dependencies and Xcode installed. It creates and
+removes its own simulator and installs only its own ephemeral CA there, not
+in the host trust store. This is a simulator verification fixture, not a
+production iOS remote Inspector or evidence of physical-device Local Network
+privacy behavior.

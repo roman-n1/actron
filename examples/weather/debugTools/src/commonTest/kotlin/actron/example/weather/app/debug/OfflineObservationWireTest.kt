@@ -80,6 +80,8 @@ class OfflineObservationWireTest {
         val max = OfflineObservationWire.MAX_DISPLAY_BYTES
         val payload = ByteArray(max) { 0x7f }
         val encoded = OfflineObservationWire.encode(OfflineObservationPacket.Display(1L, payload))
+        assertEquals(65_549, OfflineObservationWire.MAX_ENCODED_DISPLAY_BYTES)
+        assertEquals(OfflineObservationWire.MAX_ENCODED_DISPLAY_BYTES, encoded.size)
         assertEquals(max, OfflineObservationWire.bodySize(encoded.copyOfRange(0, 13), OfflineObservationMode.Display))
         val received = assertIs<OfflineObservationPacket.Display>(OfflineObservationWire.decode(encoded, OfflineObservationMode.Display))
         assertContentEquals(payload, received.bytes)

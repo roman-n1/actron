@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+
 plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlinMultiplatform)
@@ -5,6 +7,8 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.compose.compiler)
 }
+
+val iosLiveObservationWitness = providers.gradleProperty("actronIosLiveObservationWitness").map { it == "on" }.orElse(false)
 
 kotlin {
     android {
@@ -79,6 +83,12 @@ kotlin {
         }
         named("jvmTest") {
             kotlin.srcDir("src/observationDemoJvmTest/kotlin")
+        }
+        if (iosLiveObservationWitness.get()) {
+            named("iosSimulatorArm64Test") {
+                kotlin.srcDir("src/iosLiveObservationTest/kotlin")
+                dependencies { implementation("io.ktor:ktor-client-websockets:3.5.0") }
+            }
         }
         jvmTest.dependencies {
             implementation(project(":developer-replay"))
@@ -306,3 +316,23 @@ tasks.register<Exec>("verifyQaTypedExportMcp") {
 
 // Explicit browser observation verification; no production WebSocket listener.
 apply(from = "browser-witness.gradle.kts")
+
+// The reverse WSS witness runs only in the explicitly provisioned test simulator.
+if (iosLiveObservationWitness.get()) {
+    tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+        if (name == "iosSimulatorArm64Test") {
+            val ownedId = providers.environmentVariable("ACTRON_IOS_OBSERVATION_SIMULATOR").get()
+            require(ownedId.matches(Regex("[0-9A-Fa-f-]{36}")))
+            device.set(ownedId)
+            device.disallowChanges()
+            standalone.set(false)
+            standalone.disallowChanges()
+            environment("SIMCTL_CHILD_ACTRON_IOS_OBSERVATION_PORT", providers.environmentVariable("ACTRON_IOS_OBSERVATION_PORT").get(), tracked = false)
+            environment("SIMCTL_CHILD_ACTRON_IOS_OBSERVATION_UNTRUSTED_PORT", providers.environmentVariable("ACTRON_IOS_OBSERVATION_UNTRUSTED_PORT").get(), tracked = false)
+            environment("SIMCTL_CHILD_ACTRON_IOS_OBSERVATION_PROTOCOL", providers.environmentVariable("ACTRON_IOS_OBSERVATION_PROTOCOL").get(), tracked = false)
+            filter.includeTestsMatching("actron.example.weather.app.debug.IosReverseObservationWitnessTest")
+            outputs.upToDateWhen { false }
+            outputs.cacheIf { false }
+        }
+    }
+}
