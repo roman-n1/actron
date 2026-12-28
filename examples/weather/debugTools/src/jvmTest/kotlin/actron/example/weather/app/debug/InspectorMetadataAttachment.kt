@@ -100,7 +100,7 @@ internal class LiveDisplayWindow(
  * There is no app dispatcher, transport, or arbitrary payload callback here.
  */
 internal class OwnerApprovedMetadataAttachment(
-    definition: InspectorMetadataDefinition,
+    val definition: InspectorMetadataDefinition,
     capacity: Int = 64,
     private val poll: () -> InspectorMetadataPoll,
     private val release: () -> Unit,
