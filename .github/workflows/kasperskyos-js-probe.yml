@@ -1,0 +1,48 @@
+name: KasperskyOS JavaScript feasibility build
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/kasperskyos-js-probe.yml'
+      - 'verification/native-host/kasperskyos/js-probe/**'
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin-js-probe:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-kasperskyos-link-feasibility'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile real Actron JS and verify on Node (not KasperskyOS)
+        shell: bash
+        run: |
+          set -euo pipefail
+          project=verification/native-host/kasperskyos/js-probe
+          ./gradlew -p "$project" jsProductionExecutableCompileSync --console=plain
+          output="$project/build/compileSync/js/main/productionExecutable/kotlin"
+          test -d "$output"
+          mapfile -d '' -t files < <(find "$output" -type f -name '*.js' -print0)
+          test "${#files[@]}" = 1
+          mkdir -p "$RUNNER_TEMP/actron-kos-js"
+          install -m644 "${files[0]}" "$RUNNER_TEMP/actron-kos-js/actron-probe.js"
+          node "$RUNNER_TEMP/actron-kos-js/actron-probe.js" | tee "$RUNNER_TEMP/actron-kos-js/node-output.txt"
+          grep -Fx 'ACTRON KOS JS RUN 1 Idle -> Loading -> Done; invalid Finish ignored; Finished observed' "$RUNNER_TEMP/actron-kos-js/node-output.txt"
+          grep -Fx 'ACTRON KOS JS RUN 2 Idle -> Loading -> Done; invalid Finish ignored; Finished observed' "$RUNNER_TEMP/actron-kos-js/node-output.txt"
+          (cd "$RUNNER_TEMP/actron-kos-js" && sha256sum actron-probe.js > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: actron-kos-js-probe
+          path: ${{ runner.temp }}/actron-kos-js/
+          if-no-files-found: error
