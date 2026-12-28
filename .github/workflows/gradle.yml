@@ -187,6 +187,9 @@ jobs:
       - name: Verify two non-Weather Stores via the owner-selected metadata group
         if: matrix.target == 'jvmTest'
         run: ./gradlew :weather:debugTools:verifyMetadataGroupMcpFixture -PactronWeatherMcpPython="$RUNNER_TEMP/actron-mcp/bin/python" --console=plain
+      - name: Verify a separate owner-approved JVM Inspector consumer
+        if: matrix.target == 'jvmTest'
+        run: ./gradlew :developer-replay:jvmTest --tests '*LocalInspectorConsumerTest' :developer-replay:verifyLocalInspectorConsumer -PactronWeatherMcpPython="$RUNNER_TEMP/actron-mcp/bin/python" --console=plain
       - name: Verify synthetic causal decisions through MCP
         if: matrix.target == 'jvmTest'
         run: |

@@ -1,4 +1,4 @@
-package actron.example.weather.app.debug
+package actron.developer.inspector
 
 import java.io.IOException
 import java.net.StandardProtocolFamily

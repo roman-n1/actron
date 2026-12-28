@@ -3,6 +3,7 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.developer.inspector.PrivateMcpReadBridge
 import actron.example.weather.core.domain.City
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
