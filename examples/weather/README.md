@@ -202,3 +202,15 @@ shares admission/version and read-only demand bytes, bounded observation deliver
 and explicit gap handling across targets. The current TLS adapter retains transport
 authentication and local consent. These are shared fixture contracts, not a browser
 connection or a general public Inspector transport API.
+
+The message-session fixture is a one-peer state machine over complete binary frames.
+A separately authenticated transport can deliver one request at a time; each local consent
+decision belongs only to its pending request and disconnect releases that attachment.
+The session does not itself authenticate a peer or open a socket.
+
+The protected browser **verification fixture** runs the actual synthetic City Search Store
+and a separate Chromium viewer on an ephemeral authenticated loopback WSS session.
+Use `./gradlew :weather:debugTools:verifyWeatherBrowserObservation` with the witness
+Python dependencies, OpenSSL, certutil and Chromium installed (override
+`-PactronBrowserWitnessChromium=/path/to/chromium` if needed). The viewer uses the
+common Kotlin/JS codec. This does not enable a production HTTP server or remote commands.
