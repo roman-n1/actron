@@ -303,3 +303,6 @@ tasks.register<Exec>("verifyQaTypedExportMcp") {
         )
     }
 }
+
+// Explicit browser observation verification; no production WebSocket listener.
+apply(from = "browser-witness.gradle.kts")

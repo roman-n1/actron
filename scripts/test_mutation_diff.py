@@ -147,7 +147,8 @@ class MutationDiffTest(unittest.TestCase):
         module = "examples/weather/debugTools"
         prefix = module + "/src/"
         names = ("OfflineObservationWire.kt", "OfflineWeatherObservationPipe.kt",
-                 "OfflineWeatherObservationView.kt", "OfflineWeatherViewerRouter.kt")
+                 "OfflineWeatherObservationView.kt", "OfflineWeatherViewerRouter.kt",
+                 "OfflineWeatherMessageSession.kt")
         paths = []
         for name in names:
             suffix = "/kotlin/actron/example/weather/app/debug/" + name
@@ -156,6 +157,13 @@ class MutationDiffTest(unittest.TestCase):
             self.assertEqual((module, "verification-only (test and opt-in debug fixture)"),
                              mutation_diff.classify(path))
             self.assertEqual((module, "jvm"), mutation_diff.classify(prefix + "commonMain" + suffix))
+        browser_path = prefix + "browserWitness/kotlin/actron/example/weather/app/debug/ViewerControlProbe.kt"
+        paths.append(browser_path)
+        self.assertEqual((module, "verification-only (test and opt-in debug fixture)"),
+                         mutation_diff.classify(browser_path))
+        self.assertEqual((module, "jvm"), mutation_diff.classify(browser_path.replace("browserWitness", "commonMain")))
+        with self.assertRaises(ValueError):
+            mutation_diff.classify(browser_path.replace("ViewerControlProbe.kt", "Unknown.kt"))
         with self.assertRaises(ValueError):
             mutation_diff.classify(paths[0].replace(names[0], "Unknown.kt"))
         with tempfile.TemporaryDirectory() as tmp:
