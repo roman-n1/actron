@@ -128,6 +128,57 @@ class ProtectedOfflineWeatherViewerTest {
     }
 
     @Test
+    fun invalidDemandClosesOnlyThatConnectionAndReconnectNeedsNewConsent() {
+        DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, _, _ ->
+            val router = OfflineWeatherViewerRouter()
+            val requests = mutableListOf<OfflineViewerRequest>()
+            val approve: (OfflineViewerRequest) -> Boolean = {
+                requests.add(it)
+                true
+            }
+            val deny: (OfflineViewerRequest) -> Boolean = {
+                requests.add(it)
+                false
+            }
+            try {
+                router.observe(OfflineSearchPhase.Idle)
+                withConnection(server, client, router, approve, expectRejection = true) { socket ->
+                    val request = DataOutputStream(socket.outputStream)
+                    val response = DataInputStream(socket.inputStream)
+                    request.writeInt(1)
+                    assertEquals(1, response.readUnsignedByte())
+                    assertEquals(2, response.readUnsignedByte())
+                    request.writeByte(2)
+                    assertEquals(-1, response.read(), "Malformed demand must disclose no observation")
+                }
+                router.observe(OfflineSearchPhase.Loading)
+                withConnection(server, client, router, deny) { socket ->
+                    DataOutputStream(socket.outputStream).writeInt(1)
+                    val response = DataInputStream(socket.inputStream)
+                    assertEquals(1, response.readUnsignedByte())
+                    assertEquals(0, response.readUnsignedByte())
+                    assertEquals(-1, response.read())
+                }
+                withConnection(server, client, router, approve) { socket ->
+                    val request = DataOutputStream(socket.outputStream)
+                    val response = DataInputStream(socket.inputStream)
+                    request.writeInt(1)
+                    assertEquals(1, response.readUnsignedByte())
+                    assertEquals(2, response.readUnsignedByte())
+                    request.writeByte(1)
+                    assertEquals(
+                        OfflineSearchObservation(1, OfflineSearchPhase.Loading),
+                        assertIs<OfflineObservationPoll.Ready>(ProtectedOfflineWeatherViewer.readObservation(response)).observation,
+                    )
+                }
+                assertEquals(3, requests.distinct().size, "A grant can never move to another connection")
+            } finally {
+                router.close()
+            }
+        }
+    }
+
+    @Test
     fun aStalledAuthenticatedPeerCannotDelayTheRealSearch() =
         runTest {
             val router = OfflineWeatherViewerRouter()
