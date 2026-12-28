@@ -82,6 +82,10 @@ use the resolved version's state cookbook and the same principle; do not claim f
   it is a separate boundary from the component bridge.
 - Decompose/Android navigation and saved-state integration belong in the application adapter.
   The machine library must not depend on a navigator or an Android lifecycle.
+  For other hosts, prefer scoped `projectState`/`combineStates` over a duplicate mutable
+  owner; keep transient events separate. Follow [optional host guidance](../../doc/guides/machine-mvi.md#optional-navigation-and-di-hosts)
+  for AppState, Voyager or Koin. Do not introduce a mandatory DI or alpha dependency;
+  require concrete consumer evidence before adding a bridge.
 - Definition IDs, versions and typed-state names participate in persistence. Evaluate version
   compatibility when renaming states, reordering transitions or changing executable rules.
 
