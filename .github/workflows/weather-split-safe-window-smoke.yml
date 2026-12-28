@@ -382,17 +382,46 @@ jobs:
           )
           read -r tx ty <<< "$point"
           xdotool mousemove "$tx" "$ty" click 1
-          xdotool key --clearmodifiers End
-          xdotool type --clearmodifiers ' // unsaved smoke fixture'
-          capture 06-unsaved-kotlin
-          grep -qi 'unsaved smoke fixture' "$work/screens/06-unsaved-kotlin.txt"
-          test "$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")" = "$checksum"
+          # Put the marker before the declaration, where it is visible in the narrow split.
+          # The earlier End+type capture showed the caret at 154:30 but no comment.
+          xdotool key --clearmodifiers Home Home
+          xdotool type --clearmodifiers --delay 100 '/* ACTRONUNSAVED */ '
+          edited=false
+          for i in {1..6}; do
+            sleep 1
+            capture 06-unsaved-kotlin
+            test "$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")" = "$checksum" ||
+              { echo 'The edit auto-saved; unsaved-buffer witness is invalid.'; exit 1; }
+            # Read only the editable source pane near the previously observed Retry row.
+            convert "$work/screens/06-unsaved-kotlin.png" -crop "$((gx-180))x48+170+$((ty-24))" +repage -resize 300% \
+              "$work/screens/06-unsaved-marker.png"
+            tesseract "$work/screens/06-unsaved-marker.png" stdout --psm 6 2>/dev/null > "$work/screens/06-unsaved-marker.txt"
+            if grep -Fqi 'ACTRONUNSAVED' "$work/screens/06-unsaved-marker.txt"; then edited=true; break; fi
+          done
+          $edited || { echo 'No visible unsaved source edit; stale navigation was not attempted.'; exit 1; }
+          caret_position() {
+            local name="$1"
+            convert "$work/screens/$name.png" -crop 1600x38+0+944 +repage -resize 250% "$work/screens/$name-caret.png"
+            tesseract "$work/screens/$name-caret.png" stdout --psm 11 >"$work/screens/$name-caret.txt" 2>/dev/null
+            python3 - "$work/screens/$name-caret.txt" <<'PY_POSITION'
+          import re,sys
+          text=open(sys.argv[1]).read()
+          positions=re.findall(r"(?m)^\s*(154)\s*:\s*([0-9]+)\s*$", text)
+          if len(positions) != 1:
+              sys.exit("Cannot identify the exact Retry caret position")
+          print(":".join(positions[0]))
+          PY_POSITION
+          }
+          before=$(caret_position 06-unsaved-kotlin)
+          test "$before" != '154:1'
           xdotool mousemove "$((gx+322))" "$((gy+135))" click --repeat 2 --delay 90 1
           sleep 1
           capture 07-stale-buffer
           grep -qi 'Kotlin text no longer matches the export' "$work/screens/07-stale-buffer.txt"
+          after=$(caret_position 07-stale-buffer)
+          test "$after" = "$before"
           test "$(sha256sum "$work/project/$ACTRON_SMOKE_SOURCE")" = "$checksum"
-          echo 'An unsaved edit blocked a stale jump; the source file on disk never changed.'
+          echo 'An unsaved edit blocked a stale jump; the caret and source file on disk never changed.'
           BASH
       - name: Upload ordinary Android Studio window evidence
         if: always()
