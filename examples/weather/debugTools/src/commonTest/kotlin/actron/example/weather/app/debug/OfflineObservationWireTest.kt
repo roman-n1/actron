@@ -9,24 +9,24 @@ import kotlin.test.assertIs
 class OfflineObservationWireTest {
     @Test
     fun negotiationAndReadOnlyDemandRemainExactlyByteCompatible() {
-        assertContentEquals(byteArrayOf(0, 0, 0, 1), OfflineObservationWire.encodeVersionRequest(OfflineObservationMode.Phase.version))
-        assertContentEquals(byteArrayOf(0, 0, 0, 2), OfflineObservationWire.encodeVersionRequest(OfflineObservationMode.Display.version))
+        assertContentEquals(byteArrayOf(0, 0, 0, 1), OfflineObservationControlWire.encodeVersionRequest(OfflineObservationMode.Phase.version))
+        assertContentEquals(byteArrayOf(0, 0, 0, 2), OfflineObservationControlWire.encodeVersionRequest(OfflineObservationMode.Display.version))
         // Incompatible versions are still decoded, so the owner can explicitly deny them.
-        assertEquals(258, OfflineObservationWire.decodeVersionRequest(byteArrayOf(0, 0, 1, 2)))
-        assertContentEquals(byteArrayOf(0), OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
-        assertContentEquals(byteArrayOf(1), OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Pending))
-        assertContentEquals(byteArrayOf(2), OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Attached))
-        assertEquals(OfflineViewerAdmissionSignal.Denied, OfflineObservationWire.decodeAdmission(byteArrayOf(0)))
-        assertEquals(OfflineViewerAdmissionSignal.Pending, OfflineObservationWire.decodeAdmission(byteArrayOf(1)))
-        assertEquals(OfflineViewerAdmissionSignal.Attached, OfflineObservationWire.decodeAdmission(byteArrayOf(2)))
-        assertContentEquals(byteArrayOf(1), OfflineObservationWire.encodeNext())
-        OfflineObservationWire.requireNext(byteArrayOf(1))
-        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.requireNext(byteArrayOf(2)) }
-        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.requireNext(byteArrayOf(1, 1)) }
-        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decodeAdmission(byteArrayOf(3)) }
-        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decodeAdmission(byteArrayOf(1, 0)) }
-        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decodeVersionRequest(byteArrayOf(0, 0, 1)) }
-        assertFailsWith<IllegalArgumentException> { OfflineObservationWire.decodeVersionRequest(byteArrayOf(0, 0, 0, 1, 0)) }
+        assertEquals(258, OfflineObservationControlWire.decodeVersionRequest(byteArrayOf(0, 0, 1, 2)))
+        assertContentEquals(byteArrayOf(0), OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
+        assertContentEquals(byteArrayOf(1), OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Pending))
+        assertContentEquals(byteArrayOf(2), OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Attached))
+        assertEquals(OfflineViewerAdmissionSignal.Denied, OfflineObservationControlWire.decodeAdmission(byteArrayOf(0)))
+        assertEquals(OfflineViewerAdmissionSignal.Pending, OfflineObservationControlWire.decodeAdmission(byteArrayOf(1)))
+        assertEquals(OfflineViewerAdmissionSignal.Attached, OfflineObservationControlWire.decodeAdmission(byteArrayOf(2)))
+        assertContentEquals(byteArrayOf(1), OfflineObservationControlWire.encodeNext())
+        OfflineObservationControlWire.requireNext(byteArrayOf(1))
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.requireNext(byteArrayOf(2)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.requireNext(byteArrayOf(1, 1)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeAdmission(byteArrayOf(3)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeAdmission(byteArrayOf(1, 0)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeVersionRequest(byteArrayOf(0, 0, 1)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeVersionRequest(byteArrayOf(0, 0, 0, 1, 0)) }
     }
 
     @Test

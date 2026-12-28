@@ -103,15 +103,15 @@ internal class ProtectedOfflineWeatherDemoPeer : AutoCloseable {
         socket.startHandshake()
         val outgoing = DataOutputStream(socket.outputStream)
         val incoming = DataInputStream(socket.inputStream)
-        outgoing.write(OfflineObservationWire.encodeVersionRequest(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION))
-        if (OfflineObservationWire.decodeAdmission(byteArrayOf(incoming.readByte())) != OfflineViewerAdmissionSignal.Pending) return
+        outgoing.write(OfflineObservationControlWire.encodeVersionRequest(OfflineWeatherViewerRouter.SUPPORTED_PROTOCOL_VERSION))
+        if (OfflineObservationControlWire.decodeAdmission(byteArrayOf(incoming.readByte())) != OfflineViewerAdmissionSignal.Pending) return
         mutableStatus.value = ProtectedDemoViewerStatus.AwaitingApproval
-        if (OfflineObservationWire.decodeAdmission(byteArrayOf(incoming.readByte())) != OfflineViewerAdmissionSignal.Attached) return
+        if (OfflineObservationControlWire.decodeAdmission(byteArrayOf(incoming.readByte())) != OfflineViewerAdmissionSignal.Attached) return
         socket.soTimeout = 5_000
         val view = OfflineWeatherObservationView()
         // The viewer deliberately pulls at its own rate, never from a Store commit callback.
         while (!stopSignal.isDone) {
-            outgoing.write(OfflineObservationWire.encodeNext())
+            outgoing.write(OfflineObservationControlWire.encodeNext())
             view.accept(ProtectedOfflineWeatherViewer.readObservation(incoming))
             if (view.status == OfflineObservationViewStatus.Disconnected) return
             mutableStatus.value = ProtectedDemoViewerStatus.Attached(view.status)

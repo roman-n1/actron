@@ -47,11 +47,11 @@ internal object ProtectedOfflineWeatherViewer {
             check(requireNotNull(tls.localCertificates).isNotEmpty())
             val input = DataInputStream(socket.inputStream)
             val output = DataOutputStream(socket.outputStream)
-            val versionRequest = ByteArray(OfflineObservationWire.VERSION_REQUEST_BYTES)
+            val versionRequest = ByteArray(OfflineObservationControlWire.VERSION_REQUEST_BYTES)
             input.readFully(versionRequest)
-            when (val admission = router.requestAttach(OfflineObservationWire.decodeVersionRequest(versionRequest))) {
+            when (val admission = router.requestAttach(OfflineObservationControlWire.decodeVersionRequest(versionRequest))) {
                 is OfflineViewerRequestResult.Pending -> servePending(admission.request, router, input, output, approve)
-                else -> output.write(OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
+                else -> output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
             }
         }
     }
@@ -64,14 +64,14 @@ internal object ProtectedOfflineWeatherViewer {
         approve: (OfflineViewerRequest) -> Boolean,
     ) {
         try {
-            output.write(OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Pending))
+            output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Pending))
             if (!approve(request)) {
-                output.write(OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
+                output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
                 return
             }
             when (val attached = router.allow(request)) {
                 is OfflineViewerAttachResult.Attached -> serveAttached(attached.key, router, input, output)
-                OfflineViewerAttachResult.Denied -> output.write(OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
+                OfflineViewerAttachResult.Denied -> output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
             }
         } finally {
             router.cancel(request)
@@ -85,7 +85,7 @@ internal object ProtectedOfflineWeatherViewer {
         output: DataOutputStream,
     ) {
         try {
-            output.write(OfflineObservationWire.encodeAdmission(OfflineViewerAdmissionSignal.Attached))
+            output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Attached))
             while (true) {
                 when (input.read()) {
                     -1 -> return
@@ -156,7 +156,7 @@ internal object ProtectedOfflineWeatherViewer {
         }
     }
 
-    const val NEXT = OfflineObservationWire.NEXT_CODE
-    const val PENDING = OfflineObservationWire.PENDING_CODE
-    const val ATTACHED = OfflineObservationWire.ATTACHED_CODE
+    const val NEXT = OfflineObservationControlWire.NEXT_CODE
+    const val PENDING = OfflineObservationControlWire.PENDING_CODE
+    const val ATTACHED = OfflineObservationControlWire.ATTACHED_CODE
 }
