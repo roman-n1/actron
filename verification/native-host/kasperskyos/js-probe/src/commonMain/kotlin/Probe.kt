@@ -23,7 +23,7 @@ sealed interface Input : Action {
     data object Report : Input
 }
 
-private data object Finished : Event
+internal data object Finished : Event
 
 fun main() {
     val machine =
@@ -50,4 +50,5 @@ fun main() {
         check(reported.effects.single().event == Finished)
         println("ACTRON KOS JS RUN ${run + 1} Idle -> Loading -> Done; invalid Finish ignored; Finished observed")
     }
+    launchAsyncProbe()
 }
