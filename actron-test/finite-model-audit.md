@@ -73,6 +73,39 @@ machine is your responsibility. The auditor does not inspect arbitrary guard bod
 run side effects, generate a reduced production machine, or prove that an incomplete
 abstraction represents the application.
 
+## Inspect the checkout fixture from a local CLI
+
+Select the checked-out, application-owned synthetic fixture (no MCP SDK, no
+model file decoder). It constructs all rows with the actual pure `Machine`
+and calls the same `auditFiniteModel` as the test API. It does not infer a
+closed behavioral model from an application recording or a structural graph.
+
+```sh
+./gradlew :behaviour-review:writeFiniteAuditClasspath --no-configuration-cache
+CP="$(cat verification/behaviour-review/build/finite-audit/classpath.txt)"
+java -cp "$CP" actron.review.FiniteAuditCli audit
+java -cp "$CP" actron.review.FiniteAuditCli compare loading1 loading2
+java -cp "$CP" actron.review.FiniteAuditCli compare done1 done2
+```
+
+The JVM entry emits exactly one JSON object. `audit` returns exit 0 with the
+finite alphabet, reachable/unreachable IDs, shortest paths and equivalence
+classes. `compare` returns 0 for equivalent, 1 for distinguished (the shortest
+input word and first differing observation kind), 2 for rejection. The fixture's
+`loading1` and `loading2` have the same visible configuration but are
+separated by `Found(1)`. `done1` and `done2` are equivalent under this explicitly
+effect-free contract. `outside-entry` is excluded from declared legal entries,
+not asserted unreachable in the real world. Only declared symbolic IDs are
+accepted; no paths, commands or raw payloads are interpreted. The JSON is a
+local reporting projection, not a new canonical Actron recording format.
+
+Run the independent real-process acceptance with
+`./gradlew :behaviour-review:verifyFiniteAuditCli --no-configuration-cache`.
+For your own application build the same finite table using the typed test-kit
+API above, not by accepting untrusted classpaths or executing artifact data.
+The checkout includes a narrow example of rendering the validated result;
+this is not a generic application CLI or a published API.
+
 ## From the counterexample to a design check
 
 1. Use [graph diagnostics](../actron-statechart/README.md#automatic-graph-diagnostics)
