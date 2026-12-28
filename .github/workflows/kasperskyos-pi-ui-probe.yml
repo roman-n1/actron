@@ -1,0 +1,46 @@
+name: KasperskyOS Pi UI Kotlin JS contract
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/kasperskyos-pi-ui-probe.yml'
+      - 'verification/native-host/kasperskyos/pi-ui-probe/**'
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin-js-ui:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-kasperskyos-pi-native-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify the actual Kotlin JS UI machine
+        shell: bash
+        run: |
+          set -euo pipefail
+          project=verification/native-host/kasperskyos/pi-ui-probe
+          ./gradlew -p "$project" jsProductionExecutableCompileSync --console=plain
+          output="$project/build/compileSync/js/main/productionExecutable/kotlin"
+          mapfile -d '' -t files < <(find "$output" -type f -name '*.js' -print0)
+          test "${#files[@]}" = 1
+          mkdir -p "$RUNNER_TEMP/actron-kos-pi-ui"
+          install -m644 "${files[0]}" "$RUNNER_TEMP/actron-kos-pi-ui/actron-ui.js"
+          node "$project/node-contract.cjs" "$RUNNER_TEMP/actron-kos-pi-ui/actron-ui.js" | tee "$RUNNER_TEMP/actron-kos-pi-ui/node-output.txt"
+          grep -Fx 'ACTRON KOS PI UI contract: transitions, reset, invalid input and independent sessions passed' "$RUNNER_TEMP/actron-kos-pi-ui/node-output.txt"
+          (cd "$RUNNER_TEMP/actron-kos-pi-ui" && sha256sum actron-ui.js > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: actron-kos-pi-ui
+          path: ${{ runner.temp }}/actron-kos-pi-ui/
+          if-no-files-found: error
