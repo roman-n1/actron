@@ -54,6 +54,7 @@ internal object OfflineObservationWire {
     private const val PHASE_BYTES = 10
     private const val DRAINED_BYTES = 9
     private const val DISPLAY_HEADER_BYTES = 13
+    const val MAX_ENCODED_DISPLAY_BYTES = MAX_DISPLAY_BYTES + DISPLAY_HEADER_BYTES
 
     fun headerSize(
         kind: Int,

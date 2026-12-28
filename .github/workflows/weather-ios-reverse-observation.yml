@@ -1,0 +1,33 @@
+name: Weather iOS reverse observation witness
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/weather-ios-reverse-observation.yml'
+      - 'examples/weather/debugTools/**'
+      - 'examples/weather/shared/**'
+      - 'actron-statechart/**'
+      - 'actron-timetravel/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  protected-ios-provider:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare disposable simulator witness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/actron-ios-observation"
+          "$RUNNER_TEMP/actron-ios-observation/bin/pip" install -r examples/weather/debugTools/iosObservationWitness/requirements.txt
+      - name: Verify the native simulator as an outbound logical provider
+        run: |
+          "$RUNNER_TEMP/actron-ios-observation/bin/python" examples/weather/debugTools/iosObservationWitness/run_ios_reverse_observation.py --repo "$GITHUB_WORKSPACE"
