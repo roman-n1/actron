@@ -10,8 +10,6 @@ from pathlib import Path
 import subprocess
 from typing import Any
 
-from mcp.types import ToolAnnotations
-
 SESSION = "selected-bug-artifact"
 MAX_REPORT = 512 * 1024
 MAX_ENTRIES = 512
@@ -22,7 +20,6 @@ DIFFERENCE_KINDS = {
     "counters", "transitions", "exited", "entered", "command_intent", "cancelled_scopes",
     "timer_scheduled_intent", "timer_cancelled_intent", "effect_intent", "unclassified",
 }
-READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 
 def require(condition):
@@ -244,23 +241,27 @@ class BugReader:
 
 def register_bug_tools(server, reader):
     """Attach the bug read-side to the same MCP stdio server as an observation source."""
-    @server.tool(annotations=READ_ONLY)
+    from mcp.types import ToolAnnotations
+
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
+    @server.tool(annotations=read_only)
     def actron_list_bug_sessions() -> dict[str, Any]:
         """List the explicitly selected closed typed or view-only artifact."""
         return reader.sessions()
 
-    @server.tool(annotations=READ_ONLY)
+    @server.tool(annotations=read_only)
     def actron_get_bug_step(session: str, position: int) -> dict[str, Any]:
         """Read a recorded typed step or display-only entry; the kind states its capability."""
         return reader.step(session, position)
 
-    @server.tool(annotations=READ_ONLY)
+    @server.tool(annotations=read_only)
     def actron_verify_bug_replay(session: str) -> dict[str, Any]:
         """Return actual startup checks of registered pure machines, not a correctness verdict."""
         return reader.verify(session)
 
     if reader.has_regression:
-        @server.tool(annotations=READ_ONLY)
+        @server.tool(annotations=read_only)
         def actron_get_bug_regression(session: str) -> dict[str, Any]:
             """Return source from the explicit application fixture oracle; never execute or write it."""
             return reader.regression(session)
