@@ -72,3 +72,41 @@ with restricted user networking. It requires the exact two emitted messages
 and the post-evaluation memory check. The host needs the SDK's normal build
 dependencies (including parted, fdisk and mke2fs). No SDK, generated KPA or
 compiled JS is checked into this repository.
+
+## Experimental asynchronous Store follow-up
+
+The pure-decision baseline above remains a separate control. This follow-up
+also compiles a real `MachineStore` using the pinned Kotlin/JS coroutines
+runtime. It observes normal startup, a declared delayed transition and one
+emitted Finished event. A separate machine closes before its deadline, waits
+past that original deadline and proves there is no Done or Finished and the
+entry coroutine has stopped.
+
+The async host adds only bounded, single-threaded `setTimeout`,
+`clearTimeout` and monotonic `performance.now` to QuickJS. Promise jobs are
+drained before the next timer; callbacks are released on cancellation or
+before invocation. The fixture checks the actual timer queue drains to zero
+and retains the earlier memory/interrupt limit. It does not expose
+filesystem, network or OS modules. Its queue and event loop are verification
+infrastructure, not a production scheduler or Actron API.
+
+The same branch-scoped workflow now checks all four Kotlin/JS markers before
+uploading the exact bundle. For this later artifact use the optional async
+mode, after verifying the CI artifact and its internal checksum as above:
+
+```sh
+bash run-kos-actron.sh /path/to/sdk /path/to/quickjs-2026-06-04 \
+  /path/to/verified/artifact /path/to/new/scratch --async
+```
+
+The previous pure-only artifact and default host remain unchanged and can
+still be tested separately. The async target pass was observed on December 24, 2026 on KOS CE
+2.0.0.179 QEMU ARM64. [Run 51549037827](https://github.com/roman-n1/actron/actions/runs/51549037827)
+at commit `6466739be37c818f2476f7fd8d37e4e115223291` produced an exact
+Kotlin/JS bundle with SHA-256
+`ec3dcae98026ff0eaee44da55a3d1cd8da2402398c0dc5e45cb7a4d712c92e6b`.
+All four Node markers passed. The same bytes then ran in the actual KOS
+ARM64 guest using the bounded host; all four markers, two canceled and six
+fired timers, zero active timers, and rejection of the oversized allocation
+were observed. This is asynchronous Store verification, not a native
+Kotlin/Native target, UI or production support.
