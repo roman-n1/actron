@@ -202,6 +202,16 @@ tasks.register<JavaExec>("verifyWeatherLiveMcpFixture") {
     args(python.get(), rootProject.file("tooling/actron-mcp/verify_live.py").absolutePath)
 }
 
+tasks.register<JavaExec>("verifyMetadataGroupMcpFixture") {
+    group = "verification"
+    description = "Run two non-Weather Stores and an independent MCP client on the local developer host"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.MetadataGroupMcpFixture")
+    val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
+    args(python.get(), rootProject.file("tooling/actron-mcp/verify_metadata_group.py").absolutePath)
+}
+
 tasks.register<JavaExec>("exportMcpCausalDecisionFixture") {
     group = "verification"
     description = "Export bounded causal metadata from an actual synthetic statechart decision sequence"
