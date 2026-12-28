@@ -16,6 +16,13 @@ internal enum class OfflineSearchPhase {
     Error,
 }
 
+/** Connection-control codes retain the original stream protocol. No value authorizes a remote command. */
+internal enum class OfflineViewerAdmissionSignal {
+    Denied,
+    Pending,
+    Attached,
+}
+
 /** A bounded read-only observation envelope. No transport, session, socket or platform types. */
 internal sealed interface OfflineObservationPacket {
     data class Phase(
@@ -184,23 +191,64 @@ internal object OfflineObservationWire {
         repeat(ORDINAL_BYTES) { index -> value = (value shl 8) or bytes[offset + index].unsigned().toLong() }
         return value
     }
-
-    private fun readInt(
-        bytes: ByteArray,
-        offset: Int,
-    ): Int {
-        var value = 0
-        repeat(4) { index -> value = (value shl 8) or bytes[offset + index].unsigned() }
-        return value
-    }
-
-    private fun writeInt(
-        bytes: ByteArray,
-        offset: Int,
-        value: Int,
-    ) {
-        repeat(4) { index -> bytes[offset + index] = (value ushr ((3 - index) * 8)).toByte() }
-    }
-
-    private fun Byte.unsigned(): Int = toInt() and 0xff
 }
+
+/** Admission and demand bytes are separate from observation envelope framing. */
+internal object OfflineObservationControlWire {
+    const val VERSION_REQUEST_BYTES = 4
+    const val NEXT_CODE = 1
+    const val DENIED_CODE = 0
+    const val PENDING_CODE = 1
+    const val ATTACHED_CODE = 2
+
+    fun encodeVersionRequest(version: Int): ByteArray = ByteArray(VERSION_REQUEST_BYTES).also { writeInt(it, 0, version) }
+
+    fun decodeVersionRequest(frame: ByteArray): Int {
+        require(frame.size == VERSION_REQUEST_BYTES) { "Invalid viewer version request" }
+        return readInt(frame, 0)
+    }
+
+    fun encodeAdmission(signal: OfflineViewerAdmissionSignal): ByteArray =
+        byteArrayOf(
+            when (signal) {
+                OfflineViewerAdmissionSignal.Denied -> DENIED_CODE
+                OfflineViewerAdmissionSignal.Pending -> PENDING_CODE
+                OfflineViewerAdmissionSignal.Attached -> ATTACHED_CODE
+            }.toByte(),
+        )
+
+    fun decodeAdmission(frame: ByteArray): OfflineViewerAdmissionSignal {
+        require(frame.size == 1) { "Invalid viewer admission response" }
+        return when (frame[0].unsigned()) {
+            DENIED_CODE -> OfflineViewerAdmissionSignal.Denied
+            PENDING_CODE -> OfflineViewerAdmissionSignal.Pending
+            ATTACHED_CODE -> OfflineViewerAdmissionSignal.Attached
+            else -> throw IllegalArgumentException("Invalid viewer admission response")
+        }
+    }
+
+    fun encodeNext(): ByteArray = byteArrayOf(NEXT_CODE.toByte())
+
+    fun requireNext(frame: ByteArray) {
+        require(frame.size == 1 && frame[0].unsigned() == NEXT_CODE) { "Invalid viewer demand" }
+    }
+}
+
+private fun readInt(
+    bytes: ByteArray,
+    offset: Int,
+): Int {
+    var value = 0
+    repeat(4) { index -> value = (value shl 8) or bytes[offset + index].unsigned() }
+    return value
+}
+
+private fun writeInt(
+    bytes: ByteArray,
+    offset: Int,
+    value: Int,
+) {
+    repeat(4) { index -> bytes[offset + index] = (value ushr ((3 - index) * 8)).toByte() }
+}
+
+private fun Byte.unsigned(): Int = toInt() and 0xff

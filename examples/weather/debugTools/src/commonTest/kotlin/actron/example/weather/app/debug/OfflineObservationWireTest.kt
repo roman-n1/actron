@@ -8,6 +8,28 @@ import kotlin.test.assertIs
 
 class OfflineObservationWireTest {
     @Test
+    fun negotiationAndReadOnlyDemandRemainExactlyByteCompatible() {
+        assertContentEquals(byteArrayOf(0, 0, 0, 1), OfflineObservationControlWire.encodeVersionRequest(OfflineObservationMode.Phase.version))
+        assertContentEquals(byteArrayOf(0, 0, 0, 2), OfflineObservationControlWire.encodeVersionRequest(OfflineObservationMode.Display.version))
+        // Incompatible versions are still decoded, so the owner can explicitly deny them.
+        assertEquals(258, OfflineObservationControlWire.decodeVersionRequest(byteArrayOf(0, 0, 1, 2)))
+        assertContentEquals(byteArrayOf(0), OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
+        assertContentEquals(byteArrayOf(1), OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Pending))
+        assertContentEquals(byteArrayOf(2), OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Attached))
+        assertEquals(OfflineViewerAdmissionSignal.Denied, OfflineObservationControlWire.decodeAdmission(byteArrayOf(0)))
+        assertEquals(OfflineViewerAdmissionSignal.Pending, OfflineObservationControlWire.decodeAdmission(byteArrayOf(1)))
+        assertEquals(OfflineViewerAdmissionSignal.Attached, OfflineObservationControlWire.decodeAdmission(byteArrayOf(2)))
+        assertContentEquals(byteArrayOf(1), OfflineObservationControlWire.encodeNext())
+        OfflineObservationControlWire.requireNext(byteArrayOf(1))
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.requireNext(byteArrayOf(2)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.requireNext(byteArrayOf(1, 1)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeAdmission(byteArrayOf(3)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeAdmission(byteArrayOf(1, 0)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeVersionRequest(byteArrayOf(0, 0, 1)) }
+        assertFailsWith<IllegalArgumentException> { OfflineObservationControlWire.decodeVersionRequest(byteArrayOf(0, 0, 0, 1, 0)) }
+    }
+
+    @Test
     fun phaseAndWatermarkRemainByteCompatibleAndExactBeyondJavaScriptIntegerRange() {
         val ordinal = 9_007_199_254_740_993L
         val phase = OfflineObservationPacket.Phase(ordinal, OfflineSearchPhase.Loading)
