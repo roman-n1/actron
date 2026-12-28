@@ -80,6 +80,7 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(project(":actron-test"))
     androidTestImplementation(libs.coroutines.core)
+    androidTestImplementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.11.0")
     androidTestImplementation(libs.androidx.test.espresso)
     androidTestImplementation("androidx.test:runner:1.7.0")
@@ -94,6 +95,7 @@ dependencies {
         implementation(libs.coroutines.core)
     }
     if (protectedOwnerDemo == "on") {
+        debugImplementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
         debugImplementation(libs.coroutines.core)
     }
     implementation(libs.compose.material3)

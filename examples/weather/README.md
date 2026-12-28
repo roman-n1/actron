@@ -197,5 +197,8 @@ watermark and close marker as bounded bytes. A stream adapter reads only a fixed
 before validating the declared payload length; a message-oriented transport can decode the
 same complete packet. The Weather display codec remains responsible for redaction. Tests
 cover identical bytes and adjacent ordinals beyond JavaScript's safe integer range, rejected
-length/version mismatches, and the actual redacted Weather payload. This is a shared codec
-contract, not a browser connection or a general public Inspector transport API.
+length/version mismatches, and the actual redacted Weather payload. The same fixture also
+shares admission/version and read-only demand bytes, bounded observation delivery, reconnect
+and explicit gap handling across targets. The current TLS adapter retains transport
+authentication and local consent. These are shared fixture contracts, not a browser
+connection or a general public Inspector transport API.

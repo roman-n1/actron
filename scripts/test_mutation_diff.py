@@ -146,13 +146,18 @@ class MutationDiffTest(unittest.TestCase):
     def test_shared_observation_wire_fixture_is_reported_as_unmeasured(self):
         module = "examples/weather/debugTools"
         prefix = module + "/src/"
-        suffix = "/kotlin/actron/example/weather/app/debug/OfflineObservationWire.kt"
-        path = prefix + "observationWire" + suffix
-        self.assertEqual((module, "verification-only (test and opt-in debug fixture)"),
-                         mutation_diff.classify(path))
-        self.assertEqual((module, "jvm"), mutation_diff.classify(prefix + "commonMain" + suffix))
+        names = ("OfflineObservationWire.kt", "OfflineWeatherObservationPipe.kt",
+                 "OfflineWeatherObservationView.kt", "OfflineWeatherViewerRouter.kt")
+        paths = []
+        for name in names:
+            suffix = "/kotlin/actron/example/weather/app/debug/" + name
+            path = prefix + "observationWire" + suffix
+            paths.append(path)
+            self.assertEqual((module, "verification-only (test and opt-in debug fixture)"),
+                             mutation_diff.classify(path))
+            self.assertEqual((module, "jvm"), mutation_diff.classify(prefix + "commonMain" + suffix))
         with self.assertRaises(ValueError):
-            mutation_diff.classify(path.replace("OfflineObservationWire.kt", "Unknown.kt"))
+            mutation_diff.classify(paths[0].replace(names[0], "Unknown.kt"))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             def git(*args):
@@ -162,14 +167,16 @@ class MutationDiffTest(unittest.TestCase):
             git("config", "user.name", "test")
             git("commit", "--allow-empty", "-qm", "base")
             base = git("rev-parse", "HEAD")
-            fixture = root / path
-            fixture.parent.mkdir(parents=True)
-            fixture.write_text("package actron.example.weather.app.debug\n")
+            for path in paths:
+                fixture = root / path
+                fixture.parent.mkdir(parents=True, exist_ok=True)
+                fixture.write_text("package actron.example.weather.app.debug\n")
             git("add", ".")
             git("commit", "-qm", "fixture")
             planned, unmeasured = mutation_diff.plan(root, base, "HEAD")
             self.assertEqual({}, dict(planned))
-            self.assertEqual([(path, "verification-only (test and opt-in debug fixture)")], unmeasured)
+            self.assertEqual([(path, "verification-only (test and opt-in debug fixture)")
+                              for path in sorted(paths)], unmeasured)
 
     def test_unknown_source_set_in_measured_module_fails(self):
         with self.assertRaises(ValueError):

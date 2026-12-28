@@ -1,6 +1,8 @@
 package actron.example.weather.app.debug
 
 import actron.example.weather.feature.cities.presentation.CitySearchState
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 internal sealed interface OfflineObservationPayload {
     val phase: OfflineSearchPhase
@@ -58,46 +60,47 @@ internal class OfflineWeatherObservationPipe(
         require(delivery != OfflineObservationDelivery.LatestSnapshot || capacity == 1)
     }
 
+    private val lock = SynchronizedObject()
     private val pending = ArrayDeque<OfflineSearchObservation>()
     private var count = 0L
     private var dropped = 0L
     private var closed = false
 
-    @get:Synchronized
-    val droppedCount: Long get() = dropped
+    val droppedCount: Long get() = synchronized(lock) { dropped }
 
     /** This critical section never waits for space, calls the viewer or performs I/O. */
     fun observe(state: CitySearchState) = offerPhase(state.offlinePhase())
 
     fun offerPhase(phase: OfflineSearchPhase) = offer(OfflineObservationPayload.PhaseOnly(phase))
 
-    @Synchronized
-    fun offer(payload: OfflineObservationPayload) {
-        if (closed) return
-        val ordinal = ++count
-        if (pending.size == capacity) {
-            dropped++
-            when (delivery) {
-                OfflineObservationDelivery.Ordered -> return
-                OfflineObservationDelivery.LatestSnapshot -> pending.removeFirst()
+    fun offer(payload: OfflineObservationPayload) =
+        synchronized(lock) {
+            if (closed) return@synchronized
+            val ordinal = ++count
+            if (pending.size == capacity) {
+                dropped++
+                when (delivery) {
+                    OfflineObservationDelivery.Ordered -> return@synchronized
+                    OfflineObservationDelivery.LatestSnapshot -> pending.removeFirst()
+                }
+            }
+            pending.addLast(OfflineSearchObservation(ordinal, payload))
+        }
+
+    fun poll(): OfflineObservationPoll =
+        synchronized(lock) {
+            when {
+                closed -> OfflineObservationPoll.Closed
+                pending.isEmpty() -> OfflineObservationPoll.Drained(count)
+                else -> OfflineObservationPoll.Ready(pending.removeFirst())
             }
         }
-        pending.addLast(OfflineSearchObservation(ordinal, payload))
-    }
 
-    @Synchronized
-    fun poll(): OfflineObservationPoll =
-        when {
-            closed -> OfflineObservationPoll.Closed
-            pending.isEmpty() -> OfflineObservationPoll.Drained(count)
-            else -> OfflineObservationPoll.Ready(pending.removeFirst())
+    override fun close() =
+        synchronized(lock) {
+            closed = true
+            pending.clear()
         }
-
-    @Synchronized
-    override fun close() {
-        closed = true
-        pending.clear()
-    }
 }
 
 internal fun CitySearchState.offlinePhase(): OfflineSearchPhase =

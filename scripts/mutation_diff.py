@@ -66,11 +66,15 @@ def classify(path):
     source_set = parts[i + 1]
     if "test" in source_set.lower():
         return None, None
-    # This shared codec is compiled into commonTest and copied only into the explicit
-    # Android protected-owner demo/test fixture, never into compileKotlinJvm output.
-    # Report the exact source as unmeasured rather than pretending PIT saw its bytecode.
-    if path == ("examples/weather/debugTools/src/observationWire/kotlin/"
-                "actron/example/weather/app/debug/OfflineObservationWire.kt"):
+    # Shared observation fixtures are commonTest and opt-in Android demo/test
+    # sources, never compileKotlinJvm output. Do not claim PIT coverage for them.
+    if path in {
+        "examples/weather/debugTools/src/observationWire/kotlin/actron/example/weather/app/debug/"
+        + name for name in (
+            "OfflineObservationWire.kt", "OfflineWeatherObservationPipe.kt",
+            "OfflineWeatherObservationView.kt", "OfflineWeatherViewerRouter.kt",
+        )
+    }:
         return module, "verification-only (test and opt-in debug fixture)"
     if module not in JVM_MODULES:
         return module, "outside JVM gate (no registered owning JVM test task)"
