@@ -1,4 +1,4 @@
-package actron.example.weather.app.debug
+package actron.developer.inspector
 
 /**
  * One finite, owner-provided set of already-authorized reads. It neither requests

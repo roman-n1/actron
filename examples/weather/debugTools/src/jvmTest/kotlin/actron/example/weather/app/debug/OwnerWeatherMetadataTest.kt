@@ -1,5 +1,6 @@
 package actron.example.weather.app.debug
 
+import actron.developer.inspector.InspectorMetadataRead
 import actron.example.weather.feature.cities.presentation.CitySearchState
 import kotlin.test.Test
 import kotlin.test.assertEquals

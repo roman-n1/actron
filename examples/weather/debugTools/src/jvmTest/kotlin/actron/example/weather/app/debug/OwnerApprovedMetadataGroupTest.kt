@@ -1,5 +1,8 @@
 package actron.example.weather.app.debug
 
+import actron.developer.inspector.InspectorMetadataDefinition
+import actron.developer.inspector.InspectorMetadataRead
+import actron.developer.inspector.OwnerApprovedMetadataGroup
 import actron.statechart.machine.MachineStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
