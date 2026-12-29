@@ -4,6 +4,7 @@ import actron.core.Action
 import actron.core.Event
 import actron.observability.StoreInstanceId
 import actron.observability.file.Framing
+import actron.observability.file.InMemorySegmentStorage
 import actron.observability.file.SegmentMark
 import actron.statechart.ActionMatcher
 import actron.statechart.AtomicState
@@ -13,6 +14,7 @@ import actron.statechart.StateId
 import actron.statechart.Transition
 import actron.statechart.machine.DefinitionId
 import actron.statechart.machine.DefinitionVersion
+import actron.statechart.machine.IgnoreReason
 import actron.statechart.machine.Machine
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineTime
@@ -23,8 +25,12 @@ import actron.timetravel.RecordingCodec
 import actron.timetravel.carriedPast
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -161,6 +167,33 @@ class RecordingFileFormatTest {
             assertEquals(steps.take(decoded.steps.size), decoded.steps, "flip at $offset")
             assertTrue(decoded.ending.withIssue {} || decoded.steps.size == steps.size, "flip at $offset went unnoticed")
         }
+    }
+
+    @Test
+    fun contradictoryOutcomesWithValidFramingStopAtTheDamagedStep() {
+        val steps = steps(2)
+        val name = RecordingFileFormat.segmentName(store, 0)
+        val prefix = segment(steps.take(1), finished = false)
+        val committed = Json.parseToJsonElement(codec.encodeStep(steps[1])).jsonObject
+        val ignoredWire = codec.encodeStep(RecordedStep.Ignored(steps[1].input, IgnoreReason.NoTransition))
+        val ignored = Json.parseToJsonElement(ignoredWire).jsonObject
+        val ambiguous = JsonObject(committed + ignored).toString()
+        val bytes = prefix + RecordingFileFormat.stepFrame(ambiguous) + RecordingFileFormat.stepFrame(codec.encodeStep(steps[2])) + Framing.END
+        val mark = SegmentMark.Corrupt(name, prefix.size, 1, "step 1: a step cannot have multiple outcomes (at step)")
+
+        val decoded = assertIs<DecodedRecordingSegment.Readable<Ctx, Act, NoCommand, Ev>>(RecordingFileFormat.decodeSegment(name, bytes, codec))
+        assertEquals(steps.take(1), decoded.steps)
+        assertEquals(mark, decoded.mark)
+        assertFalse(decoded.finished)
+
+        val storage = InMemorySegmentStorage()
+        storage.append(name).use { it.write(bytes) }
+        val file = assertIs<RecordingFileContents.Readable<Ctx, Act, NoCommand, Ev>>(RecordingFiles(storage).read(store, codec))
+        assertEquals(steps.take(1), file.recording.steps)
+        assertEquals(decoded.start, file.recording.start)
+        assertEquals(0, file.firstStep)
+        assertEquals(listOf(RecordingFileMark.Damaged(mark)), file.marks)
+        assertFalse(file.isComplete)
     }
 
     @Test
