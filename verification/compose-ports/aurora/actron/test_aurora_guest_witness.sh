@@ -195,6 +195,18 @@ test ! -e "$work" || fail "failed stop prevented owned work cleanup"
 echo 'PASS: failed stop commands recorded separately while bounded cleanup preserves primary result'
 
 setup_case
+started=1
+id=''
+printf 'valid\n' > "$FAKE_PLAN"
+(
+    trap 'finish_witness "$?"' EXIT
+    exit 0
+)
+if grep -Fq 'cleanup-app-stop' "$out/phase-status.tsv"; then fail "boot-only cleanup attempted app stop"; fi
+grep -Fxq 'cleanup_exit=0' "$out/final-status.txt" || fail "boot-only cleanup failed"
+echo 'PASS: shared cleanup for boot-only fixture does not invoke application stop'
+
+setup_case
 sleep 30 &
 app_pid=$!
 tracked="$app_pid"

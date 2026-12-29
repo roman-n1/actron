@@ -281,7 +281,9 @@ finish_witness() {
     # Keep the original result visible before any cleanup can fail.
     printf 'phase=%s\nexit=%s\n' "$primary_phase" "$primary_rc" > "$out/primary-result.txt"
     if [[ -n "$adt" && "$started" == 1 ]]; then
-        run_capture cleanup-app-stop 20 16384 "$adt" device app -d "$name" stop "$id" || cleanup_rc=1
+        if [[ -n "$id" ]]; then
+            run_capture cleanup-app-stop 20 16384 "$adt" device app -d "$name" stop "$id" || cleanup_rc=1
+        fi
         run_capture cleanup-emulator-stop 45 16384 "$adt" emulator stop -d "$name" || cleanup_rc=1
         # A failed stop never masks a primary failure. Still reap all owned
         # resources, and do not silently turn a failed cleanup into green.
