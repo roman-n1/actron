@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Boot-only experiment. No RPM, no guest application, no authentication bypass.
 set -euo pipefail
+diagnostic_mode="${ACTRON_DIAGNOSTIC_MODE:-boot}"
+[[ "$diagnostic_mode" == boot || "$diagnostic_mode" == adt-connect ]]
 archive="${1:?absolute official archive path}"
 out="${2:?absolute new evidence path}"
 [[ "$archive" == /* && "$out" == /* ]]
@@ -78,6 +80,25 @@ capture_display() {
     fi
 }
 
+trace_adt_connect() {
+    # Compare one untraced and one traced invocation of the same official
+    # registered-device command. Only trace our child, never attach to a PID.
+    local raw="$work/capture/adt-connect" baseline_rc=0 trace_rc=0
+    : > "$raw.trace" || return 70
+    timeout -k 2 12 "$adt" device exec -d "$name" -- uname -m < /dev/null > "$raw.baseline.stdout" 2> "$raw.baseline.stderr" || baseline_rc=$?
+    python3 "$here/connect_trace.py" "$raw.trace" "$raw.baseline.stderr" "$raw.baseline.stdout" "$baseline_rc" --baseline > "$out/adt-connect-baseline.json" || return 70
+    if ! command -v strace >/dev/null; then
+        python3 "$here/connect_trace.py" "$raw.trace" "$raw.baseline.stderr" "$raw.baseline.stdout" 127 --unavailable > "$out/adt-connect-report.json" || return 70
+        return 1
+    fi
+    # Only connect addresses/status are traced; no read/write/send buffers,
+    # environment, key traversal, host trust overrides, or direct SSH.
+    timeout -k 2 15 strace -f -qq -e trace=connect -o "$raw.trace" "$adt" device exec -d "$name" -- uname -m < /dev/null > "$raw.stdout" 2> "$raw.stderr" || trace_rc=$?
+    python3 "$here/connect_trace.py" "$raw.trace" "$raw.stderr" "$raw.stdout" "$trace_rc" > "$out/adt-connect-report.json" || return 70
+    # Denied/partial trace is not proof of no connection. No retry or bypass.
+    python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["capture"] == "complete" else 1)' "$out/adt-connect-report.json"
+}
+
 # Vendor status is diagnostic only; not a guest readiness oracle.
 phase=boot-probe
 capture_display initial
@@ -115,6 +136,16 @@ while (( SECONDS < deadline )); do
     forced_tty=not-probed
     # Compare both documented ADT modes only after independent SSH readiness.
     if [[ "$ipv4" == ssh-banner || "$ipv6" == ssh-banner ]]; then
+        if [[ "$diagnostic_mode" == adt-connect ]]; then
+            # Report witness precondition before the distinct, bounded trace.
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$attempt" "$qemu_alive" "$owned" "$ipv4" "$ipv6" 'trace-only' 'not-probed' >> "$out/boot-classification.tsv"
+            phase=adt-connect-diagnosis
+            printf 'boot=unverified\napp_execution=not-tested\n' > "$out/boot-result.txt"
+            trace_rc=0
+            trace_adt_connect || trace_rc=$?
+            capture_display final
+            exit "$trace_rc"
+        fi
         run_capture "$label-device-status" 8 4096 "$adt" device status -d "$name" || true
         for mode in ordinary forced-tty; do
             args=(-d "$name")

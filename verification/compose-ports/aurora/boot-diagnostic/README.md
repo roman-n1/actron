@@ -43,3 +43,36 @@ A successful boot diagnostic is **not** an Actron platform support claim, and
 it does not satisfy the existing full RPM/UI witness. Linux-only owned process
 checks and actual guest execution need the hosted runner; local unit tests
 exercise controlled loopback and identity-classification outcomes only.
+
+## Optional registered ADT connect-path diagnosis
+
+The second hosted boot-only diagnostic established an owned QEMU listener and
+SSH greeting on IPv4 in 35/35 probes, IPv6 refusal, and empty successful ADT
+ordinary/forced-TTY commands. `localhost` resolved IPv6 first; that alone does
+not prove which address ADT actually attempted. The separate
+`codex/actron-aurora-x64-adt-connect-diagnostic` branch workflow uses the same
+archive, KVM, isolated loopback namespace, vendor registration, key/host trust,
+and cleanup. No RPM, external listener, host configuration edit or direct SSH.
+
+Only after an owned QEMU forwarder returns an SSH greeting, it runs one ordinary
+registered-device `uname -m` as a baseline and the same command once as a child
+of `strace -f -qq -e trace=connect`. It never attaches to a running process and
+traces no command buffers or reads. Raw trace and command streams remain in
+disposable work, excluded from public artifacts. A finite parser publishes fixed
+counts only: loopback IPv4/IPv6 target connects, refused, in-progress (not a
+successful asynchronous connection), other error, other-address attempts, and other-port attempts (without publishing
+port numbers). An undecodable IP connect makes the trace incomplete, including
+when its port is not 2223.
+It does not publish PIDs, addresses outside the fixed endpoints, raw trace,
+private data or arbitrary stdout/stderr. Denied, truncated, interrupted or
+unrecognized trace cannot establish that no target was attempted.
+
+This workflow may succeed when the *diagnostic capture* is complete, including
+when it establishes no target connect. Its `boot-result.txt` always says
+`boot=unverified` and `app_execution=not-tested`; it cannot replace either the
+boot-only identity gate or the full RPM/UI witness. If tracing is denied, stop;
+no retry, broader permissions or alternative authentication. A later private
+IPv4-only resolver comparison is warranted only if actual trace evidence shows
+that ADT exclusively attempts the refused IPv6 route, with no IPv4, other-address
+or other-port attempts; it is not part of this
+change.
