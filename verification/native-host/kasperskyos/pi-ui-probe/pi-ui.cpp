@@ -132,6 +132,7 @@ try {
             throw std::runtime_error(std::string("SDL update: ") + SDL_GetError());
         SDL_Delay(16);
     }
+    if (actron_pi_ui_shutdown(machine.get()) != 0) throw std::runtime_error("Actron store close failed");
     return EXIT_SUCCESS;
 } catch (const std::exception &error) {
     std::cerr << "Actron Pi UI: " << error.what() << '\n';
