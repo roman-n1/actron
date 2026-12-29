@@ -155,6 +155,11 @@ Start with these checks:
 - A succeeds, B fails → Retry targets B only. A stale completion from a
   previous attempt must not alter the new one.
 
+The [executable forwarding scenario](../../actron-statechart/src/commonTest/kotlin/actron/statechart/machine/PagedForwardingCookbookTest.kt) exercises a real
+MachineStore with a synthetic page source, captured recipients and message IDs,
+duplicate Send, partial retry and late responses. No Pager is stored in the
+machine. It verifies the business rules, not Android Paging behavior.
+
 Neither Paging nor any other Android dependency is required by these machine
 tests. For a live Actron example of matching an asynchronous result to the
 current input, see [City Search's revision guard](../../examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt#L137).

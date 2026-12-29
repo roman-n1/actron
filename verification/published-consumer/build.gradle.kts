@@ -1,5 +1,6 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import java.security.MessageDigest
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform") apply false
@@ -49,6 +50,37 @@ tasks.register("verifyPublishedGraphs") {
         check(production == productionNames) { "Published production graph: $production; expected $productionNames" }
         val tooling = modules(":tooling")
         check(tooling + production == allNames) { "Some published modules are unconsumed: ${allNames - tooling - production}" }
+        if (target == "jvm") {
+            val runtime = project(":app").configurations.getByName("jvmRuntimeClasspath")
+            val components =
+                runtime.incoming.resolutionResult.allComponents
+                    .map { it.id }
+            check(components.none { it is ProjectComponentIdentifier && it.projectPath != ":app" }) { "Source substitution in app JVM runtime" }
+            val external = components.filterIsInstance<ModuleComponentIdentifier>()
+            check(external.none { it.group == "io.github.koma-kt" || it.module.startsWith("koma-") })
+            check(external.none { it.group == "co.touchlab" && it.module.startsWith("kermit") })
+            val resolved =
+                runtime.incoming.artifacts.artifacts.filter { artifact ->
+                    val id = artifact.id.componentIdentifier
+                    id is ModuleComponentIdentifier && id.group == forkGroup
+                }
+            val ids = resolved.map { it.id.componentIdentifier as ModuleComponentIdentifier }
+            val expected = productionNames.map { "$it-jvm" }.toSet()
+            check(ids.map { it.module }.toSet() == expected && ids.size == expected.size) {
+                "Published production JVM runtime artifacts: $ids; expected $expected"
+            }
+            val stagedRepository = providers.gradleProperty("consumer.repository").get()
+            for (artifact in resolved) {
+                val id = artifact.id.componentIdentifier as ModuleComponentIdentifier
+                check(id.version == forkVersion) { "Unexpected runtime artifact: $id" }
+                val path = "${forkGroup.replace('.', '/')}/${id.module}/${id.version}/${id.module}-${id.version}.jar"
+                val staged = file("$stagedRepository/$path")
+                val jar = artifact.file
+                check(staged.isFile && jar.readBytes().contentEquals(staged.readBytes())) { "Resolved runtime bytes differ from staging: $id" }
+                val digest = MessageDigest.getInstance("SHA-256").digest(jar.readBytes()).joinToString("") { "%02x".format(it) }
+                logger.lifecycle("Published JVM production runtime $id sha256=$digest")
+            }
+        }
         logger.lifecycle("Published $target graphs verified: production=$production; tooling=$tooling")
     }
 }
