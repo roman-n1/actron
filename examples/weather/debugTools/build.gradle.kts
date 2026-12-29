@@ -83,6 +83,7 @@ kotlin {
         }
         named("jvmTest") {
             kotlin.srcDir("src/observationDemoJvmTest/kotlin")
+            kotlin.srcDir(rootProject.file("verification/developer-replay/src/inspectorBridgeTest/kotlin"))
         }
         if (iosLiveObservationWitness.get()) {
             named("iosSimulatorArm64Test") {

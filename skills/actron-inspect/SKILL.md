@@ -63,7 +63,10 @@ carry the full instance identity and decimal cursor unchanged. No MCP tool can d
 application actions or reconnect after closure.
 The typed host attachment consumes only an already-approved Inspector read
 capability and exact definition vocabulary; do not make a new MCP listener or
-consent path for an app. This remains a developer fixture, not a published API.
+consent path for an app. This remains a developer fixture, not a published API. The separate local JVM
+consumer witness registers two instances in its composition root and requires
+fresh local owner consent per session; the private Unix socket is not an
+authenticated network connection. See the [verification command and limits](../../tooling/actron-mcp/README.md#separate-jvm-consumer-witness-local-developer-verification-only).
 For the separate closed causal-decision fixture, use `actron_get_decisions`
 and `actron_explain_decision` rather than guessing from committed displays:
 distinguish stale command identity from a guard-rejected matching transition;

@@ -2,6 +2,10 @@ package actron.example.weather.app.debug
 
 import actron.core.Action
 import actron.core.InputAttribution
+import actron.developer.inspector.InspectorMetadataDefinition
+import actron.developer.inspector.InspectorMetadataFrame
+import actron.developer.inspector.InspectorMetadataPoll
+import actron.developer.inspector.OwnerApprovedMetadataAttachment
 import actron.statechart.StateId
 import actron.statechart.machine.Decision
 import actron.statechart.machine.DecisionObserver

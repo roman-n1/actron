@@ -313,3 +313,58 @@ mutations (unapproved node, revived ID, decreasing watermark, wrong instance
 route) failed the corresponding tests in isolated copies; the original suite
 was green. This is selected manual mutation evidence, not JVM PIT coverage.
 No pre-implementation RED or fresh independent review was run.
+
+### Separate JVM consumer witness (local developer verification only)
+
+The local console consumer in `verification/developer-replay/src/jvmTest` has
+no Weather dependency. Its composition root creates two concrete Stores from
+one application-owned definition; both contain a private domain value that is
+never serialized into the read wire. The shared `inspectorBridgeTest` sources
+are compiled into developer test classpaths only, including the previous
+Weather fixture: one group, vocabulary encoder, window and private Unix socket
+implementation, rather than a second reader or consent service.
+
+```sh
+./gradlew :developer-replay:jvmTest --tests '*LocalInspectorConsumerTest' \
+  --tests '*PrivateMcpReadBridgeTest' :developer-replay:verifyLocalInspectorConsumer \
+  -PactronWeatherMcpPython=/absolute/path/to/venv/bin/python
+```
+
+The app starts before any reader. The test owner, using separate local stdin,
+opens a private session, denies it, then opens a new one and grants it. The
+observer is disabled before grant or after release; granting a fresh session
+seeds the current structural configuration, not old history. The app's
+sequential owner commands await actual committed observations before advancing.
+The independent SDK verifier checks distinct identities, no read before grant,
+explicit skipped intervals, no private label on the raw bounded wire, no write
+tool, one-instance revocation while both Stores continue, closing a socket and
+fresh consent with no old trace. The verifier also requires that the ordinary
+JVM JAR contains no Inspector consumer/bridge classes. The Unix directory is
+private to the local OS account; it is **not** per-peer authentication or a
+network authorization mechanism. This test is intentionally not an Android,
+iOS, browser, device-to-device, or published production integration. P0 still
+requires the actual protected Inspector transport and supported app onboarding.
+
+Cloud verification, 2026-12-28: the exact pinned Kotlin compiler compiled the
+Actron sources and then the separate consumer against the resulting binary.
+Six focused JVM tests (new consumer lifecycle, existing group and window)
+passed, and the 25 existing Python SDK tests passed. Two manual Kotlin source
+mutations (incorrect ordinal increment, missing release) failed the expected
+assertions. The normal Gradle wrapper could not fetch its distribution in this
+cloud environment; the standalone compiler was used instead. The full separate
+process/socket SDK verifier could not run here: the host denied Unix socket
+creation even when the original test was authorized. The required hosted JVM
+job must run the full verifier before this witness is accepted. No fresh
+independent review, pre-implementation RED, or JVM PIT result is claimed.
+
+The shared private reader refuses a complete snapshot larger than its 64 KiB wire
+budget without writing partial bytes or terminating the listener. A later valid
+read can still succeed, and a snapshot exactly at the limit is delivered in full.
+This remains transport-local refusal, not a claim that arbitrary legal metadata
+groups always fit the bounded wire.
+
+Mac regression: the old implementation refused 65,537 bytes but terminated
+the worker, so the next valid read timed out. Both boundary tests passed after
+the fix. Removing the cap delivered all 65,537 forbidden bytes; replacing
+`<=` with `<` discarded a valid 65,536-byte snapshot. Both selected manual
+mutations failed the corresponding tests; this is not a JVM PIT result.
