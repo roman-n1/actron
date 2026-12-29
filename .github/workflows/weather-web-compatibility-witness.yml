@@ -18,6 +18,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
+      - name: Verify the pinned Safari Skiko workaround contract
+        run: node --test examples/weather/webApp/verification/safari-skiko-glue.test.cjs
       - name: Build the real compatibility distribution
         run: ./gradlew :weather:webApp:composeCompatibilityBrowserDistribution --console=plain --no-parallel --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g
       - name: Test Retry on desktop and a mobile viewport in Chromium
