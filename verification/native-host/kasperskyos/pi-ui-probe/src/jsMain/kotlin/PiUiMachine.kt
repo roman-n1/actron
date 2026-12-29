@@ -78,7 +78,13 @@ private data object Finished : Event
 // Real asynchronous Store, owned by a single native screen and its event loop.
 @OptIn(ExperimentalJsExport::class)
 @JsExport
-class ActronPiAsyncSession {
+class ActronPiAsyncSession(
+    deadlineMs: Int,
+) {
+    init {
+        require(deadlineMs in 1..30_000)
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var events = 0
     private var entries = 0
@@ -98,7 +104,7 @@ class ActronPiAsyncSession {
                         stopped++
                     }
                 }
-                after(2_000.milliseconds) { target { Phase.Done } }
+                after(deadlineMs.milliseconds) { target { Phase.Done } }
                 on<Input.Finish> { target { Phase.Done } }
                 on<Input.Reset> { target { Phase.Idle } }
             }
@@ -131,6 +137,8 @@ class ActronPiAsyncSession {
 
     fun activeEntries(): Int = entries - stopped
 
+    fun startedEntries(): Int = entries
+
     fun close(): Int {
         if (!closing) {
             closing = true
@@ -158,5 +166,5 @@ class ActronPiAsyncSession {
 // Fixed JS bridge entry point for QuickJS; each native screen owns its session.
 fun main() {
     js("globalThis").actronPiUiCreate = { ActronPiUiSession() }
-    js("globalThis").actronPiAsyncCreate = { ActronPiAsyncSession() }
+    js("globalThis").actronPiAsyncCreate = { deadlineMs: Int -> ActronPiAsyncSession(deadlineMs) }
 }

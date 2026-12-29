@@ -48,23 +48,37 @@ bash run-kos-ui-contract.sh /path/to/qemu-sdk /path/to/quickjs-2026-06-04 \
 ## Headless asynchronous Store receipt (2026-12-29)
 
 The repository's Kotlin/JS executable from main `301036165bf9495da6950d0d7a12795405403b3a`
-plus this fixture change produced a verified single JS artifact with SHA-256
+plus the initial fixture produced exact JS SHA-256
 `4bd6e751915905b56a5621bc98a7b5e7afaea8b5a1eec0e8f15aec8c903533f3`.
-The original pure decision contract, actual asynchronous Node contract, and
-strict Linux C contract against the same bytes passed. A first 350 ms fixture
-was too short to reliably observe intermediate Loading in software emulation;
-its diagnostic rerun exited 0 but stdout did not provide the required markers.
-The final fixture retains a real, measured 2,000 ms deadline and cancellation
-checks beyond that deadline; it emits explicit stderr markers and requires
-normal process exit 0. No timer is simulated or skipped.
+Node and strict Linux C/QuickJS passed, and the actual official CE 2.0.0.179
+QEMU ARM64 guest emitted all three markers and exited normally (serial
+SHA-256 `98d678fa70bd4adab98de77d51a9afda95cccc667df787bc3c8ad21838b6dbc8`).
+The independently built hosted artifact compiled the same source with nine
+interface-metadata array order differences; its repeated guest run exposed
+an observation race: software emulation was slow enough for the short 2 s
+Loading deadline to elapse before the C polling observed the active entry.
+The real timer and Reset scenarios passed; the early-close scenario failed,
+so that run is not counted as a pass.
 
-The same final artifact was compiled into a KPA using the verified official
-KasperskyOS CE 2.0.0.179 QEMU ARM64 SDK and the ported QuickJS allocator.
-The actual guest installed and ran the test package. The serial log contained
-all three expected markers exactly once and the execution manager reported
-normal exit code 0. Serial SHA-256:
-`98d678fa70bd4adab98de77d51a9afda95cccc667df787bc3c8ad21838b6dbc8`.
-This proves the C/Store bridge, real timer, one event, reset and close cleanup,
+The revised **success** test proves one actual Loading entry, one event and
+zero live entries after a real 2 s deadline. It does not confuse a missed
+intermediate polling snapshot with a missing machine transition. The
+**cancellation** test opens a separate Store with a real 15 s deadline,
+observes Loading and the active entry before Reset/close, then waits beyond
+that deadline to assert no late transition/effect and zero owned timers.
+The normal native view still uses 2 s. The test-specific longer deadline
+reduces emulator scheduling sensitivity without removing assertions or using
+virtual time. Native application exit 0 and all three stderr markers are
+required; the guest boot allowance is bounded separately at 600 s.
+
+The exact revised artifact SHA-256
+`9d252f24f896253f32545d0e02b1f0830e806bd0b1c55613b74d3f37bbfe5ca4`
+passed both Node contracts and strict Linux C/QuickJS. The same bytes were
+compiled into a KPA by the official KOS QEMU ARM64 SDK and executed in the
+actual guest: three expected markers exactly once and normal application
+exit code 0. Serial SHA-256
+`14667d0d9c810152beea429cf0b7e5999fe379bbc0d6bfb8e8c4acfaa0b2a44a`.
+This proves the C/Store bridge, real timer, one event, Reset and close cleanup,
 and independent sessions on the target guest. It does not prove graphics,
 physical board operation, Qt or Compose support, or a native Kotlin/Native ABI.
 

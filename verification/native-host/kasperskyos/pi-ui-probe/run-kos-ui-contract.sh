@@ -64,7 +64,7 @@ proc = subprocess.Popen(
 )
 data = bytearray()
 try:
-    deadline = time.monotonic() + 240
+    deadline = time.monotonic() + 600
     while time.monotonic() < deadline:
         if select.select([proc.stdout], [], [], 1)[0]:
             block = os.read(proc.stdout.fileno(), 65536)

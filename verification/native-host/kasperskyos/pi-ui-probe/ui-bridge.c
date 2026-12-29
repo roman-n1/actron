@@ -8,7 +8,7 @@
 #include <time.h>
 #include <stdlib.h>
 
-enum { TIMER_SLOTS = 64, MAX_PUMP_STEPS = 256, MAX_DELAY_MS = 10000 };
+enum { TIMER_SLOTS = 64, MAX_PUMP_STEPS = 256, MAX_DELAY_MS = 30000 };
 
 struct UiTimer {
     int32_t id;
@@ -174,8 +174,14 @@ void actron_pi_ui_close(ActronPiUi *ui)
 
 int actron_pi_ui_open(ActronPiUi **out)
 {
+    return actron_pi_ui_open_with_deadline(out, 2000);
+}
+
+int actron_pi_ui_open_with_deadline(ActronPiUi **out, int deadline_ms)
+{
     if (!out) return -1;
     *out = NULL;
+    if (deadline_ms < 1 || deadline_ms > MAX_DELAY_MS) return -1;
     ActronPiUi *ui = calloc(1, sizeof(*ui));
     if (!ui) return -1;
     ui->session = JS_UNDEFINED;
@@ -199,7 +205,9 @@ int actron_pi_ui_open(ActronPiUi **out)
         JS_FreeValue(ui->context, factory);
         goto fail;
     }
-    ui->session = JS_Call(ui->context, factory, JS_UNDEFINED, 0, NULL);
+    JSValue deadline = JS_NewInt32(ui->context, deadline_ms);
+    ui->session = JS_Call(ui->context, factory, JS_UNDEFINED, 1, &deadline);
+    JS_FreeValue(ui->context, deadline);
     JS_FreeValue(ui->context, factory);
     if (JS_IsException(ui->session)) goto exception;
     if (!JS_IsObject(ui->session) || pump(ui) != 0) goto fail;
@@ -260,6 +268,11 @@ int actron_pi_ui_stats(ActronPiUi *ui, int *events, int *entries, int *timers)
         call_int(ui, "activeEntries", entries) != 0) return -1;
     *timers = active_timers(ui);
     return 0;
+}
+
+int actron_pi_ui_started_entries(ActronPiUi *ui, int *entries)
+{
+    return call_int(ui, "startedEntries", entries);
 }
 
 int actron_pi_ui_shutdown(ActronPiUi *ui)
