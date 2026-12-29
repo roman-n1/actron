@@ -299,7 +299,9 @@ and Pixel 7 emulated touch viewport, Wasm assets observed). A disposable iPhone 
 Pro iOS 27.2 Simulator loaded the automatic Wasm bundle and both Wasm assets; its
 native screenshot showed the Cities screen and search prompt behind Safari’s
 first-run dialog. The mobile WebDriver session was rejected before interaction
-(no matching host), so mobile Retry/keyboard input and physical iPhone runtime are
-not confirmed. The disposable device was removed, leaving the owner’s existing
-simulator unchanged. These are sample results, not support for arbitrary Compose
-apps, all Safari versions or physical devices.
+(no matching host), so that initial trial did not confirm mobile Retry/keyboard
+input. The disposable device was removed, leaving the owner’s existing simulator
+unchanged. A subsequent [native mobile Safari Retry witness](iosApp/checks/mobile-safari.md)
+confirmed both automatic Wasm and forced JS fallback on iOS 27.2 Simulator using
+actual keyboard keys and touch. These are sample results, not support for arbitrary
+Compose apps, all Safari versions or physical devices.
