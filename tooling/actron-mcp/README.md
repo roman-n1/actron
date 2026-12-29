@@ -275,3 +275,41 @@ duplicate check and removed capacity check each failed the corresponding asserti
 source passed, and ktlintCheck and weather:debugTools:detekt passed. Pre-implementation RED
 was not run; these are three named source mutations in a test-only fixture, not PIT coverage
 of the application or library. No independent review run for this slice.
+
+### Generic metadata group reader: actual non-Weather local fixture
+
+The next opt-in P0 slice reuses the same MCP server tools and recording-page
+algorithm. An explicit local owner selects a private read-only Unix snapshot
+source and a regular-file structural vocabulary at startup. The vocabulary
+contains bounded exact instance IDs, definition/version, node IDs and transition
+counts; a vocabulary alone never grants observation. Each received frame must
+match an authorized vocabulary and monotone watermarks. Once an observed instance
+is removed, it cannot reappear in that reader lifetime; a new owner-approved
+session requires a new reader. Invalid input or transport loss closes the group.
+No raw state, actions, commands, context, remote grant, or write tool is accepted.
+The internal fixture format is not a public recording format or production registry.
+
+```sh
+./gradlew :weather:debugTools:verifyMetadataGroupMcpFixture \
+  -PactronWeatherMcpPython=/absolute/path/to/venv/bin/python
+```
+
+This owner-run fixture uses two actual Switch Stores of one definition. The owner
+creates read capabilities after the verifier has seen an empty group, changes
+one Store, then closes that attachment and changes the other. The official MCP
+SDK uses the original three read-only tools over stdio; the host bridge is the
+existing private Unix snapshot socket. The test-specific owner coordination uses
+separate process pipes, not MCP tools. This is checkout-only verification, still
+not a separate real Android/JVM application or protected network transport for
+arbitrary machines. Do not claim P0 completed from this fixture alone.
+
+Local ARM64 Mac: all 25 Python SDK tests passed, including bound-vocabulary and
+per-instance revocation cases; the actual JVM Switch group fixture passed
+through the existing MCP server and private socket. This proves the fixture
+transport/read boundary, not a separately installed application or network grant.
+The older protected Weather SDK witness and the new group witness both passed,
+as did root ktlintCheck and weather:debugTools:detekt. Four named Python source
+mutations (unapproved node, revived ID, decreasing watermark, wrong instance
+route) failed the corresponding tests in isolated copies; the original suite
+was green. This is selected manual mutation evidence, not JVM PIT coverage.
+No pre-implementation RED or fresh independent review was run.
