@@ -223,3 +223,85 @@ removes its own simulator and installs only its own ephemeral CA there, not
 in the host trust store. This is a simulator verification fixture, not a
 production iOS remote Inspector or evidence of physical-device Local Network
 privacy behavior.
+
+### Local Safari compatibility witness (macOS, opt-in)
+
+Enable Safari's **Allow Remote Automation** in its Developer settings yourself.
+Build the real compatibility distribution and run either one of the isolated witnesses:
+
+```sh
+./gradlew :weather:webApp:composeCompatibilityBrowserDistribution --no-parallel --max-workers=2
+python3 scripts/verify-weather-safari.py --dist examples/weather/webApp/build/dist/composeWebCompatibility/productionExecutable --output /tmp/weather-safari-fallback --variant fallback
+python3 scripts/verify-weather-safari.py --dist examples/weather/webApp/build/dist/composeWebCompatibility/productionExecutable --output /tmp/weather-safari-auto --variant auto
+```
+
+The local HTTP server serves only the generated distribution. Its test-only index
+response intercepts the synthetic `witness` geocoding query, first 503 then 200,
+and never changes the distribution files. The fallback variant rejects precisely
+one call to the generated capability probe and restores `WebAssembly.validate`
+immediately; it does not disable WebAssembly generally. The real Safari automation
+session clicks the Compose canvas Retry button, verifies the same query twice,
+observes Witness City / Test Country, and checks that the actual intended JS or
+Wasm bootstrap asset was successfully served. It writes a bounded receipt and
+screenshot. Close the automation session at teardown. This is not a real API/CORS
+or physical-device test. A passing interaction receipt requires separate visual
+inspection of the screenshot before claiming raster parity.
+
+Observed 2026-12-28 on Safari 27.2 (macOS ARM64, source `d76e8c17`): both
+local interaction witnesses passed with the expected assets and two identical
+queries. The fallback screenshot visibly rendered Witness City / Test Country;
+the auto Wasm screenshot was blank despite the accessible result and actual
+canvas click. Prior auto runs sometimes also produced zero-sized Retry geometry.
+Do not treat this as verified stable Wasm rendering or as proof of the cause.
+Mobile Safari is not covered by this witness. The normal distribution bootstrap
+is unchanged.
+
+
+### Temporary Skiko Safari 27.2 production Wasm workaround
+
+The sample's normal `composeCompatibilityBrowserDistribution` now applies an
+example-only Webpack transform to its production Kotlin/Wasm bundle, not the
+Kotlin/JS fallback or debug builds. Safari 27.2 can mis-handle Skiko 0.150.2's
+generated self-replacing Wasm import functions; see
+[SKIKO-1230](https://youtrack.jetbrains.com/issue/SKIKO-1230) and the
+[upstream workaround proposal](https://github.com/JetBrains/skiko/pull/1371).
+On an unexpected generator shape, count, export fingerprint, or duplicate/mixed
+module binding, the build fails and asks for review instead of rewriting unknown
+code. The exact 996 export names are fingerprinted, not the minifier's variable
+names. The transform runs after minification and before source map generation
+with Webpack ReplaceSource. Delete this workaround when the upstream fix or
+browser update is verified; do not make Actron core or other targets depend on it.
+
+```sh
+node --test examples/weather/webApp/verification/safari-skiko-glue.test.cjs
+./gradlew :weather:webApp:composeCompatibilityBrowserDistribution --no-parallel --max-workers=2
+```
+
+Mac ARM64 verification, 2026-12-28: the original Wasm build had a white native
+Safari window and WebDriver raster even after two animation frames. WebGL2 was
+available, context not lost; a real failure emitted a size-range exception and
+repeated `ParagraphLayoutCache` errors, while the Retry geometry was zero.
+An isolated rewrite based on the upstream proposal rendered the result on the
+same Safari. The normal Gradle build then patched exactly 996 forwarders; its
+output Wasm bundle was byte-identical to that trial, and the JS bundle remained
+byte-identical to the unmodified one. Both native Safari 27.2 witnesses again
+passed Retry with two identical queries and visibly rendered Witness City / Test
+Country in independently captured windows. Their WebDriver viewport PNGs matched
+byte-for-byte (SHA-256 `02f232430c0ca122015c8a53f73c418d0aaac49269dbab5bf2870411bde3d047`).
+The automatic mode served `originWasmWeather.js` plus both Wasm assets, not
+`originJsWeather.js`; the recorded size/paragraph errors were absent.
+Three Node tests passed; restoring the broken forwarder, removing export
+fingerprinting, or enabling the transform for JS each failed a corresponding
+assertion. This is selected source-mutation evidence, not PIT. No fresh
+independent review was available. The same rebuilt distribution passed the existing
+Playwright Retry scenario with actual headless Chromium on the Mac (desktop mouse
+and Pixel 7 emulated touch viewport, Wasm assets observed). A disposable iPhone 18
+Pro iOS 27.2 Simulator loaded the automatic Wasm bundle and both Wasm assets; its
+native screenshot showed the Cities screen and search prompt behind Safari’s
+first-run dialog. The mobile WebDriver session was rejected before interaction
+(no matching host), so that initial trial did not confirm mobile Retry/keyboard
+input. The disposable device was removed, leaving the owner’s existing simulator
+unchanged. A subsequent [native mobile Safari Retry witness](iosApp/checks/mobile-safari.md)
+confirmed both automatic Wasm and forced JS fallback on iOS 27.2 Simulator using
+actual keyboard keys and touch. These are sample results, not support for arbitrary
+Compose apps, all Safari versions or physical devices.
