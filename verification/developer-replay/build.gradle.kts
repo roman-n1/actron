@@ -12,6 +12,9 @@ kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_11 }
     }
     sourceSets {
+        named("jvmTest") {
+            kotlin.srcDir(rootProject.file("verification/developer-replay/src/inspectorBridgeTest/kotlin"))
+        }
         jvmMain.dependencies {
             api(project(":actron-timetravel"))
             api(libs.serialization.json)
@@ -121,6 +124,36 @@ tasks.register<Exec>("verifyGeneratedSyntheticBugRegression") {
             source.get().asFile.absolutePath,
             "--output",
             output.get().asFile.absolutePath,
+        )
+    }
+}
+
+// A separate JVM application with no Weather dependency; local owner stdin is isolated from MCP.
+tasks.register<Exec>("verifyLocalInspectorConsumer") {
+    group = "verification"
+    description = "Run a separate opt-in JVM consumer against the official read-only MCP SDK"
+    dependsOn("jvmTestClasses", "jvmJar")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val jar = tasks.named<Jar>("jvmJar")
+    val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_consumer.py").absolutePath,
+            "--checked-jar",
+            jar
+                .get()
+                .archiveFile
+                .get()
+                .asFile.absolutePath,
+            "--classpath",
+            syntheticReplayTest.get().classpath.asPath,
+            "--java",
+            syntheticReplayTest
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
         )
     }
 }

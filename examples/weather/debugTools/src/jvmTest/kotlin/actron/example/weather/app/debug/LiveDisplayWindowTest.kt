@@ -1,5 +1,11 @@
 package actron.example.weather.app.debug
 
+import actron.developer.inspector.InspectorMetadataDefinition
+import actron.developer.inspector.InspectorMetadataFrame
+import actron.developer.inspector.InspectorMetadataPoll
+import actron.developer.inspector.InspectorMetadataRead
+import actron.developer.inspector.LiveDisplayWindow
+import actron.developer.inspector.OwnerApprovedMetadataAttachment
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
