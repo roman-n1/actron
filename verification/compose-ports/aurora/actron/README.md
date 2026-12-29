@@ -23,3 +23,31 @@ ADT and start `io.github.romann1.ActronComposeSmoke`. Select **Run** twice;
 each run must display its own `Idle → Loading → Done` and **Actron verified**.
 The completed counter must advance to 2. A built RPM or Linux-only smoke is
 not evidence that the Aurora target actually ran.
+
+## Optional x86-64 guest witness
+
+The separate `aurora-compose-actron-x64-guest.yml` workflow is deliberately
+opt-in (push only to source repository branch `codex/actron-aurora-x64-guest-witness`); it is not
+another mandatory platform check. It uses a standard Ubuntu x86-64 GitHub
+runner and first requires an actually accessible KVM device (API version 12).
+The [official standalone 5.2.1 Linux archive](https://developer.auroraos.ru/downloads/standalone_emulator/5.2.1.200/linux)
+is downloaded directly and checked against the published vendor MD5, pinned
+SHA-256 and exact length. The unchanged offline installer registers its own
+`emulator-5.2.1.200`; no shell-alias, interactive response, or update is used. The existing
+pinned native fixture / SDK signing and validation path is reused unchanged.
+The guest runs in a newly isolated loopback-only network namespace with a local
+Xvfb display, no real device/account, external listener, or production secrets.
+
+Success requires independently identified Aurora guest OS and x86-64 architecture,
+installation of the signed RPM, and the original real Actron bridge hash inside
+the guest. OCR locates the actual visible Run button on each fresh frame and
+requires `Runs: 0` with `Ready`, then `Runs: 1` and `Runs: 2` each with
+`Actron verified` and the complete ordered `Idle → Loading → Done` phase list.
+Ambiguous/missing labels, a stale count, incorrect order, unavailable KVM, failed
+vendor download/checksum/boot/install, or blank render fail rather than skip.
+The synthetic OCR negative tests run separately; they do not prove guest boot.
+Retain the three visible frames, input hashes, guest OS and deployment evidence
+as the proof; do not infer guest execution from packaging or host linkage.
+
+This witness is limited to the exact verification fixture, not a released
+Kotlin/Native Aurora target or general compatibility claim.
