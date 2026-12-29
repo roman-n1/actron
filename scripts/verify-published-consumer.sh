@@ -11,7 +11,7 @@ fi
 MATRIX="$ROOT/verification/published-consumer/platforms.py"
 HEADLESS=false
 case "$TARGET" in
-  jvm) PUBLICATIONS=(Jvm); TASKS=(:app:jvmTest :tooling:compileKotlinJvm) ;;
+  jvm) PUBLICATIONS=(Jvm); TASKS=(:app:jvmTest :tooling:jvmTest) ;;
   android) PUBLICATIONS=(Android); TASKS=(:app:compileAndroidMain :tooling:compileAndroidMain) ;;
   js) PUBLICATIONS=(Js); TASKS=(:app:compileKotlinJs :tooling:compileKotlinJs) ;;
   wasm) PUBLICATIONS=(WasmJs); TASKS=(:app:compileKotlinWasmJs :tooling:compileKotlinWasmJs) ;;
