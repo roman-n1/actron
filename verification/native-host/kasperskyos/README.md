@@ -85,3 +85,9 @@ native port or UI. The subsequent bounded host experiment also executed
 the asynchronous Store, delayed state transition, event delivery and close
 with zero remaining timers on the actual KOS ARM64 guest; see the linked
 experiment for the exact artifact and scope.
+
+The [headless C/Store bridge](pi-ui-probe/README.md) connects this asynchronous
+logic to the native application's renderer-independent action/state boundary.
+The actual QEMU guest runs the same C contract as the Linux control: timed
+transition, one event, Reset cancellation, explicit close and independent
+sessions. This does not require the Pi graphics stack or any display.
