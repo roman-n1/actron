@@ -45,7 +45,20 @@ requires `Runs: 0` with `Ready`, then `Runs: 1` and `Runs: 2` each with
 `Actron verified` and the complete ordered `Idle → Loading → Done` phase list.
 Ambiguous/missing labels, a stale count, incorrect order, unavailable KVM, failed
 vendor download/checksum/boot/install, or blank render fail rather than skip.
-The synthetic OCR negative tests run separately; they do not prove guest boot.
+The fake-CLI shell tests and synthetic OCR negative tests run separately; they
+do not prove guest boot. The boot gate retries even a successful empty or
+incorrect ADT response and accepts only exact nonempty `x86_64` output before
+the bounded deadline. Each probe retains its actual exit and bounded sanitized
+stdout/stderr; `guest-arch.txt` is written only on positive acceptance.
+Vendor versions and other named guest evidence reuse the sanitized diagnostic
+excerpts; identity checks still use the original private disposable captures.
+`primary-result.txt`, `phase-status.tsv` and `final-status.txt` retain the
+original phase/exit and separate cleanup outcome even when cleanup fails.
+Cleanup stops/reaps only the disposable session's own executables (Linux
+pidfd, exact work-directory identity) and timeout child, and copies a bounded
+sanitized excerpt of vendor logs from disposable directories, never a config,
+key, environment or user profile dump. No current guest run is inferred from
+the former installer success and empty architecture output.
 Retain the three visible frames, input hashes, guest OS and deployment evidence
 as the proof; do not infer guest execution from packaging or host linkage.
 

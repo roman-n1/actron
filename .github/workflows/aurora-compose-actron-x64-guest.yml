@@ -89,6 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           cd verification/compose-ports/aurora/actron
+          bash test_aurora_guest_witness.sh
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_check_guest_screen.py
           # A new network namespace contains only loopback. Keep ADT and guest processes
           # inside it even if the vendor default SSH forwarding binds all interfaces.
