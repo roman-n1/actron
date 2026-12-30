@@ -41,6 +41,9 @@ kotlin {
             error("Unsupported consumer target")
         }
     }
+    sourceSets.commonTest.dependencies {
+        implementation(kotlin("test"))
+    }
     sourceSets.commonMain.dependencies {
         val coordinate = providers.gradleProperty("consumer.group").get()
         val version = providers.gradleProperty("consumer.version").get()
@@ -49,5 +52,15 @@ kotlin {
         implementation("$coordinate:actron-test")
         // Test tooling stays in its own consumer; it cannot mask missing production dependencies.
         implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${providers.gradleProperty("consumer.coroutines").get()}")
+    }
+}
+
+// The tooling smoke has its own Java 11 process and never contributes dependencies to app.
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("consumer.java11.home").orNull?.let { java11Home ->
+        val java11 = file("$java11Home/bin/java")
+        check(java11.isFile) { "Java 11 runtime not found: $java11" }
+        executable = java11.absolutePath
+        systemProperty("consumer.expected.java.feature", "11")
     }
 }

@@ -4,7 +4,10 @@ The test kit can export generated machine-test traces as view-only Time Travel r
 Keep the test kit in a test source set:
 
 ```kotlin
-implementation("io.github.roman-n1:actron-test:$actronVersion")
+commonTest.dependencies {
+    implementation(project.dependencies.platform("io.github.roman-n1:actron-bom:$actronVersion"))
+    implementation("io.github.roman-n1:actron-test")
+}
 ```
 
 The same test kit contains the scenario generator and the export bridge. It depends on

@@ -80,9 +80,14 @@ kotlin {
         }
         named("commonTest") {
             kotlin.srcDir("src/observationWire/kotlin")
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/commonTest/kotlin"))
         }
         named("jvmTest") {
             kotlin.srcDir("src/observationDemoJvmTest/kotlin")
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/streamJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/jvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/developer-replay/src/inspectorBridgeTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/metadataJvmTest/kotlin"))
         }
         if (iosLiveObservationWitness.get()) {
             named("iosSimulatorArm64Test") {
@@ -200,6 +205,16 @@ tasks.register<JavaExec>("verifyWeatherLiveMcpFixture") {
     mainClass.set("actron.example.weather.app.debug.WeatherLiveMcpFixture")
     val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
     args(python.get(), rootProject.file("tooling/actron-mcp/verify_live.py").absolutePath)
+}
+
+tasks.register<JavaExec>("verifyMetadataGroupMcpFixture") {
+    group = "verification"
+    description = "Run two non-Weather Stores and an independent MCP client on the local developer host"
+    dependsOn("jvmTestClasses")
+    classpath(usbInspectorTestClasses.map { it.classpath })
+    mainClass.set("actron.example.weather.app.debug.MetadataGroupMcpFixture")
+    val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
+    args(python.get(), rootProject.file("tooling/actron-mcp/verify_metadata_group.py").absolutePath)
 }
 
 tasks.register<JavaExec>("exportMcpCausalDecisionFixture") {

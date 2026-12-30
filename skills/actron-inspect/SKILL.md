@@ -40,7 +40,7 @@ inspect them locally and avoid putting raw payloads into public issues or logs.
   the pair of Store instance and command IDs, passed explicitly across dispatchers;
   never infer a causal edge from timestamps or payloads. Treat cancellation and
   missing/evicted ancestry explicitly. The repository owns its own bounded projections.
-- **Cross-machine causality:**- **Cross-machine causality:** use group recordings or opt-in `actron-statechart` causal traces.
+- **Cross-machine causality:** use group recordings or opt-in `actron-statechart` causal traces.
   Ordinary log timestamps alone do not establish causal order. Optional exporter adapters
   belong in their backend modules, not the core model.
 
@@ -68,7 +68,17 @@ carry the full instance identity and decimal cursor unchanged. No MCP tool can d
 application actions or reconnect after closure.
 The typed host attachment consumes only an already-approved Inspector read
 capability and exact definition vocabulary; do not make a new MCP listener or
-consent path for an app. This remains a developer fixture, not a published API.
+consent path for an app. This remains a developer fixture, not a published API. The separate local JVM
+consumer witness registers two instances in its composition root and requires
+fresh local owner consent per session; the private Unix socket is not an
+authenticated network connection. See the [verification command and limits](../../tooling/actron-mcp/README.md#separate-jvm-consumer-witness-local-developer-verification-only).
+The [separate protected JVM witness](../../tooling/actron-mcp/README.md#separate-protected-jvm-consumer-witness-loopback-only)
+uses the same session and decoder over mutually authenticated loopback TLS, with fresh local decision
+tokens and no write tool. The [separate Android witness](../../tooling/actron-mcp/README.md#independent-android-consumer-witness-disposable-emulator-only)
+uses real local owner UI and the same validation, with explicit debug-only packaging and background
+revocation. These verify local JVM and emulator Android, not a physical phone, generic iOS/browser
+or released production integration. Only a designated disposable Android AVD is allowed by the
+verification driver.
 For the separate closed causal-decision fixture, use `actron_get_decisions`
 and `actron_explain_decision` rather than guessing from committed displays:
 distinguish stale command identity from a guard-rejected matching transition;
@@ -78,6 +88,11 @@ application evidence or source mapping. Never re-run a guard to explain it.
 
 ## Tester-to-agent typed replay via MCP
 
+- For a local offline agent or CI, use the [SDK-free CLI](../../verification/developer-replay/README.md#local-cli-without-mcp)
+  with the same explicitly selected trusted replay host and artifact. `list`, `step N`,
+  `verify`, and `regression` return one JSON object; `verify` exit 1 denotes actual
+  divergence, exit 2 denotes rejection/invalid invocation, and exit 0 means matched.
+  Never treat a view-only record as executable or output source without an explicit oracle.
 - Use the [checkout developer replay guide](../../verification/developer-replay/README.md).
   Ask which exact owner-selected artifact and application definition/version apply.
   A typed recording may contain original application data; keep it local and use only

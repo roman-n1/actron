@@ -38,6 +38,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -136,7 +137,9 @@ class MachineTestDriverTest {
             assertEquals(listOf(fetch.id), driver.handler.cancelled)
             assertEquals(Ev.Done, driver.receiveEvent<Ev.Done>())
             assertEquals(listOf<Ev>(Ev.Done), driver.pendingEffects.map { it.event }, "retained until acknowledged")
-            assertTrue(driver.acknowledge(driver.pendingEffects.single().id))
+            val effect = driver.pendingEffects.single().id
+            assertTrue(driver.acknowledge(effect))
+            assertFalse(driver.acknowledge(effect))
 
             driver.assertNoPendingWork()
             assertTrue(driver.failures.isEmpty(), driver.failures.toString())
@@ -210,6 +213,81 @@ class MachineTestDriverTest {
             driver.settle()
             driver.assertContext(Ctx(ticks = 1))
             driver.close()
+        }
+
+    @Test
+    fun assertionsRejectWrongExpectationsAndCompletionFinishesBeforeTheTimer() =
+        runTest {
+            val driver = MachineTestDriver(machine, Ctx(), this, pendingEffectsConfig = pendingEffectsConfig)
+            try {
+                assertEquals(driver.start().snapshot, driver.snapshot)
+                driver.assertActive(root, "Idle")
+                val active = assertFailsWith<AssertionError> { driver.assertActive(root, "Loading") }
+                assertTrue("Expected the active nodes [Loading, Root], but they are [Idle, Root]" in active.message.orEmpty())
+                val context = assertFailsWith<AssertionError> { driver.assertContext(Ctx(ticks = 1)) }
+                assertTrue("Expected the context" in context.message.orEmpty())
+
+                driver.send(Act.Load)
+                driver.receiveEvent<Ev.Started>()
+                val fetch = driver.runningCommands.single()
+                val completed = driver.complete(fetch.id)
+                assertTrue(driver.runningCommands.isEmpty())
+                assertTrue(completed.lanes.running.isEmpty())
+                assertTrue(driver.handler.cancelled.isEmpty(), "completion must not cancel the command")
+                driver.assertActive(root, "Loading")
+
+                val idleCheckpoint = driver.advanceUntilIdle()
+                assertEquals(driver.snapshot, idleCheckpoint.snapshot)
+                driver.assertActive(root, "Idle")
+                assertTrue(idleCheckpoint.snapshot.timers.isEmpty())
+                driver.assertNoPendingWork()
+
+                driver.send(Act.Load)
+                val closing = driver.runningCommands.single()
+                driver.close()
+                assertEquals(Admission.Closed, driver.sendLater(Act.Tick))
+                testScheduler.runCurrent()
+                assertTrue(driver.runningCommands.isEmpty())
+                assertEquals(listOf(closing.id), driver.handler.cancelled)
+            } finally {
+                driver.close()
+            }
+        }
+
+    @Test
+    fun resumedDriverReportsCommandFailuresAndPreservesTheRemainingTimer() =
+        runTest {
+            val original = MachineTestDriver(machine, Ctx(), this)
+            val checkpoint =
+                try {
+                    original.start()
+                    original.send(Act.Load)
+                    original.receiveEvent<Ev.Started>()
+                    original.advanceBy(3.seconds)
+                } finally {
+                    original.close()
+                    testScheduler.runCurrent()
+                }
+            val resumed = MachineTestDriver(machine, Ctx(), this, checkpoint = checkpoint)
+            try {
+                resumed.start()
+                assertEquals(checkpoint.snapshot, resumed.snapshot)
+                val expectedCommandId =
+                    checkpoint.lanes.running.keys
+                        .single()
+                assertEquals(expectedCommandId, resumed.runningCommands.single().id)
+                val failure = IllegalStateException("resumed command failure")
+                resumed.fail(resumed.runningCommands.single().id, failure)
+                assertTrue(resumed.runningCommands.isEmpty())
+                assertEquals(listOf("resumed command failure"), resumed.failures.map { it.message.orEmpty() })
+                resumed.advanceBy(6.seconds)
+                resumed.assertActive(root, "Loading")
+                resumed.advanceBy(1.seconds)
+                resumed.assertActive(root, "Idle")
+                resumed.assertNoPendingWork()
+            } finally {
+                resumed.close()
+            }
         }
 
     @Test

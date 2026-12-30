@@ -1,5 +1,6 @@
 package actron.example.weather.app.debug
 
+import actron.developer.session.DisposableReadSessionIdentities
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.InetAddress
@@ -20,7 +21,7 @@ class ProtectedReverseObservationTest {
         val folder: Path = Files.createTempDirectory("actron-reverse-device")
         try {
             val viewer =
-                DisposableOfflineViewerIdentities.viewerForDevice { key, certificate, password ->
+                DisposableReadSessionIdentities.viewerForDevice { key, certificate, password ->
                     Files.copy(key, folder.resolve("device.p12"))
                     Files.copy(certificate, folder.resolve("viewer.der"))
                     Files.copy(password, folder.resolve("password"))

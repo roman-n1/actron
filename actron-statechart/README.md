@@ -106,6 +106,9 @@ See [derived behavioural feature contracts](../doc/internal/design/2026-10-06-de
 
 ## Dependency
 
+For version alignment with the BOM and the normal release versus debug/test dependency
+scopes, see the [installation example](../README.md#installation).
+
 Use `io.github.roman-n1:actron-statechart:1.0.0-beta.3` from Maven Central. To develop against
 a local checkout, add a Gradle composite build to substitute the published dependency:
 

@@ -3,6 +3,10 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.developer.session.ReadOnlyMessageSession
+import actron.developer.session.ReadOwnerDecision
+import actron.developer.session.ReadSessionConsent
+import actron.developer.session.ReadSessionReply
 import actron.example.weather.core.domain.City
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
@@ -104,7 +108,7 @@ object WeatherBrowserControlFixture {
 private class BrowserTestSessions(
     private val router: OfflineWeatherViewerRouter,
 ) : AutoCloseable {
-    private val sessions = mutableMapOf<Int, OfflineWeatherMessageSession>()
+    private val sessions = mutableMapOf<Int, ReadOnlyMessageSession<OfflineViewerRequest>>()
 
     // Only the trusted Python process can select an operation or a connection id.
     fun command(line: String): String {
@@ -126,8 +130,8 @@ private class BrowserTestSessions(
             "allow", "refuse" -> {
                 require(fields.size == 2)
                 val session = sessions.getValue(id)
-                val request = session.pendingRequest as OfflineMessageConsent.Pending
-                val decision = session.decide(request.request, fields[0] == "allow") as OfflineOwnerDecision.Respond
+                val request = session.pendingRequest as ReadSessionConsent.Pending<OfflineViewerRequest>
+                val decision = session.decide(request.request, fields[0] == "allow") as ReadOwnerDecision.Respond
                 reply(decision.reply)
             }
 
@@ -142,15 +146,15 @@ private class BrowserTestSessions(
         }
     }
 
-    private fun reply(reply: OfflineMessageReply): String =
+    private fun reply(reply: ReadSessionReply): String =
         when (reply) {
-            is OfflineMessageReply.Frame -> "frame " + Base64.getEncoder().encodeToString(reply.bytes)
-            is OfflineMessageReply.FinalFrame -> "close " + Base64.getEncoder().encodeToString(reply.bytes)
-            OfflineMessageReply.Closed -> "close -"
+            is ReadSessionReply.Frame -> "frame " + Base64.getEncoder().encodeToString(reply.bytes)
+            is ReadSessionReply.FinalFrame -> "close " + Base64.getEncoder().encodeToString(reply.bytes)
+            ReadSessionReply.Closed -> "close -"
         }
 
     override fun close() {
-        sessions.values.forEach(OfflineWeatherMessageSession::close)
+        sessions.values.forEach(ReadOnlyMessageSession<OfflineViewerRequest>::close)
         sessions.clear()
     }
 }

@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/jvm-binary-upgrade.yml'
       - 'actron-statechart/**'
+      - 'actron-decompose/**'
+      - 'actron-persistence/**'
       - 'build-logic/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
@@ -24,7 +26,7 @@ jobs:
   frozen-consumer:
     name: Published beta.4 JVM consumer on Java 11
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: gradle/actions/wrapper-validation@v5
@@ -38,7 +40,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
-      - name: Run one binary against the published beta and this tree
+      - name: Run both frozen consumers against the published beta and this tree
         run: scripts/verify-jvm-binary-upgrade.sh
         env:
           ACTRON_CONSUMER_JAVA11_HOME: ${{ steps.java11.outputs.path }}
