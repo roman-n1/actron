@@ -1,4 +1,4 @@
-package actron.example.weather.app.debug
+package actron.developer.inspector
 
 import java.io.IOException
 import java.net.StandardProtocolFamily
@@ -16,22 +16,26 @@ import java.util.concurrent.TimeUnit
 
 /** Private developer host bridge: connect to receive a single bounded view, never send a command. */
 internal class PrivateMcpReadBridge(
+    createFolder: () -> Path = { requireNotNull(Files.createTempDirectory("actron-mcp-live-")) },
+    openListener: () -> ServerSocketChannel = { requireNotNull(ServerSocketChannel.open(StandardProtocolFamily.UNIX)) },
     private val snapshot: () -> ByteArray,
 ) : AutoCloseable {
-    private val folder = requireNotNull(Files.createTempDirectory("actron-mcp-live-"))
+    private val folder = createFolder()
     val path: Path = folder.resolve("view.sock")
-    private val listener = requireNotNull(ServerSocketChannel.open(StandardProtocolFamily.UNIX))
+    private val listener =
+        runCatching { openListener() }
+            .onFailure { failure -> runCatching { removeFiles() }.onFailure { failure.addSuppressed(it) } }
+            .getOrThrow()
     private val worker = FutureTask<Unit>(::serve)
 
     init {
-        try {
+        runCatching {
             listener.bind(UnixDomainSocketAddress.of(path))
             Thread(worker, "actron-private-mcp-reader").start()
-        } catch (failure: IOException) {
-            listener.close()
-            removeFiles()
-            throw failure
-        }
+        }.onFailure { failure ->
+            runCatching { listener.close() }.onFailure { failure.addSuppressed(it) }
+            runCatching { removeFiles() }.onFailure { failure.addSuppressed(it) }
+        }.getOrThrow()
     }
 
     private fun serve() {
@@ -39,9 +43,7 @@ internal class PrivateMcpReadBridge(
             while (listener.isOpen) {
                 requireNotNull(listener.accept()).use { peer ->
                     try {
-                        val bytes = snapshot()
-                        require(bytes.size <= 64 * 1024)
-                        writeBounded(peer, ByteBuffer.wrap(bytes))
+                        writeSnapshot(peer)
                     } catch (_: IOException) {
                         // A stalled/disconnected reader cannot hold the next reader or the Store.
                     }
@@ -50,6 +52,13 @@ internal class PrivateMcpReadBridge(
         } catch (failure: ClosedChannelException) {
             if (listener.isOpen) throw failure
         }
+    }
+
+    private fun writeSnapshot(peer: SocketChannel) {
+        val bytes = snapshot()
+        // Refuse this complete view before writing any bytes; a legal aggregate can
+        // exceed the wire budget. Do not kill the listener or truncate its history.
+        if (bytes.size <= 64 * 1024) writeBounded(peer, ByteBuffer.wrap(bytes))
     }
 
     private fun writeBounded(

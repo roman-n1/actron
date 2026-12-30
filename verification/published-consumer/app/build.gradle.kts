@@ -10,6 +10,12 @@ if (providers.gradleProperty("consumer.target").get() == "android") {
     pluginManager.apply("com.android.kotlin.multiplatform.library")
 }
 val target = providers.gradleProperty("consumer.target").get()
+val includeTelemetry =
+    providers
+        .gradleProperty("consumer.includeTelemetry")
+        .map(String::toBooleanStrict)
+        .orElse(true)
+        .get()
 kotlin {
     when (target) {
         "jvm" -> {
@@ -52,10 +58,10 @@ kotlin {
             implementation(project.dependencies.platform("$coordinate:actron-bom:$version"))
             // The runtime is intentionally reached through its production adapters.
             listOf("actron-decompose", "actron-compose", "actron-persistence").forEach { implementation("$coordinate:$it") }
-            if (target == "jvm" || target == "android") {
+            if (includeTelemetry && (target == "jvm" || target == "android")) {
                 implementation("$coordinate:actron-diagnostics-sdk")
             }
-            if (target == "android") {
+            if (includeTelemetry && target == "android") {
                 implementation("$coordinate:actron-diagnostics-crashlytics")
             }
         }

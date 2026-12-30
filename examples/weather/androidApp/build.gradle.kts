@@ -27,7 +27,7 @@ android {
     // Normal builds keep the synthetic protocol test-only; the explicit debug demo owns its copy.
     if (protectedOwnerDemo == "on") {
         sourceSets.named("debug") {
-            kotlin.directories += listOf("src/protectedOwnerDemo/kotlin", "../debugTools/src/observationDemoJvmTest/kotlin", "../debugTools/src/observationWire/kotlin")
+            kotlin.directories += listOf("src/protectedOwnerDemo/kotlin", "../debugTools/src/observationDemoJvmTest/kotlin", "../debugTools/src/observationWire/kotlin", "../../../verification/inspector-read-session/src/commonTest/kotlin", "../../../verification/inspector-read-session/src/streamJvmTest/kotlin")
             manifest.srcFile("src/protectedOwnerDemo/AndroidManifest.xml")
         }
         sourceSets.named("androidTest") {
@@ -35,7 +35,7 @@ android {
         }
     } else {
         sourceSets.named("androidTest") {
-            kotlin.directories += listOf("../debugTools/src/observationDemoJvmTest/kotlin", "../debugTools/src/observationWire/kotlin")
+            kotlin.directories += listOf("../debugTools/src/observationDemoJvmTest/kotlin", "../debugTools/src/observationWire/kotlin", "../../../verification/inspector-read-session/src/commonTest/kotlin", "../../../verification/inspector-read-session/src/streamJvmTest/kotlin")
         }
     }
     namespace = "actron.example.weather.android"

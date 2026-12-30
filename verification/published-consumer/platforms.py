@@ -28,6 +28,42 @@ def modules_for(target):
     return HEADLESS | TOOLS | (DECOMPOSE if decompose else set()) | (COMPOSE if target == "macosArm64" else set())
 
 
+RELEASE_TARGETS = ("jvm", "android", "js", "wasm", "ios", *ADDITIONAL)
+
+
+def release_profile(target):
+    """One authoritative production/tooling/target inventory for published binary checks."""
+    production = HEADLESS | DECOMPOSE | {"actron-compose"}
+    tooling = TOOLS | {"actron-timetravel-compose"}
+    if target in {"jvm", "android"}:
+        production.add("actron-diagnostics-sdk")
+    if target == "android":
+        production.add("actron-diagnostics-crashlytics")
+    if target in ADDITIONAL:
+        _, suffix, _, _ = ADDITIONAL[target]
+        tooling = TOOLS | {"actron-timetravel-compose"} if target == "macosArm64" else TOOLS
+        production = modules_for(target) - tooling
+        suffixes = [suffix]
+    else:
+        suffixes = {"jvm": ["jvm"], "android": ["android"], "js": ["js"], "wasm": ["wasm-js"], "ios": ["iosarm64", "iossimulatorarm64"]}[target]
+    return production, tooling, suffixes
+
+
+def release_variant_inventory():
+    """Exact platform artifact identities for every root module."""
+    inventory = {}
+    for target in RELEASE_TARGETS:
+        production, tooling, suffixes = release_profile(target)
+        for module in production | tooling:
+            inventory.setdefault(module, set()).update(f"{module}-{suffix}" for suffix in suffixes)
+    return inventory
+
+
+def release_coordinates():
+    inventory = release_variant_inventory()
+    return {"actron-bom"} | set(inventory) | set().union(*inventory.values())
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "targets":
         print(*ADDITIONAL)

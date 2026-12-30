@@ -12,11 +12,21 @@ kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_11 }
     }
     sourceSets {
+        named("jvmTest") {
+            kotlin.srcDir(rootProject.file("verification/developer-replay/src/inspectorBridgeTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/metadataJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/consumerJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/consumerModel/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/commonTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/streamJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/jvmTest/kotlin"))
+        }
         jvmMain.dependencies {
             api(project(":actron-timetravel"))
             api(libs.serialization.json)
         }
         jvmTest.dependencies {
+            implementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
             implementation(project(":actron-test"))
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
@@ -121,6 +131,66 @@ tasks.register<Exec>("verifyGeneratedSyntheticBugRegression") {
             source.get().asFile.absolutePath,
             "--output",
             output.get().asFile.absolutePath,
+        )
+    }
+}
+
+// A separate JVM application with no Weather dependency; local owner stdin is isolated from MCP.
+tasks.register<Exec>("verifyLocalInspectorConsumer") {
+    group = "verification"
+    description = "Run a separate opt-in JVM consumer against the official read-only MCP SDK"
+    dependsOn("jvmTestClasses", "jvmJar")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val jar = tasks.named<Jar>("jvmJar")
+    val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_consumer.py").absolutePath,
+            "--checked-jar",
+            jar
+                .get()
+                .archiveFile
+                .get()
+                .asFile.absolutePath,
+            "--classpath",
+            syntheticReplayTest.get().classpath.asPath,
+            "--java",
+            syntheticReplayTest
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
+        )
+    }
+}
+
+// A separate actual JVM consumer and Python official SDK use the same selected TLS read session.
+tasks.register<Exec>("verifyProtectedInspectorConsumer") {
+    group = "verification"
+    description = "Run separate opt-in JVM consumer against official read-only MCP SDK via mutual TLS loopback"
+    dependsOn("jvmTestClasses", "jvmJar")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val jar = tasks.named<Jar>("jvmJar")
+    val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_protected_consumer.py").absolutePath,
+            "--checked-jar",
+            jar
+                .get()
+                .archiveFile
+                .get()
+                .asFile.absolutePath,
+            "--classpath",
+            syntheticReplayTest.get().classpath.asPath,
+            "--java",
+            syntheticReplayTest
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
         )
     }
 }

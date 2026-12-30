@@ -87,6 +87,10 @@ use the resolved version's state cookbook and the same principle; do not claim f
   Distinguish configuration change from OS process death; a fresh Bundle-owner simulation is not an actual killed process.
 
   The machine library must not depend on a navigator or an Android lifecycle.
+  For other hosts, prefer scoped `projectState`/`combineStates` over a duplicate mutable
+  owner; keep transient events separate. Follow [optional host guidance](../../doc/guides/machine-mvi.md#optional-navigation-and-di-hosts)
+  for AppState, Voyager or Koin. Do not introduce a mandatory DI or alpha dependency;
+  require concrete consumer evidence before adding a bridge.
 - Definition IDs, versions and typed-state names participate in persistence. Evaluate version
   compatibility when renaming states, reordering transitions or changing executable rules.
 
@@ -115,6 +119,8 @@ lifecycle adapter until behavior is verified.
   partial failure, and stale responses with `actron-test`. Verify Pager
   invalidation and lifecycle separately. A type-safe state shape is not proof
   of graph reachability; test guards and ignored actions.
+
+In the Actron checkout, the [executable forwarding scenario](../../actron-statechart/src/commonTest/kotlin/actron/statechart/machine/PagedForwardingCookbookTest.kt) tests these decisions through a real Store without a Paging dependency.
 
 ## Implement and verify
 

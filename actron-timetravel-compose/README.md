@@ -224,9 +224,17 @@ Status: **supported API**, in the fork [roman-n1/actron](https://github.com/roma
 ## Dependency
 
 ```kotlin
-// debug source set only: this module must not be in a release dependency graph
-implementation("io.github.roman-n1:actron-timetravel-compose:1.0.0-beta.3")
+// Android application: debug only, including its transitive recorder dependency.
+dependencies {
+    debugImplementation(platform("io.github.roman-n1:actron-bom:$actronVersion"))
+    debugImplementation("io.github.roman-n1:actron-timetravel-compose")
+}
 ```
+
+The module must not be in an ordinary release dependency graph. Use `src/debug` in the Android
+application module (`:app` or `:androidApp`), not the single-variant shared KMP module, and a
+separate developer-only module/application for other KMP targets. See the
+[full release/debug setup](../README.md#installation) and [physical release isolation](../doc/guides/release-boundary.md).
 
 The library's CI runs `checkDebugGraph`: no production module of actron depends on
 `actron-timetravel` or this module, so what an app keeps in a debug source set stays there.

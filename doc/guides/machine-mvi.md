@@ -38,6 +38,35 @@ For cross-screen time travel, use [Decompose session restoration](../../actron-d
 Machine serialization cannot infer navigation or reverse server mutations: routing must participate
 through Decompose's serializers and resumed commands must be safe to restart.
 
+## Optional navigation and DI hosts
+
+The host may be a ViewModel, a Decompose component, or an independently chosen navigation
+or DI framework. Keep the machine as the only writer of its state; use `projectState` and
+`combineStates` for display values. Equal projected current values are conflated, but
+transient events are not state: observe them separately. A collector owns its own subscription;
+ending a collector does not end the Store, and direct `StateFlow.value` derives the latest
+committed values without a hidden collection scope. Combining independent stores is not an
+atomic multi-machine transaction.
+
+- **Jetpack AppState:** StateStore and Transform are alpha as of this evaluation. Do not copy
+  a machine's writable state into another state store to integrate a UI. Reach for Actron's
+  existing read-only projections first; consider an app-owned one-way snapshot-derived
+  projection only when a real use case benefits from it. Keep effects separate.
+- **Voyager:** an application-owned `ScreenModel` can create the Store in its own lifetime
+  and close it on disposal. Use a distinct stable entry key/tag for each occurrence of a
+  screen. Navigation restoration of screen arguments is not restoration of the Store's
+  snapshot. Test same-screen instances, recreation and removing only the intended entry.
+- **Koin:** inject repositories and factories into the app's existing entry owner (for
+  example an Android ViewModel); do not register an entry-bound Store as a global singleton.
+  Stable entry identity and the owner's lifetime determine which instance survives, not
+  repeated injection calls or new runtime parameters. Use the existing saved-state contract
+  where applicable.
+
+These are integration boundaries, not shipped AppState/Voyager/Koin adapters or tested
+third-party runtime recipes. Add a dedicated module only after a concrete consumer shows
+fewer ownership errors or materially less boilerplate, with lifecycle, restoration and
+ordinary core-consumer checks. See [the evaluation](../internal/design/2026-10-06-competitive-roadmap.md#p5-assessment--2026-12-28).
+
 ## One writer, one ordered input stream
 
 ```text

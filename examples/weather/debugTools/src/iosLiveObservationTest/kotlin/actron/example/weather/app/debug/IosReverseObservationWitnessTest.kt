@@ -3,6 +3,10 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.developer.session.ReadOnlyMessageSession
+import actron.developer.session.ReadOwnerDecision
+import actron.developer.session.ReadSessionConsent
+import actron.developer.session.ReadSessionReply
 import actron.example.weather.core.domain.City
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
@@ -74,15 +78,15 @@ class IosReverseObservationWitnessTest {
                     client.underLocalAuthority(endpoint, router) {
                         // Viewer tries Next before the local owner decides.
                         negotiate()
-                        assertEquals(OfflineMessageReply.Closed, protocol.receive(receiveBinary()))
+                        assertEquals(ReadSessionReply.Closed, protocol.receive(receiveBinary()))
                     }
                     client.underLocalAuthority(endpoint, router) {
                         val pending = negotiate()
-                        assertIs<OfflineMessageReply.FinalFrame>(decide(pending, false))
+                        assertIs<ReadSessionReply.FinalFrame>(decide(pending, false))
                     }
                     client.underLocalAuthority(endpoint, router) {
                         val pending = negotiate()
-                        assertIs<OfflineMessageReply.Frame>(decide(pending, true))
+                        assertIs<ReadSessionReply.Frame>(decide(pending, true))
                         assertDisplay(read(), OfflineSearchPhase.Idle)
                         assertTrue(socket.incoming.tryReceive().isFailure)
                         owner.finishSearch()
@@ -90,16 +94,16 @@ class IosReverseObservationWitnessTest {
                         val latest = assertDisplay(read(), OfflineSearchPhase.Success)
                         assertTrue(latest.ordinal > 2)
                         assertEquals(OfflineObservationPacket.Drained(latest.ordinal), packet(read()))
-                        assertEquals(OfflineMessageReply.Closed, protocol.receive(receiveBinary()))
+                        assertEquals(ReadSessionReply.Closed, protocol.receive(receiveBinary()))
                     }
                     client.underLocalAuthority(endpoint, router) {
                         val pending = negotiate()
-                        assertIs<OfflineMessageReply.Frame>(decide(pending, true))
+                        assertIs<ReadSessionReply.Frame>(decide(pending, true))
                         val baseline = assertDisplay(read(), OfflineSearchPhase.Success)
                         assertEquals(1L, baseline.ordinal)
                         assertEquals(1, owner.calls)
                         router.close()
-                        val revoked = assertIs<OfflineMessageReply.FinalFrame>(read())
+                        val revoked = assertIs<ReadSessionReply.FinalFrame>(read())
                         assertEquals(OfflineObservationPacket.Closed, OfflineObservationWire.decode(revoked.bytes, OfflineObservationMode.Display))
                     }
                 } finally {
@@ -129,10 +133,10 @@ class IosReverseObservationWitnessTest {
         assertTrue(error.origin.code in setOf(NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasUnknownRoot))
     }
 
-    private fun packet(reply: OfflineMessageReply): OfflineObservationPacket = OfflineObservationWire.decode(assertIs<OfflineMessageReply.Frame>(reply).bytes, OfflineObservationMode.Display)
+    private fun packet(reply: ReadSessionReply): OfflineObservationPacket = OfflineObservationWire.decode(assertIs<ReadSessionReply.Frame>(reply).bytes, OfflineObservationMode.Display)
 
     private fun assertDisplay(
-        reply: OfflineMessageReply,
+        reply: ReadSessionReply,
         phase: OfflineSearchPhase,
     ): OfflineObservationPacket.Display {
         val observation = assertIs<OfflineObservationPacket.Display>(packet(reply))
@@ -168,37 +172,37 @@ private class LocalViewerEndpoint(
 /** Transport owns the socket; existing common protocol owns consent and the queue. */
 private class NativeProviderSession(
     val socket: DefaultClientWebSocketSession,
-    val protocol: OfflineWeatherMessageSession,
+    val protocol: ReadOnlyMessageSession<OfflineViewerRequest>,
 ) {
     suspend fun receiveBinary(): ByteArray = assertIs<Frame.Binary>(socket.incoming.receive()).data
 
     suspend fun negotiate(): OfflineViewerRequest {
-        val reply = assertIs<OfflineMessageReply.Frame>(protocol.receive(receiveBinary()))
+        val reply = assertIs<ReadSessionReply.Frame>(protocol.receive(receiveBinary()))
         assertEquals(OfflineViewerAdmissionSignal.Pending, OfflineObservationControlWire.decodeAdmission(reply.bytes))
         send(reply)
-        return assertIs<OfflineMessageConsent.Pending>(protocol.pendingRequest).request
+        return assertIs<ReadSessionConsent.Pending<OfflineViewerRequest>>(protocol.pendingRequest).request
     }
 
     suspend fun decide(
         pending: OfflineViewerRequest,
         allow: Boolean,
-    ): OfflineMessageReply {
-        val reply = assertIs<OfflineOwnerDecision.Respond>(protocol.decide(pending, allow)).reply
+    ): ReadSessionReply {
+        val reply = assertIs<ReadOwnerDecision.Respond>(protocol.decide(pending, allow)).reply
         send(reply)
         return reply
     }
 
-    suspend fun read(): OfflineMessageReply {
+    suspend fun read(): ReadSessionReply {
         val reply = protocol.receive(receiveBinary())
         send(reply)
         return reply
     }
 
-    private suspend fun send(reply: OfflineMessageReply) {
+    private suspend fun send(reply: ReadSessionReply) {
         when (reply) {
-            is OfflineMessageReply.Frame -> socket.send(Frame.Binary(true, reply.bytes))
-            is OfflineMessageReply.FinalFrame -> socket.send(Frame.Binary(true, reply.bytes))
-            OfflineMessageReply.Closed -> Unit
+            is ReadSessionReply.Frame -> socket.send(Frame.Binary(true, reply.bytes))
+            is ReadSessionReply.FinalFrame -> socket.send(Frame.Binary(true, reply.bytes))
+            ReadSessionReply.Closed -> Unit
         }
     }
 }
