@@ -70,8 +70,9 @@ def decode_snapshot(raw):
 
 
 class UnixSnapshotSource:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, decode=decode_snapshot):
         self.path = path
+        self.decode = decode
 
     def __call__(self):
         # One connection, one bounded response, no request body. This AF_UNIX
@@ -88,7 +89,7 @@ class UnixSnapshotSource:
                 peer.settimeout(remaining)
                 chunk = peer.recv(min(4096, MAX_BYTES + 1 - len(body)))
                 if not chunk:
-                    return decode_snapshot(bytes(body))
+                    return self.decode(bytes(body))
                 body.extend(chunk)
             raise ValueError("Oversize protected synthetic viewing snapshot")
 

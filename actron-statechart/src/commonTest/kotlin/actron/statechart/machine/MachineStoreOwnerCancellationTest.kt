@@ -5,6 +5,8 @@ package actron.statechart.machine
 import actron.core.Action
 import actron.core.Event
 import actron.core.ExceptionHandler
+import actron.core.StoreProbe
+import actron.core.StoreTrace
 import actron.observability.FailureDescriptor
 import actron.statechart.ActionMatcher
 import actron.statechart.AtomicState
@@ -21,9 +23,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -32,6 +36,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /** An executor whose owner ended must not accept inputs for a dead scheduler. */
 class MachineStoreOwnerCancellationTest {
@@ -248,6 +253,8 @@ class MachineStoreOwnerCancellationTest {
             val owner = SupervisorJob()
             val boom = CancellationException("synthetic active failure")
             val committed = mutableListOf<MachineInput<Ping>>()
+            val handled = mutableListOf<Throwable>()
+            val reported = mutableListOf<StoreTrace.FailureReported>()
             val store =
                 MachineStore(
                     machine,
@@ -267,7 +274,10 @@ class MachineStoreOwnerCancellationTest {
                                 }
                             },
                         ),
-                ) { exceptionHandler(ExceptionHandler.Ignore) }
+                ) {
+                    exceptionHandler(ExceptionHandler { handled += it })
+                    probe(StoreProbe { if (it is StoreTrace.FailureReported) reported += it })
+                }
             try {
                 assertEquals(Admission.Accepted, store.admit(Ping))
                 runCurrent()
@@ -275,6 +285,124 @@ class MachineStoreOwnerCancellationTest {
                 assertEquals(CommandId(1), failure.command)
                 assertEquals(FailureDescriptor.of(boom), failure.failure)
                 assertTrue(store.currentState.commands.isEmpty())
+                assertEquals(1, committed.count { it is MachineInput.CommandFailed })
+                assertEquals(1, handled.size, "the public handler sees the active cancellation failure once")
+                assertEquals(1, reported.size, "the probe reports the active cancellation failure once")
+                assertSame(boom, handled.single(), "the public handler sees the original exception")
+                assertSame(boom, reported.single().error, "FailureReported contains the same exception")
+            } finally {
+                owner.cancel()
+                store.close()
+                runCurrent()
+            }
+        }
+
+    @Test
+    fun nestedRequestTimeoutIsNotConvertedToServiceResultAndIsReportedExactlyOnce() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val owner = SupervisorJob()
+            val committed = mutableListOf<MachineInput<Ping>>()
+            val handled = mutableListOf<Throwable>()
+            val reported = mutableListOf<StoreTrace.FailureReported>()
+            val handler =
+                commandHandler<String, Ping>(
+                    onFailure = { _, _ -> error("CancellationException must not be remapped as a service failure") },
+                ) {
+                    withTimeout(20.milliseconds) { awaitCancellation() }
+                }
+            val store =
+                MachineStore(
+                    machine,
+                    0,
+                    handler,
+                    CoroutineScope(dispatcher + owner),
+                    coroutineContext = dispatcher,
+                    observers =
+                        listOf(
+                            object : DecisionObserver<Int, Ping, String, Note> {
+                                override fun onCommitted(
+                                    input: actron.core.InputAttribution,
+                                    machineInput: MachineInput<Ping>,
+                                    decision: Decision<Int, String, Note>,
+                                ) {
+                                    committed += machineInput
+                                }
+                            },
+                        ),
+                ) {
+                    exceptionHandler(ExceptionHandler { handled += it })
+                    probe(StoreProbe { if (it is StoreTrace.FailureReported) reported += it })
+                }
+            try {
+                assertEquals(Admission.Accepted, store.admit(Ping))
+                runCurrent()
+                advanceTimeBy(19.milliseconds)
+                runCurrent()
+                assertTrue(handled.isEmpty() && reported.isEmpty())
+                assertTrue(committed.none { it is MachineInput.CommandFailed })
+
+                advanceTimeBy(1.milliseconds)
+                runCurrent()
+                val failure = committed.filterIsInstance<MachineInput.CommandFailed>().single()
+                assertEquals(CommandId(1), failure.command)
+                assertEquals(1, handled.size, "the public handler sees the nested timeout once")
+                assertEquals(1, reported.size, "the probe reports the nested timeout once")
+                val cause = assertIs<CancellationException>(handled.single())
+                assertSame(cause, reported.single().error)
+                assertEquals(FailureDescriptor.of(cause), failure.failure)
+                assertTrue(store.currentState.commands.isEmpty())
+            } finally {
+                owner.cancel()
+                store.close()
+                runCurrent()
+            }
+        }
+
+    @Test
+    fun ownerCancellationDoesNotBecomeAReportedCommandFailure() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val owner = SupervisorJob()
+            val started = CompletableDeferred<Unit>()
+            val committed = mutableListOf<MachineInput<Ping>>()
+            val handled = mutableListOf<Throwable>()
+            val reported = mutableListOf<StoreTrace.FailureReported>()
+            val store =
+                MachineStore(
+                    machine,
+                    0,
+                    CommandHandler<String, Ping> { _, _ ->
+                        started.complete(Unit)
+                        awaitCancellation()
+                    },
+                    CoroutineScope(dispatcher + owner),
+                    coroutineContext = dispatcher,
+                    observers =
+                        listOf(
+                            object : DecisionObserver<Int, Ping, String, Note> {
+                                override fun onCommitted(
+                                    input: actron.core.InputAttribution,
+                                    machineInput: MachineInput<Ping>,
+                                    decision: Decision<Int, String, Note>,
+                                ) {
+                                    committed += machineInput
+                                }
+                            },
+                        ),
+                ) {
+                    exceptionHandler(ExceptionHandler { handled += it })
+                    probe(StoreProbe { if (it is StoreTrace.FailureReported) reported += it })
+                }
+            try {
+                assertEquals(Admission.Accepted, store.admit(Ping))
+                runCurrent()
+                assertTrue(started.isCompleted)
+                owner.cancel()
+                runCurrent()
+                assertTrue(committed.none { it is MachineInput.CommandFailed })
+                assertTrue(handled.isEmpty())
+                assertTrue(reported.isEmpty())
             } finally {
                 owner.cancel()
                 store.close()

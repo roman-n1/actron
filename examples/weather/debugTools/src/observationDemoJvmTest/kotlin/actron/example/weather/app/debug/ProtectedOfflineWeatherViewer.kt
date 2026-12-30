@@ -47,81 +47,52 @@ internal object ProtectedOfflineWeatherViewer {
             check(requireNotNull(tls.localCertificates).isNotEmpty())
             val input = DataInputStream(socket.inputStream)
             val output = DataOutputStream(socket.outputStream)
-            val versionRequest = ByteArray(OfflineObservationControlWire.VERSION_REQUEST_BYTES)
-            input.readFully(versionRequest)
-            when (val admission = router.requestAttach(OfflineObservationControlWire.decodeVersionRequest(versionRequest))) {
-                is OfflineViewerRequestResult.Pending -> servePending(admission.request, router, input, output, approve)
-                else -> output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
+            // The very same admission and demand session is used by message transports.
+            OfflineWeatherMessageSession(router).use { session ->
+                serveSession(session, input, output, approve)
             }
         }
     }
 
-    private fun servePending(
-        request: OfflineViewerRequest,
-        router: OfflineWeatherViewerRouter,
+    private fun serveSession(
+        session: OfflineWeatherMessageSession,
         input: DataInputStream,
         output: DataOutputStream,
         approve: (OfflineViewerRequest) -> Boolean,
     ) {
-        try {
-            output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Pending))
-            if (!approve(request)) {
-                output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
-                return
-            }
-            when (val attached = router.allow(request)) {
-                is OfflineViewerAttachResult.Attached -> serveAttached(attached.key, router, input, output)
-                OfflineViewerAttachResult.Denied -> output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
-            }
-        } finally {
-            router.cancel(request)
+        val versionRequest = ByteArray(OfflineObservationControlWire.VERSION_REQUEST_BYTES)
+        input.readFully(versionRequest)
+        if (!writeReply(session.receive(versionRequest), output)) return
+        val pending = session.pendingRequest
+        check(pending is OfflineMessageConsent.Pending)
+        val decision = session.decide(pending.request, approve(pending.request))
+        if (decision !is OfflineOwnerDecision.Respond || !writeReply(decision.reply, output)) return
+        while (true) {
+            val demand = input.read()
+            if (demand == -1) return
+            if (!writeReply(session.receive(byteArrayOf(demand.toByte())), output)) return
         }
     }
 
-    private fun serveAttached(
-        key: OfflineViewerAttachment,
-        router: OfflineWeatherViewerRouter,
-        input: DataInputStream,
+    private fun writeReply(
+        reply: OfflineMessageReply,
         output: DataOutputStream,
-    ) {
-        try {
-            output.write(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Attached))
-            while (true) {
-                when (input.read()) {
-                    -1 -> return
-                    NEXT -> if (!writeObservation(router.poll(key).update, output)) return
-                    else -> throw IOException("Invalid synthetic viewer request")
-                }
+    ): Boolean =
+        when (reply) {
+            is OfflineMessageReply.Frame -> {
+                output.write(reply.bytes)
+                true
             }
-        } finally {
-            router.detach(key)
+
+            is OfflineMessageReply.FinalFrame -> {
+                output.write(reply.bytes)
+                false
+            }
+
+            OfflineMessageReply.Closed -> {
+                throw IOException("Invalid synthetic viewer request")
+            }
         }
-    }
-
-    private fun writeObservation(
-        update: OfflineObservationPoll,
-        output: DataOutputStream,
-    ): Boolean {
-        val packet =
-            when (update) {
-                is OfflineObservationPoll.Ready -> {
-                    when (val payload = update.observation.payload) {
-                        is OfflineObservationPayload.PhaseOnly -> OfflineObservationPacket.Phase(update.observation.ordinal, payload.phase)
-                        is OfflineObservationPayload.Display -> OfflineObservationPacket.Display(update.observation.ordinal, WeatherLiveSearchSnapshot.encode(payload.frame))
-                    }
-                }
-
-                is OfflineObservationPoll.Drained -> {
-                    OfflineObservationPacket.Drained(update.through)
-                }
-
-                OfflineObservationPoll.Closed -> {
-                    OfflineObservationPacket.Closed
-                }
-            }
-        output.write(OfflineObservationWire.encode(packet))
-        return packet != OfflineObservationPacket.Closed
-    }
 
     fun readObservation(
         input: DataInputStream,

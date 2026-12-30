@@ -11,6 +11,7 @@ import actron.core.PluginPatch
 import actron.core.PluginScope
 import actron.core.StateSaver
 import actron.core.Store
+import actron.core.StoreBoundaryFailure
 import actron.core.StoreHandlerMetadata
 import actron.core.StoreInternalApi
 import actron.core.StorePatch
@@ -20,6 +21,7 @@ import actron.core.StoreSetting
 import actron.core.StoreTrace
 import actron.core.createRuntimeStore
 import actron.core.currentInputId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -234,7 +236,11 @@ internal class MachineStoreImpl<C : Any, A : Action, CMD : Any, E : Event>(
             clock,
             mailboxImpl,
             feed = ::enqueue,
-            report = ::report,
+            report = { error ->
+                // The scheduler has already distinguished a failure from job cancellation. A
+                // cancellation exception must cross the Store launch as a failure, retaining its cause.
+                report(if (error is CancellationException) StoreBoundaryFailure(error) else error)
+            },
             recovery = recovery,
             activities = machine.activities,
             onClosed = { queued, running -> observe { it.onClosed(queued, running) } },

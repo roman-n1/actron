@@ -14,6 +14,7 @@ import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.push
+import com.arkivanov.essenty.instancekeeper.InstanceKeeper
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
@@ -25,8 +26,10 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 
 class RestorableComponentTest {
     @Serializable private data object Tick : Action
@@ -79,6 +82,65 @@ class RestorableComponentTest {
                 host.close()
                 lifecycle.destroy()
             }
+        }
+
+    @Test
+    fun failedReplacementClosesPartialGenerationAndAllowsRetryOfTheSameCheckpoint() =
+        runTest {
+            val lifecycle = LifecycleRegistry().apply { resume() }
+            val roots = mutableListOf<DemoRoot>()
+            val destroyed = mutableListOf<Int>()
+            val boom = IllegalStateException("replacement child factory failed")
+            val host =
+                RestorableComponent(DefaultComponentContext(lifecycle), "demo", "1", listOf(definition), coroutineContext) { context ->
+                    val index = roots.size
+                    context.instanceKeeper.put(
+                        "generation-receipt",
+                        object : InstanceKeeper.Instance {
+                            override fun onDestroy() {
+                                destroyed += index
+                            }
+                        },
+                    )
+                    val root = DemoRoot(context, definition)
+                    roots += root
+                    if (index == 1) throw boom
+                    root
+                }
+            try {
+                val original = host.component.value
+                val initial = original.stack.value.active.instance
+                initial.dispatchAndAwait(Tick)
+                val saved = host.checkpoint()
+
+                assertEquals(boom.message, assertFailsWith<IllegalStateException> { host.continueFrom(saved) }.message)
+                assertEquals(2, roots.size)
+                val partial =
+                    roots
+                        .last()
+                        .stack.value.active.instance
+                assertEquals(Admission.Closed, initial.admit(Tick), "a valid restore does not roll back to the old executor")
+                assertEquals(Admission.Closed, partial.admit(Tick), "the failed replacement must not leave a live executor")
+                assertEquals(listOf(1), destroyed, "the failed generation's keeper is destroyed once")
+                assertSame(original, host.component.value, "the failed replacement is never published")
+
+                host.continueFrom(saved)
+                val restored = host.component.value
+                assertEquals(3, roots.size)
+                assertSame(roots.last(), restored)
+                val store = restored.stack.value.active.instance
+                store.startAndAwait()
+                assertNotSame(initial, store)
+                assertNotSame(partial, store)
+                assertEquals(1, store.currentState.context)
+                store.dispatchAndAwait(Tick)
+                assertEquals(2, store.currentState.context)
+                assertEquals(listOf(1, 0), destroyed)
+            } finally {
+                host.close()
+                lifecycle.destroy()
+            }
+            assertEquals(listOf(1, 0, 2), destroyed)
         }
 
     @Test

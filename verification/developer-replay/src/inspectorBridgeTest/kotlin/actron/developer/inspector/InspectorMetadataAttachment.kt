@@ -1,4 +1,4 @@
-package actron.example.weather.app.debug
+package actron.developer.inspector
 
 import java.io.IOException
 
@@ -8,9 +8,11 @@ internal class InspectorMetadataDefinition(
     val definition: String,
     val version: String,
     nodes: Set<String>,
-    private val transitionCount: Int,
+    val transitionCount: Int,
 ) {
     private val nodes = nodes.toSet()
+
+    fun nodeIds(): Set<String> = nodes.toSet()
 
     init {
         require(instance.isNotBlank() && definition.isNotBlank() && version.isNotBlank())

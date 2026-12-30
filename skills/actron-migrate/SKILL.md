@@ -92,3 +92,5 @@ For paged forwarding, model stable selected IDs and the frozen send operation.
 Keep `PagingData` and the page loading state outside the machine. Preserve
 selection when an unrelated page is unloaded, and test that a partial failure
 retries only the failed recipients.
+
+In the Actron checkout, the [executable forwarding scenario](../../actron-statechart/src/commonTest/kotlin/actron/statechart/machine/PagedForwardingCookbookTest.kt) tests these decisions through a real Store without a Paging dependency.

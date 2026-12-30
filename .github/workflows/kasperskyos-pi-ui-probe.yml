@@ -5,13 +5,14 @@ on:
     paths:
       - '.github/workflows/kasperskyos-pi-ui-probe.yml'
       - 'verification/native-host/kasperskyos/pi-ui-probe/**'
+      - 'verification/native-host/kasperskyos/js-probe/quickjs-kos-allocator.patch'
 
 permissions:
   contents: read
 
 jobs:
   kotlin-js-ui:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/actron-kasperskyos-pi-native-ui'
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,7 +39,31 @@ jobs:
           install -m644 "${files[0]}" "$RUNNER_TEMP/actron-kos-pi-ui/actron-ui.js"
           node "$project/node-contract.cjs" "$RUNNER_TEMP/actron-kos-pi-ui/actron-ui.js" | tee "$RUNNER_TEMP/actron-kos-pi-ui/node-output.txt"
           grep -Fx 'ACTRON KOS PI UI contract: transitions, reset, invalid input and independent sessions passed' "$RUNNER_TEMP/actron-kos-pi-ui/node-output.txt"
+          grep -Fx 'ACTRON KOS PI async Store: timer, event, reset, close and isolation passed' "$RUNNER_TEMP/actron-kos-pi-ui/node-output.txt"
           (cd "$RUNNER_TEMP/actron-kos-pi-ui" && sha256sum actron-ui.js > SHA256SUMS)
+      - name: Verify the same JS through the bounded C bridge on Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          project="$PWD/verification/native-host/kasperskyos/pi-ui-probe"
+          artifact="$RUNNER_TEMP/actron-kos-pi-ui"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          curl --fail --location --retry 2 -o quickjs.tar.xz https://bellard.org/quickjs/quickjs-2026-06-04.tar.xz
+          echo 'b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a  quickjs.tar.xz' | sha256sum -c -
+          tar xf quickjs.tar.xz
+          cd quickjs-2026-06-04
+          patch -p1 < "$project/../js-probe/quickjs-kos-allocator.patch"
+          for source in quickjs libregexp libunicode cutils dtoa; do
+            cc -std=gnu11 -O2 -D_GNU_SOURCE -DACTRON_KOS_PROBE -DCONFIG_VERSION='"2026-06-04"' -c "$source.c" -o "$source.o"
+          done
+          ar rcs libquickjs.a ./*.o
+          python3 "$project/embed-ui.py" "$artifact" "$work/actron-ui-js.h"
+          cc -std=gnu11 -Wall -Wextra -Werror -I "$work" -isystem "$PWD" \
+            "$project/ui-bridge.c" "$project/bridge-contract.c" libquickjs.a -lm -pthread -o "$work/bridge-contract"
+          "$work/bridge-contract" 2>&1 | tee "$artifact/c-bridge-output.txt"
+          grep -Fx 'ACTRON KOS PI C Store: close drains owned work; independent sessions passed' "$artifact/c-bridge-output.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: actron-kos-pi-ui
