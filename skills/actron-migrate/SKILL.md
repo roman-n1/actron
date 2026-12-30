@@ -66,6 +66,16 @@ link entry points can still create it, and plan normalization or migration
 before removal. Include the evidence and assumptions in the plan; when
 implementing, turn a concrete witness and a forbidden input into tests.
 
+## Select production versus developer dependencies
+
+Use the published version's [BOM installation guidance](../../README.md#installation).
+The BOM aligns versions; it does not make a dependency debug-only. Keep the Inspector and
+time-travel integration out of `commonMain`/normal release: use `debugImplementation` and
+`src/debug` in the Android application module, not `androidMain` of a single-variant shared
+KMP library, or a separate developer-only KMP composition root. Keep the test kit in tests.
+Verify the actual release classpath/package using [release isolation](../../doc/guides/release-boundary.md);
+a visibility flag alone is not evidence. Optional telemetry needs an explicit app decision.
+
 ## Plan, then implement the requested slice
 
 - **Plan:** show the starting file paths, one candidate machine boundary, which

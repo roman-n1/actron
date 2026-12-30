@@ -1,4 +1,4 @@
-package actron.example.weather.app.debug
+package actron.developer.session
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -12,7 +12,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 
 /** Disposable keys for synthetic loopback demonstrations only. Never uses the system trust store. */
-internal object DisposableOfflineViewerIdentities {
+internal object DisposableReadSessionIdentities {
     fun localPair(): Pair<SSLContext, SSLContext> =
         withTemporaryFolder { folder, password ->
             val server = identity(folder, "server", password)

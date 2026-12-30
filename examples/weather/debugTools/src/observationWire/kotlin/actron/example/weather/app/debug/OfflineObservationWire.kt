@@ -1,5 +1,7 @@
 package actron.example.weather.app.debug
 
+import actron.developer.session.ReadSessionControl
+
 internal enum class OfflineObservationMode(
     val version: Int,
 ) {
@@ -196,17 +198,17 @@ internal object OfflineObservationWire {
 
 /** Admission and demand bytes are separate from observation envelope framing. */
 internal object OfflineObservationControlWire {
-    const val VERSION_REQUEST_BYTES = 4
-    const val NEXT_CODE = 1
-    const val DENIED_CODE = 0
-    const val PENDING_CODE = 1
-    const val ATTACHED_CODE = 2
+    const val VERSION_REQUEST_BYTES = ReadSessionControl.VERSION_REQUEST_BYTES
+    const val NEXT_CODE = ReadSessionControl.NEXT_CODE
+    const val DENIED_CODE = ReadSessionControl.DENIED_CODE
+    const val PENDING_CODE = ReadSessionControl.PENDING_CODE
+    const val ATTACHED_CODE = ReadSessionControl.ATTACHED_CODE
 
-    fun encodeVersionRequest(version: Int): ByteArray = ByteArray(VERSION_REQUEST_BYTES).also { writeInt(it, 0, version) }
+    fun encodeVersionRequest(version: Int): ByteArray = ReadSessionControl.encodeVersion(version)
 
     fun decodeVersionRequest(frame: ByteArray): Int {
         require(frame.size == VERSION_REQUEST_BYTES) { "Invalid viewer version request" }
-        return readInt(frame, 0)
+        return ReadSessionControl.decodeVersion(frame)
     }
 
     fun encodeAdmission(signal: OfflineViewerAdmissionSignal): ByteArray =
@@ -228,10 +230,10 @@ internal object OfflineObservationControlWire {
         }
     }
 
-    fun encodeNext(): ByteArray = byteArrayOf(NEXT_CODE.toByte())
+    fun encodeNext(): ByteArray = ReadSessionControl.next()
 
     fun requireNext(frame: ByteArray) {
-        require(frame.size == 1 && frame[0].unsigned() == NEXT_CODE) { "Invalid viewer demand" }
+        require(ReadSessionControl.validNext(frame)) { "Invalid viewer demand" }
     }
 }
 

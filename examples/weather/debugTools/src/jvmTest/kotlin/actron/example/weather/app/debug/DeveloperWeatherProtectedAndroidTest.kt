@@ -1,5 +1,6 @@
 package actron.example.weather.app.debug
 
+import actron.developer.session.DisposableReadSessionIdentities
 import actron.example.weather.feature.cities.presentation.CitySearchState
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -41,7 +42,7 @@ class DeveloperWeatherProtectedAndroidTest {
         check(adb("-s", serial, "shell", "getprop", "ro.kernel.qemu").trim() == "1")
         val owner = EmulatorOwner(serial, "actron-protected-owner")
         owner.run {
-            val tls = DisposableOfflineViewerIdentities.viewerForDevice(owner::provision)
+            val tls = DisposableReadSessionIdentities.viewerForDevice(owner::provision)
             val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
             val listener = tls.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
             listener.use {
@@ -117,7 +118,7 @@ class DeveloperWeatherProtectedAndroidTest {
         check(adb("-s", serial, "shell", "getprop", "ro.kernel.qemu").trim() == "1")
         val owner = EmulatorOwner(serial, "actron-protected-${UUID.randomUUID().toString().replace("-", "")}")
         owner.run {
-            val tls = DisposableOfflineViewerIdentities.viewerForDevice(owner::provision)
+            val tls = DisposableReadSessionIdentities.viewerForDevice(owner::provision)
             val loopback: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
             val listener = tls.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
             listener.use {

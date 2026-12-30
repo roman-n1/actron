@@ -146,12 +146,26 @@ def decode_group(raw, vocabulary_by_id):
 
 
 class GroupReader:
-    def __init__(self, receive):
+    def __init__(self, receive, close_source=lambda: None):
         self.receive = receive
+        self.close_source = close_source
         self.lock = threading.Lock()
         self.closed = False
         self.following = {}
         self.revoked = set()
+
+    def close(self):
+        with self.lock:
+            self._finish()
+
+    def _finish(self):
+        if not self.closed:
+            self.closed = True
+            self.following.clear()
+            try:
+                self.close_source()
+            except OSError:
+                pass
 
     def read(self):
         with self.lock:
@@ -160,8 +174,7 @@ class GroupReader:
             try:
                 snapshot = self.receive()
                 if snapshot.closed:
-                    self.closed = True
-                    self.following.clear()
+                    self._finish()
                     return snapshot
                 next_following = {}
                 for entry in snapshot.attached:
@@ -176,8 +189,7 @@ class GroupReader:
                 self.following = next_following
                 return snapshot
             except (OSError, ValueError):
-                self.closed = True
-                self.following.clear()
+                self._finish()
                 return GroupSnapshot(True)
 
     def list_machines(self):

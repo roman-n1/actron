@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
@@ -130,5 +132,35 @@ gradle.projectsEvaluated {
     val selected = providers.gradleProperty("actronMutationModule")
     if (selected.isPresent) {
         project(selected.get()).apply(from = rootProject.file("gradle/mutation-diff.gradle"))
+    }
+}
+
+// The pinned Vanniktech Central release plugin stages every non-snapshot project in a
+// local Maven repository and uploads only in its successful end-of-build service.
+// This final task reads those exact repositories, not a separately rebuilt Consumer
+// repository. A failed verification makes the build fail before the upload service runs.
+gradle.projectsEvaluated {
+    val publishers = subprojects.filter { it.pluginManager.hasPlugin("actron.publish") }
+    tasks.register<Exec>("verifyAndReleaseMavenCentral") {
+        group = "publishing"
+        description = "Verify the actual Central staging files before releasing the signed publications."
+        dependsOn(publishers.map { it.tasks.named("publishAndReleaseToMavenCentral") })
+        val groupId = providers.gradleProperty("actron.fork.group").get()
+        val versionId = providers.gradleProperty("actron.fork.version").get()
+        check(!versionId.endsWith("-SNAPSHOT")) { "Only immutable release staging is supported" }
+        val staging =
+            publishers.map { publisher ->
+                val repository =
+                    publisher.extensions
+                        .getByType<PublishingExtension>()
+                        .repositories
+                        .getByName("mavenCentral") as MavenArtifactRepository
+                check(repository.url.scheme == "file") { "Central repository must be local before upload: ${publisher.path}" }
+                File(repository.url).absolutePath
+            }
+        check(staging.isNotEmpty() && staging.distinct().size == publishers.size) { "Expected distinct project staging repositories" }
+        workingDir(rootDir)
+        commandLine(listOf("python3", "verification/published-consumer/verify_central_staging.py", groupId, versionId) + staging)
+        notCompatibleWithConfigurationCache("Verifies the same local publication repositories before the Central build service finishes")
     }
 }

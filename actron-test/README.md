@@ -17,7 +17,8 @@ Follow [installation](../README.md#installation). Add this to the test source se
 
 ```kotlin
 commonTest.dependencies {
-    implementation("io.github.roman-n1:actron-test:$actronVersion")
+    implementation(project.dependencies.platform("io.github.roman-n1:actron-bom:$actronVersion"))
+    implementation("io.github.roman-n1:actron-test")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 ```

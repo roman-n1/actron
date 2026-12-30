@@ -1,5 +1,6 @@
 package actron.example.weather.app.debug
 
+import actron.developer.session.DisposableReadSessionIdentities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +51,7 @@ internal class ProtectedOfflineWeatherDemoPeer : AutoCloseable {
     suspend fun run(session: OfflineWeatherDemoSession) =
         withContext(Dispatchers.IO) {
             try {
-                val (server, client) = DisposableOfflineViewerIdentities.localPair()
+                val (server, client) = DisposableReadSessionIdentities.localPair()
                 if (!stopSignal.isDone) runPeer(server, client, session)
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
