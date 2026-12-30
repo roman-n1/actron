@@ -2,7 +2,7 @@
 # Boot-only experiment. No RPM, no guest application, no authentication bypass.
 set -euo pipefail
 diagnostic_mode="${ACTRON_DIAGNOSTIC_MODE:-boot}"
-[[ "$diagnostic_mode" == boot || "$diagnostic_mode" == adt-connect ]]
+[[ "$diagnostic_mode" == boot || "$diagnostic_mode" == adt-connect || "$diagnostic_mode" == adt-stdin ]]
 archive="${1:?absolute official archive path}"
 out="${2:?absolute new evidence path}"
 [[ "$archive" == /* && "$out" == /* ]]
@@ -136,6 +136,25 @@ while (( SECONDS < deadline )); do
     forced_tty=not-probed
     # Compare both documented ADT modes only after independent SSH readiness.
     if [[ "$ipv4" == ssh-banner || "$ipv6" == ssh-banner ]]; then
+        if [[ "$diagnostic_mode" == adt-stdin ]]; then
+            # This experiment is valid only on the owned IPv4 forwarder from
+            # the previous real trace. No input bytes or trust changes.
+            if [[ "$ipv4" != ssh-banner || "$owned" != yes || "$qemu_alive" != yes ]]; then
+                sleep 3
+                continue
+            fi
+            printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$attempt" "$qemu_alive" "$owned" "$ipv4" "$ipv6" stdin-only not-probed >> "$out/boot-classification.tsv"
+            phase=adt-stdin-diagnosis
+            printf "boot=unverified\napp_execution=not-tested\n" > "$out/boot-result.txt"
+            # The probe emits only finite classifications; tee the same report
+            # into the job log so a browser download is never required.
+            python3 "$here/stdin_probe.py" "$adt" "$name" | tee "$out/adt-stdin-report.json"
+            if python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["identity_classification"] == "guest-boot-verified" else 1)' "$out/adt-stdin-report.json"; then
+                printf "boot=verified\napp_execution=not-tested\n" > "$out/boot-result.txt"
+            fi
+            capture_display final
+            exit 0
+        fi
         if [[ "$diagnostic_mode" == adt-connect ]]; then
             # Report witness precondition before the distinct, bounded trace.
             printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$attempt" "$qemu_alive" "$owned" "$ipv4" "$ipv6" 'trace-only' 'not-probed' >> "$out/boot-classification.tsv"

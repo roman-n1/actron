@@ -76,3 +76,34 @@ IPv4-only resolver comparison is warranted only if actual trace evidence shows
 that ADT exclusively attempts the refused IPv6 route, with no IPv4, other-address
 or other-port attempts; it is not part of this
 change.
+
+### Registered ADT local stdin lifetime
+
+The prior exact run returned a complete trace with one IPv4
+`EINPROGRESS`, zero IPv6 connects and no other endpoints. Both traced and
+untraced invocations exited zero with empty stdout. A separate SSH-banner
+probe established an owned IPv4 forwarder; it did not identify the guest.
+
+This experiment compares three invocations of the same official registered
+ADT command after the owned IPv4 banner: a pipe closed immediately, an open
+but empty pipe, and a pipe closed immediately again. The earlier real
+diagnostic used /dev/null; this matched control varies only pipe lifetime. No input bytes are sent and no authentication,
+host trust, resolver, port, guest or vendor configuration is changed. Each
+child has a private process group, a twelve-second deadline and a bounded
+stdout/stderr capture. The report exports fixed classifications only, not
+command output, diagnostics, raw trace content or credential values. The
+identical finite report is emitted in the job log and artifact.
+
+An exact successful architecture response is not a boot witness. For a
+successful mode, follow with the existing strict OS identity and deliberate
+exit-23 command witness. If the architecture succeeds only while stdin is
+open, this supports but does not prove a local EOF-lifetime hypothesis;
+compare the final closed control. A timeout, empty stdout, incorrect OS
+identity, or absent command marker is not a boot proof. Even if the guest
+identity is verified, no application runs in this separate diagnosis.
+
+`test_stdin_probe.py` exercises real local child processes in both modes,
+timeout/output bounds, redaction, and the independent identity controls.
+The distinct push-only workflow keeps all existing official archive,
+network namespace, ownership, and cleanup safeguards. It does not rerun
+an earlier workflow or alter required checks.
