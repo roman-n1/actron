@@ -113,7 +113,8 @@ class WeatherRecordingUiTest {
                 onNodeWithTag("history-entry-3").performClick()
                 when (level) {
                     WeatherShareLevel.Strict -> {
-                        onNodeWithTag("city-search-empty").assertExists()
+                        onNodeWithTag("city-search-redacted").assertExists()
+                        onNodeWithTag("city-search-empty").assertDoesNotExist()
                     }
 
                     WeatherShareLevel.HiddenCities -> {
