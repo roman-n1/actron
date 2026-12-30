@@ -112,6 +112,7 @@ class ScenarioProjectionContractTest {
             )
         val timer = recording.entries.last()
         assertEquals("Timer", timer.details.source)
+        assertEquals(MachineInput.TimerFired(TimerId(1), MachineTime(10.milliseconds)).toString(), timer.details.input)
         assertEquals((started + 10.milliseconds).toString(), timer.at)
         assertEquals(mapOf(actron.statechart.machine.TransitionId(1) to 1L), coverage.last().hits)
         assertEquals(listOf("Cancel timer t1", "Cancel scope a1", "Emit Done"), timer.details.operations)
@@ -169,6 +170,7 @@ class ScenarioProjectionContractTest {
             calls,
         )
         assertEquals(listOf(0L, 0L, 1L, 1L, 1L), prefixes.map { it.hits.values.sum() })
+        assertEquals(listOf(MachineInput.Start(MachineTime.Zero).toString(), "Unknown", "Go", "Unknown", "Crash"), originalDetails.map { it.input })
         assertEquals(listOf("Start", "Schedule", "Emit"), originalDetails.first().operations.map { it.substringBefore(' ') })
         assertEquals(listOf("Cancel timer t1", "Cancel scope a1", "Emit Done"), originalDetails[2].operations)
         assertTrue(originalDetails.last().outcome.contains("Failed"))

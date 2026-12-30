@@ -80,8 +80,17 @@ use the resolved version's state cookbook and the same principle; do not claim f
 - In Weather, components send typed messages through bridges, not component-to-component
   callbacks. Keep navigation in the parent and use `MachineGroup` for routes between Stores;
   it is a separate boundary from the component bridge.
-- Decompose/Android navigation and saved-state integration belong in the application adapter.
+- Decompose/Android navigation and saved-state integration belong in the application adapter. For an optional Android Navigation 3 host, follow the
+  [verified entry-scoped ViewModel recipe](../../actron-persistence/README.md#optional-android-navigation-3-host): stable unique instance keys (even for identical destinations),
+  saveable-state then ViewModel-store decorators, one `savedScreenStore` per entry owner.
+  The back stack, arguments and lifetime stay with the host; Actron restores the machine.
+  Distinguish configuration change from OS process death; a fresh Bundle-owner simulation is not an actual killed process.
+
   The machine library must not depend on a navigator or an Android lifecycle.
+  For other hosts, prefer scoped `projectState`/`combineStates` over a duplicate mutable
+  owner; keep transient events separate. Follow [optional host guidance](../../doc/guides/machine-mvi.md#optional-navigation-and-di-hosts)
+  for AppState, Voyager or Koin. Do not introduce a mandatory DI or alpha dependency;
+  require concrete consumer evidence before adding a bridge.
 - Definition IDs, versions and typed-state names participate in persistence. Evaluate version
   compatibility when renaming states, reordering transitions or changing executable rules.
 
@@ -110,6 +119,8 @@ lifecycle adapter until behavior is verified.
   partial failure, and stale responses with `actron-test`. Verify Pager
   invalidation and lifecycle separately. A type-safe state shape is not proof
   of graph reachability; test guards and ignored actions.
+
+In the Actron checkout, the [executable forwarding scenario](../../actron-statechart/src/commonTest/kotlin/actron/statechart/machine/PagedForwardingCookbookTest.kt) tests these decisions through a real Store without a Paging dependency.
 
 ## Implement and verify
 

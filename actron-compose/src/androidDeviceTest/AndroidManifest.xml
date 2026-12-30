@@ -2,5 +2,6 @@
     <application>
         <!-- The host belongs to the test APK; the published library adds no Activity. -->
         <activity android:name="actron.compose.LifecycleTestActivity" android:exported="true" />
+        <activity android:name="actron.compose.Navigation3TestActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>

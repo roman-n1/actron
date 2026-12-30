@@ -1,4 +1,4 @@
-package actron.example.weather.app.debug
+package actron.developer.inspector
 
 /**
  * One finite, owner-provided set of already-authorized reads. It neither requests
@@ -18,11 +18,13 @@ internal class OwnerApprovedMetadataGroup(
     }
 
     /** Inspect only currently admitted attachments. Each read is already bounded. */
-    fun discover(): List<InspectorMetadataDefinition> =
+    fun discover(): List<InspectorMetadataDefinition> = snapshot().map { it.definition }
+
+    fun snapshot(): List<InspectorMetadataRead.Attached> =
         buildList {
             for (attachment in byInstance.values) {
                 val current = attachment.read()
-                if (current is InspectorMetadataRead.Attached) add(current.definition)
+                if (current is InspectorMetadataRead.Attached) add(current)
             }
         }
 
@@ -31,6 +33,11 @@ internal class OwnerApprovedMetadataGroup(
             if (key == instance) return attachment.read()
         }
         return InspectorMetadataRead.Closed
+    }
+
+    /** Only the local owner may revoke one instance; unrelated attachments remain usable. */
+    fun revoke(instance: String) {
+        for ((key, attachment) in byInstance) if (key == instance) attachment.close()
     }
 
     override fun close() {

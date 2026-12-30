@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.compose.compiler)
+    // Generates serializers only for the test-owned Navigation 3 keys and screen data.
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.actron.publish)
 }
 
@@ -79,6 +81,13 @@ kotlin {
             implementation(libs.coroutines.test)
         }
         getByName("androidDeviceTest").dependencies {
+            // Optional host witness, not a dependency of any published runtime variant.
+            implementation(project(":actron-persistence"))
+            implementation(libs.androidx.navigation3.runtime)
+            implementation(libs.androidx.navigation3.ui)
+            implementation(libs.androidx.navigation3.viewmodel)
+            implementation(libs.androidx.navigation3.viewmodel.compose)
+            implementation(libs.compose.foundation)
             implementation("androidx.activity:activity-compose:1.13.0")
             implementation("androidx.compose.ui:ui-test-junit4:1.11.0")
             implementation(libs.androidx.test.espresso)

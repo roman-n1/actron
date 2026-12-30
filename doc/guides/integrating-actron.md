@@ -2,10 +2,17 @@
 
 Start with one feature such as contact search. Keep repositories, navigation and DI in
 the host. Use one BOM version and check that the app resolves the intended Kotlin,
-Compose and Actron variants. Run the published consumer with the host's toolchain,
+Compose and Actron variants. The BOM does not set Kotlin, Gradle or AGP versions. Run the
+[published consumer with the host's toolchain](../../verification/published-consumer/README.md#host-toolchain-profile),
 then build the actual application, including its minified Android release and iOS
 device link. The standalone consumer cannot exercise the host's dependency graph,
 R8 configuration or device lifecycle.
+
+Start with the [BOM and release/debug installation](../../README.md#installation): runtime
+modules only in the production graph, time travel/Inspector only in Android `src/debug`
+with `debugImplementation` or a separate development-only KMP application, and `actron-test`
+only in tests. Follow the [physical release check](release-boundary.md) for the actual APK
+or published artifact; the BOM does not select dependency scopes.
 
 ## Ownership and overload
 

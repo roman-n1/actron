@@ -88,6 +88,10 @@ jobs:
           path: ~/.konan
           key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
       - uses: gradle/actions/setup-gradle@v5
+      - name: Verify release-boundary checkers
+        run: |
+          python3 -m unittest discover -s verification/published-consumer -p 'test_release_boundary.py'
+          python3 -m unittest discover -s verification/published-consumer -p 'test_verify_central_staging.py'
       - name: Validate credentials and publish all modules including BOM
         shell: bash
         run: |
@@ -104,7 +108,7 @@ jobs:
           if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyPassword" ]]; then
             unset ORG_GRADLE_PROJECT_signingInMemoryKeyPassword
           fi
-          ./gradlew publishAndReleaseToMavenCentral -PSONATYPE_CLOSE_TIMEOUT_SECONDS=1800 --no-configuration-cache --max-workers=2
+          ./gradlew verifyAndReleaseMavenCentral -PSONATYPE_CLOSE_TIMEOUT_SECONDS=1800 --no-configuration-cache --max-workers=2
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
