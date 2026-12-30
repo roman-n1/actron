@@ -140,7 +140,9 @@ class DeveloperWeatherAndroidHandoffTest {
                 "actron.example.weather.test/androidx.test.runner.AndroidJUnitRunner",
             )
         check("actronUsbResult=confirmed-write" in result && "INSTRUMENTATION_CODE: -1" in result && "FAILURES!!!" !in result) {
-            "Android instrumentation did not confirm the real picker and explicit write"
+            val stages = listOf("fixture-created", "file-imported", "preview-open", "pairing-entered", "send-clicked")
+            val last = stages.lastOrNull { "actronUsbStage=$it" in result }.orEmpty()
+            "Android instrumentation did not confirm the real picker and explicit write; last safe stage: $last"
         }
     }
 

@@ -103,16 +103,25 @@ class RecordingFilesTest {
         val uri = checkNotNull(resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
         try {
             checkNotNull(resolver.openOutputStream(uri)).use { stream: java.io.OutputStream -> stream.write(raw) }
+            reportUsbStage("fixture-created")
             enableInspector()
             compose.onNodeWithTag("recording-open").performClick()
             awaitDocumentsUi()
             downloads()
             checkNotNull(device.wait(Until.findObject(By.text(name)), timeout)).click()
             awaitAppNode(tag = "recording-close")
+            reportUsbStage("file-imported")
             compose.onNodeWithTag("recording-save").performClick()
             compose.onNodeWithTag("recording-share-preview").assertExists()
-            compose.onNodeWithTag("usb-share-pairing").performTextInput(code)
-            compose.onNodeWithTag("usb-share-send").assertIsEnabled().performClick()
+            reportUsbStage("preview-open")
+            compose.onNodeWithTag("usb-share-pairing").assertIsDisplayed().performTextInput(code)
+            reportUsbStage("pairing-entered")
+            compose
+                .onNodeWithTag("usb-share-send")
+                .assertIsDisplayed()
+                .assertIsEnabled()
+                .performClick()
+            reportUsbStage("send-clicked")
             val written = "Bytes written locally. Check the Desktop viewer to confirm receipt."
             compose.waitUntil(timeoutMillis = timeout) { compose.onAllNodesWithText(written).fetchSemanticsNodes().isNotEmpty() }
             val evidence = android.os.Bundle().apply { putString("actronUsbResult", "confirmed-write") }
@@ -120,6 +129,11 @@ class RecordingFilesTest {
         } finally {
             resolver.delete(uri, "", emptyArray())
         }
+    }
+
+    private fun reportUsbStage(stage: String) {
+        val evidence = android.os.Bundle().apply { putString("actronUsbStage", stage) }
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, evidence)
     }
 
     @Test fun incompatibleFileIsRejectedThroughTheSystemPicker() {

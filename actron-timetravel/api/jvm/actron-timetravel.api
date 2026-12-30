@@ -610,6 +610,10 @@ public final class actron/timetravel/RecordInputsKt {
 	public static final fun recordInputs (Lactron/statechart/machine/Machine;Lactron/statechart/machine/MachineSnapshot;Ljava/util/List;)Lactron/timetravel/Recording;
 }
 
+public final class actron/timetravel/RecordingIdentityNamespace {
+	public fun <init> ()V
+}
+
 public abstract interface class actron/timetravel/RecordingOrigin {
 	public abstract fun withProblem (Lkotlin/jvm/functions/Function1;)Z
 }
@@ -632,6 +636,19 @@ public final class actron/timetravel/RecordingOrigin$UnknownBeginning : actron/t
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 	public fun withProblem (Lkotlin/jvm/functions/Function1;)Z
+}
+
+public final class actron/timetravel/RecordingPrivacyContext {
+	public final fun index (Lactron/timetravel/RecordingIdentityNamespace;Ljava/lang/Object;)J
+}
+
+public final class actron/timetravel/RecordingPrivacyKt {
+	public static final fun prepareSharedRecording (Lactron/timetravel/HistoryRecordingCodec;Lactron/timetravel/HistoryRecording;Ljava/util/Map;Lkotlin/jvm/functions/Function2;)[B
+	public static synthetic fun prepareSharedRecording$default (Lactron/timetravel/HistoryRecordingCodec;Lactron/timetravel/HistoryRecording;Ljava/util/Map;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)[B
+}
+
+public abstract interface class actron/timetravel/RecordingPrivacyRule {
+	public abstract fun project (Lactron/timetravel/HistoryRecord;Lactron/timetravel/RecordingPrivacyContext;)Lactron/timetravel/HistoryRecord;
 }
 
 public final class actron/timetravel/RecordingWindow {

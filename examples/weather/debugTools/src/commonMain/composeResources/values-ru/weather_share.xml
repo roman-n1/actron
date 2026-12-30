@@ -9,4 +9,14 @@
     <string name="ios_simulator_share_pairing">Код подключения к Desktop</string>
     <string name="ios_simulator_share_action">Отправить из симулятора в Desktop</string>
     <string name="ios_simulator_share_unavailable">Не удалось записать снимок. Проверьте код и окно приёма в Desktop.</string>
+    <string name="privacy_strict">Строгое сокрытие</string>
+    <string name="privacy_hidden">Скрыть города, оставить строки</string>
+    <string name="privacy_aliases">Псевдонимы городов</string>
+    <string name="privacy_retain">Оставить названия городов</string>
+    <string name="hidden_cities_share_notice">Только локальный файл. Названия и запросы скрыты, количество и порядок строк сохранены. Проверьте предпросмотр.</string>
+    <string name="aliased_cities_share_notice">Только локальный файл. Псевдонимы городов согласованы в пределах записи. Названия, координаты и запросы заменены. Псевдонимы не гарантируют анонимность.</string>
+    <string name="retained_cities_share_notice">Только локальный файл. Названия городов и совпадающие полные запросы будут видны. Частичные и неизвестные запросы останутся скрыты; остальные данные ограничены. Подтверждайте только разрешённое раскрытие.</string>
+    <string name="save_diagnostic_share">Сохранить выбранную копию</string>
+    <string name="selected_diagnostic_copy">Выбранная копия диагностики</string>
+    <string name="strict_results_hidden">Результаты скрыты строгим экспортом</string>
 </resources>

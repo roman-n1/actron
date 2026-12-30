@@ -60,7 +60,13 @@ object WeatherRecording {
                 .now(),
     ): ByteArray = encodeForExport(snapshot(history, at))
 
-    internal fun prepareShare(recording: HistoryRecording<WeatherRecordingFrame>): PreparedWeatherShare = PreparedWeatherShare(encodeForExport(projectWeatherForShare(recording)).decodeToString())
+    internal fun prepareShare(
+        recording: HistoryRecording<WeatherRecordingFrame>,
+        level: WeatherShareLevel = WeatherShareLevel.Strict,
+    ): PreparedWeatherShare {
+        val safe = import(prepareWeatherDiagnosticShare(recording, level))
+        return PreparedWeatherShare(encodeForExport(safe).decodeToString(), level)
+    }
 
     internal fun snapshot(
         history: WeatherHistory,

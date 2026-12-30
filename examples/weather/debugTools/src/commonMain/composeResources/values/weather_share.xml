@@ -9,4 +9,14 @@
     <string name="ios_simulator_share_pairing">Desktop pairing code</string>
     <string name="ios_simulator_share_action">Send to Desktop from Simulator</string>
     <string name="ios_simulator_share_unavailable">Could not write the snapshot. Check the pairing code and the Desktop receiver.</string>
+    <string name="privacy_strict">Strict redaction</string>
+    <string name="privacy_hidden">Hide city values (keep rows)</string>
+    <string name="privacy_aliases">Use city aliases</string>
+    <string name="privacy_retain">Retain city names</string>
+    <string name="hidden_cities_share_notice">Local file only. City names and queries are hidden; row count and order remain visible. Review the exact preview.</string>
+    <string name="aliased_cities_share_notice">Local file only. City aliases remain consistent across this recording. Names, coordinates and raw queries are replaced. Aliases do not guarantee anonymity.</string>
+    <string name="retained_cities_share_notice">Local file only. City names and matching full queries will be visible. Partial and unmatched queries stay opaque; other fields remain restricted. Confirm only if disclosure is permitted.</string>
+    <string name="save_diagnostic_share">Save selected diagnostic copy</string>
+    <string name="selected_diagnostic_copy">Selected diagnostic copy</string>
+    <string name="strict_results_hidden">Results omitted by the strict export</string>
 </resources>
