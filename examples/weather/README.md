@@ -104,6 +104,30 @@ view-only recordings; imported recordings cannot resume a session.
 
 ### Local Inspector handoff
 
+The Inspector's Export preview offers four explicit levels for the local
+display file:
+
+- **Strict redaction** (default): the existing restrictive projection for
+  protected sharing, including removed result lists and identifiers; the imported viewer explicitly
+  labels those results as omitted rather than claiming the original result was empty.
+- **Hide city values (keep rows)**: retains the shape, order and duplicates
+  of search results using synthetic placeholders.
+- **Use city aliases**: stable per-file City A/B labels across search and
+  forecast screens, independent request-generation ordinals, and opaque
+  aliases for partial queries.
+- **Retain city names**: intentionally reveals names and unambiguous matching
+  full queries in the preview; partial and unmatched queries remain opaque. Other Weather payloads, real coordinates, details, errors and
+  metadata remain restricted. Supported credential filtering is mandatory.
+
+A strict imported recording offers Strict only: omitted rows cannot be recovered.
+The selection is made over the same frozen recording. Confirm saves only
+the exact preview, and a profile other than Strict is local-file only. Reopen
+the confirmed file using Import and step through the screens/graph; it is
+read-only and never reruns a search or emits live effects. Hidden/aliased
+display values are not proof of anonymity. See the [typed privacy API](../../actron-timetravel/README.md#application-defined-privacy-for-shared-display-files).
+The default strict projection intentionally sacrifices more display fidelity;
+use the explicit alias/hidden levels when row count or a stale result matters.
+
 The Android debug example can send one bounded, redacted recording through an explicitly
 paired local connection. The developer-only Desktop receiver starts when you choose
 **Receive one snapshot**. Its code expires after 90 seconds; opening an accepted

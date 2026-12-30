@@ -8,6 +8,7 @@ import actron.decompose.session.SessionCheckpoint
 import actron.decompose.session.SessionContinuation
 import actron.example.weather.app.root.WeatherRootComponent
 import actron.example.weather.feature.cities.data.LocalCitySearchRepository
+import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
 import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.cities.presentation.CitySearchState
@@ -197,7 +198,7 @@ class WeatherHistory(
                             source = machineInput.source(),
                             outcome = decision.outcome.toString(),
                             before = fields(previous.snapshot),
-                            after = fields(after.snapshot),
+                            after = fields(after.snapshot) + machineInput.searchResponseFields(),
                             operations =
                                 decision.commands.map { "Start ${it.command}" } + decision.timersScheduled.map { "Schedule $it" } +
                                     decision.timersCancelled.map { "Cancel timer $it" } + decision.cancelledScopes.map { "Cancel scope $it" } +
@@ -269,4 +270,41 @@ private fun MachineInput<*>.source(): String =
         is MachineInput.CommandResult -> "Command result"
         is MachineInput.BridgeReceived -> "Bridge"
         else -> "Runtime"
+    }
+
+internal const val SEARCH_RESPONSE_REVISION = "input.searchResponseRevision"
+
+/** Capture only the typed correlation value; never extract it from action.toString(). */
+private fun MachineInput<*>.searchResponseFields(): List<StateField> =
+    buildList {
+        fun capture(action: Action) {
+            when (action) {
+                is CitySearchAction.Found -> add(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
+                is CitySearchAction.Failed -> add(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
+            }
+        }
+        when (val input = this@searchResponseFields) {
+            is MachineInput.Dispatch -> {
+                capture(input.action)
+            }
+
+            is MachineInput.CommandResult -> {
+                capture(input.action)
+            }
+
+            is MachineInput.BridgeReceived -> {
+                capture(input.action)
+            }
+
+            is MachineInput.External -> {
+                capture(input.action)
+            }
+
+            is MachineInput.EntryResult -> {
+                val result = input.output
+                if (result is EntryOutput.Dispatch) capture(result.action)
+            }
+
+            else -> {}
+        }
     }
