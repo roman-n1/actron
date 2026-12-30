@@ -35,6 +35,11 @@ inspect them locally and avoid putting raw payloads into public issues or logs.
   discard. A new delivery attempt does not establish that an earlier handler
   failed to perform its external action. Pending effects are not proof of durable delivery
   across process death.
+- **Application operations:** see the [repository correlation witness](../../actron-statechart/diagnostics.md#correlating-application-owned-repository-work).
+  Join the actual command registration/result to the application-owned operation using
+  the pair of Store instance and command IDs, passed explicitly across dispatchers;
+  never infer a causal edge from timestamps or payloads. Treat cancellation and
+  missing/evicted ancestry explicitly. The repository owns its own bounded projections.
 - **Cross-machine causality:** use group recordings or opt-in `actron-statechart` causal traces.
   Ordinary log timestamps alone do not establish causal order. Optional exporter adapters
   belong in their backend modules, not the core model.
