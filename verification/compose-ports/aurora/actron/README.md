@@ -64,3 +64,32 @@ as the proof; do not infer guest execution from packaging or host linkage.
 
 This witness is limited to the exact verification fixture, not a released
 Kotlin/Native Aurora target or general compatibility claim.
+
+### Held-stdin x86-64 guest witness (experimental, verification-only)
+
+The separate push-only `codex/actron-aurora-x64-held-guest-witness` workflow
+preserves the pinned native bridge and signed RPM build and the disposable
+loopback-only KVM/QEMU fixture. It changes no application code or production
+artifact.
+
+On the previous real stdin diagnostic, closed/held/closed pipe produced
+empty/exact x86-64/empty; the strict Aurora 5.2.1 identity passed, but the
+combined shell/exit-23 control did not. The new fixture uses the same
+bounded open, empty local pipe for ordinary registered ADT remote commands.
+Before deployment, it requires owned loopback forwarding with SSH banner,
+exact architecture, strict OS identity, and either the original exact
+marker/exit-23 control or both a direct echo exact marker/exit-0 control
+and a direct false empty/exit-1 control. Each control is reported separately.
+A false returning exit zero, a missing marker, timeout, malformed identity,
+or incomplete command cannot establish the alternative witness.
+
+The fixture then requires successful deployment of the pinned-build signed RPM,
+exact installed package name and bridge SHA-256, three freshly OCR-verified
+screens (Ready/0, verified ordered phases/1 and /2) and two real clicks.
+It retains the prior exact child ownership and cleanup rules. Output is
+restricted to fixed classifications and identities/hashes of synthetic build
+inputs; remote stdout/stderr, rejected frames, pixels, OCR and vendor logs
+remain private in the disposable work directory. The old diagnostic and
+workflow are not rerun or weakened. Local tests use a fake executable
+through the actual production command entry; only a new actual hosted
+guest execution can verify this platform.

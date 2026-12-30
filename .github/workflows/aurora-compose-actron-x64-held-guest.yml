@@ -1,0 +1,110 @@
+name: Aurora Compose actual Actron x86-64 held-stdin guest
+
+on:
+  push:
+    branches: ['codex/actron-aurora-x64-held-guest-witness']
+    paths:
+      - '.github/workflows/aurora-compose-actron-x64-held-guest.yml'
+      - 'verification/compose-ports/aurora/actron/**'
+
+permissions:
+  contents: read
+
+jobs:
+  aurora-guest-x64:
+    name: Optional real Aurora x86-64 guest witness
+    if: github.repository == 'roman-n1/actron'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require actual x86 KVM before building the RPM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          python3 -c 'import fcntl, os, sys; fd=os.open("/dev/kvm", os.O_RDWR); api=fcntl.ioctl(fd, 0xAE00); os.close(fd); sys.exit(0 if api == 12 else 1)'
+          df -h "$RUNNER_TEMP"
+      - name: Fetch and verify the official offline Linux emulator before expensive builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --proto '=https' --proto-redir '=https' --silent --show-error \
+            --connect-timeout 20 --max-time 600 \
+            'https://sdk-repo.omprussia.ru/sdk/installers/5.2.1/5.2.1.200-release/AuroraEmulator/standalone-emulator-5.2.1.200-linux-x86_64.7z' \
+            -o "$RUNNER_TEMP/aurora-emulator.7z"
+          test "$(stat -c %s "$RUNNER_TEMP/aurora-emulator.7z")" = 631279199
+          printf '%s  %s\n' 33c55d3d40488b246f9ac07a184548ad "$RUNNER_TEMP/aurora-emulator.7z" | md5sum -c
+          printf '%s  %s\n' ae5c91fbe5f4ae3666e18e447c206183580b0b5501e844b1a75191e1a6b39c14 "$RUNNER_TEMP/aurora-emulator.7z" | sha256sum -c
+      - uses: actions/checkout@v4
+        with:
+          ref: ec4934b83990801e4ad3c8c941f39dfb889aa7c3
+          path: .aurora-actron-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and verify the actual x86-64 Actron bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$GITHUB_WORKSPACE/.aurora-actron-source"
+          test "$(git -C "$fixture" rev-parse HEAD)" = ec4934b83990801e4ad3c8c941f39dfb889aa7c3
+          cd verification/compose-ports/aurora/actron
+          bash build-native-actron.sh "$fixture" linux_x64
+          bash build-aurora-actron-bridge.sh x86_64 \
+            "$fixture/build/native-host/linux_x64/libactron_smoke.a" "$RUNNER_TEMP/aurora-bridge"
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -pthread bridge_contract_test.c \
+            -L"$RUNNER_TEMP/aurora-bridge" -lactron_aurora_bridge \
+            -Wl,-rpath,"$RUNNER_TEMP/aurora-bridge" -o "$RUNNER_TEMP/aurora-bridge-real"
+          "$RUNNER_TEMP/aurora-bridge-real"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build, sign and validate the existing Compose RPM
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash verification/compose-ports/aurora/build-aurora-compose-control.sh \
+            x86_64 "$RUNNER_TEMP/aurora-compose-actron" \
+            "$RUNNER_TEMP/aurora-bridge/libactron_aurora_bridge.so" \
+            ec4934b83990801e4ad3c8c941f39dfb889aa7c3
+      - name: Install disposable runner-only emulator/UI prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends \
+            p7zip-full xvfb xauth xdotool imagemagick tesseract-ocr tesseract-ocr-eng \
+            libgl1 libegl1 libgbm1 libgl1-mesa-dri libx11-6 libxcb1 libgtk-3-0t64
+      - name: Verify the OCR oracle and execute the real guest witness
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd verification/compose-ports/aurora/actron
+          bash test_aurora_guest_witness.sh
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_check_guest_screen.py
+          (cd ../boot-diagnostic && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_guest_commands.py test_stdin_probe.py test_boot_probe.py test_connect_trace.py)
+          # A new network namespace contains only loopback. Keep ADT and guest processes
+          # inside it even if the vendor default SSH forwarding binds all interfaces.
+          sudo unshare --net --fork bash -euc '
+            ip link set lo up
+            runuser -u "$1" -- env RUNNER_TEMP="$2" xvfb-run -a \
+              -s "-screen 0 1280x1800x24 -nolisten tcp" bash "$3" \
+              "$2/aurora-emulator.7z" "$2/aurora-compose-actron" \
+              "$2/aurora-bridge/libactron_aurora_bridge.so" "$2/aurora-guest-witness"
+          ' guest "$(id -un)" "$RUNNER_TEMP" "$PWD/verify-aurora-x64-held-guest.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aurora-real-actron-x86-64-held-guest-witness
+          path: ${{ runner.temp }}/aurora-guest-witness/
+          if-no-files-found: warn
+          retention-days: 7
