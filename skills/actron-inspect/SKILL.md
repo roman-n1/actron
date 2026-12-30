@@ -61,7 +61,10 @@ For the checkout-only [developer MCP fixture](../../tooling/actron-mcp/README.md
 explicitly selects a synthetic receipt before launching the server. `actron_list_machines` identifies
 its single fixture instance; `actron_get_state` returns the last recorded display, not live state;
 `actron_get_trace` returns bounded pages and missing observation intervals. Do not equate gaps with
-missing commits or claim a complete causal trace. In the separate developer live synthetic task,
+missing commits or claim a complete causal trace. For the same closed synthetic display,
+`python3 -S tooling/actron-mcp/cli.py --display-fixture <owner-selected-file> list`,
+`state`, and `trace --after 0 --limit 64` use the same read-only projection without
+MCP. It cannot replay, generate source or attach live. In the separate developer live synthetic task,
 only the Kotlin owner can authorize the protected Inspector attachment. Pending/revoked readers
 expose no machine. Distinguish the known through ordinal from the actual drained watermark and
 carry the full instance identity and decimal cursor unchanged. No MCP tool can drive consent,

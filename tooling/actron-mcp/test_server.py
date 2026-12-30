@@ -105,7 +105,7 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                             self.assertTrue((await session.call_tool("actron_get_trace", args | {"after": bad})).isError)
 
     async def test_missing_display_not_invented_for_drained_recording(self):
-        from server import Recording
+        from display_source import Recording
         data = receipt()
         data["frames"] = []
         snapshot = Recording.from_bytes(json.dumps(data).encode())
@@ -140,7 +140,7 @@ class AdmissionTest(unittest.TestCase):
             self.assertEqual(b"", completed.stdout)
 
     def test_cursor_on_lost_ordinal_and_end_do_not_invent_frames(self):
-        from server import Recording
+        from display_source import Recording
         snapshot = Recording.from_bytes(json.dumps(receipt()).encode())
         interval = snapshot.trace("2", 1)
         self.assertEqual(["3"], [row["ordinal"] for row in interval["frames"]])
@@ -153,7 +153,8 @@ class AdmissionTest(unittest.TestCase):
         self.assertEqual([], empty["gaps"])
 
     def test_strict_admission_rejects_raw_fields_wrong_ordinals_and_oversize(self):
-        from server import Recording, MAX_BYTES
+        from display_source import Recording
+        from receipt_validation import MAX_BYTES
         variants = []
         for mutate in (
             lambda x: x["frames"][0].update(query="PRIVATE"),
