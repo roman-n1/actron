@@ -6,6 +6,10 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.roman-n1:actron-timetravel>
+abstract fun interface <#A: kotlin/Any> actron.timetravel/RecordingPrivacyRule { // actron.timetravel/RecordingPrivacyRule|null[0]
+    abstract fun project(actron.timetravel/HistoryRecord<#A>, actron.timetravel/RecordingPrivacyContext): actron.timetravel/HistoryRecord<#A> // actron.timetravel/RecordingPrivacyRule.project|project(actron.timetravel.HistoryRecord<1:0>;actron.timetravel.RecordingPrivacyContext){}[0]
+}
+
 sealed interface <#A: kotlin/Any, #B: actron.core/Action, #C: kotlin/Any, #D: actron.core/Event> actron.timetravel/ReplayStep { // actron.timetravel/ReplayStep|null[0]
     final class <#A1: kotlin/Any, #B1: actron.core/Action, #C1: kotlin/Any, #D1: actron.core/Event> Diverged : actron.timetravel/ReplayStep<#A1, #B1, #C1, #D1> { // actron.timetravel/ReplayStep.Diverged|null[0]
         constructor <init>(actron.timetravel/ReplayMismatch<#A1, #B1, #C1, #D1>) // actron.timetravel/ReplayStep.Diverged.<init>|<init>(actron.timetravel.ReplayMismatch<1:0,1:1,1:2,1:3>){}[0]
@@ -1569,6 +1573,10 @@ final class <#A: kotlin/Any> actron.timetravel/HistoryTimeline { // actron.timet
     }
 }
 
+final class <#A: kotlin/Any> actron.timetravel/RecordingIdentityNamespace { // actron.timetravel/RecordingIdentityNamespace|null[0]
+    constructor <init>() // actron.timetravel/RecordingIdentityNamespace.<init>|<init>(){}[0]
+}
+
 final class actron.timetravel.file/GroupOrderEntry { // actron.timetravel.file/GroupOrderEntry|null[0]
     constructor <init>(actron.observability/StoreInstanceId, kotlin/Int, kotlin.collections/List<actron.statechart.machine/MessageId> = ..., actron.statechart.machine/MessageId) // actron.timetravel.file/GroupOrderEntry.<init>|<init>(actron.observability.StoreInstanceId;kotlin.Int;kotlin.collections.List<actron.statechart.machine.MessageId>;actron.statechart.machine.MessageId){}[0]
     constructor <init>(actron.observability/StoreInstanceId, kotlin/Int, kotlin.collections/List<actron.statechart.machine/MessageId> = ..., actron.timetravel.file/GroupDelivery = ...) // actron.timetravel.file/GroupOrderEntry.<init>|<init>(actron.observability.StoreInstanceId;kotlin.Int;kotlin.collections.List<actron.statechart.machine.MessageId>;actron.timetravel.file.GroupDelivery){}[0]
@@ -2184,6 +2192,10 @@ final class actron.timetravel/HistoryRecordingMetadata { // actron.timetravel/Hi
     }
 }
 
+final class actron.timetravel/RecordingPrivacyContext { // actron.timetravel/RecordingPrivacyContext|null[0]
+    final fun <#A1: kotlin/Any> index(actron.timetravel/RecordingIdentityNamespace<#A1>, #A1): kotlin/Long // actron.timetravel/RecordingPrivacyContext.index|index(actron.timetravel.RecordingIdentityNamespace<0:0>;0:0){0§<kotlin.Any>}[0]
+}
+
 final class actron.timetravel/StateChange { // actron.timetravel/StateChange|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String) // actron.timetravel/StateChange.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
 
@@ -2474,4 +2486,5 @@ final fun (actron.statechart/StateChartDefinition).actron.timetravel/historyDefi
 final fun <#A: kotlin/Any, #B: actron.core/Action, #C: kotlin/Any, #D: actron.core/Event> (actron.statechart.machine/Machine<#A, #B, #C, #D>).actron.timetravel/recordInputs(actron.statechart.machine/ExecutorCheckpoint<#A, #C>, kotlin.collections/List<actron.statechart.machine/MachineInput<#B>>): actron.timetravel/Recording<#A, #B, #C, #D> // actron.timetravel/recordInputs|recordInputs@actron.statechart.machine.Machine<0:0,0:1,0:2,0:3>(actron.statechart.machine.ExecutorCheckpoint<0:0,0:2>;kotlin.collections.List<actron.statechart.machine.MachineInput<0:1>>){0§<kotlin.Any>;1§<actron.core.Action>;2§<kotlin.Any>;3§<actron.core.Event>}[0]
 final fun <#A: kotlin/Any, #B: actron.core/Action, #C: kotlin/Any, #D: actron.core/Event> (actron.statechart.machine/Machine<#A, #B, #C, #D>).actron.timetravel/recordInputs(actron.statechart.machine/MachineSnapshot<#A>, kotlin.collections/List<actron.statechart.machine/MachineInput<#B>>): actron.timetravel/Recording<#A, #B, #C, #D> // actron.timetravel/recordInputs|recordInputs@actron.statechart.machine.Machine<0:0,0:1,0:2,0:3>(actron.statechart.machine.MachineSnapshot<0:0>;kotlin.collections.List<actron.statechart.machine.MachineInput<0:1>>){0§<kotlin.Any>;1§<actron.core.Action>;2§<kotlin.Any>;3§<actron.core.Event>}[0]
 final fun <#A: kotlin/Any, #B: kotlin/Any> (actron.timetravel/HistoryTimeline<#A>).actron.timetravel/recording(kotlin/String, kotlin/Function1<#A, #B>, kotlin/Function1<actron.timetravel/HistoryDetails, actron.timetravel/HistoryDetails> = ..., actron.timetravel/HistoryRecordingMetadata = ...): actron.timetravel/HistoryRecording<#B> // actron.timetravel/recording|recording@actron.timetravel.HistoryTimeline<0:0>(kotlin.String;kotlin.Function1<0:0,0:1>;kotlin.Function1<actron.timetravel.HistoryDetails,actron.timetravel.HistoryDetails>;actron.timetravel.HistoryRecordingMetadata){0§<kotlin.Any>;1§<kotlin.Any>}[0]
+final fun <#A: kotlin/Any> (actron.timetravel/HistoryRecordingCodec<#A>).actron.timetravel/prepareSharedRecording(actron.timetravel/HistoryRecording<#A>, kotlin.collections/Map<actron.timetravel/HistoryDefinition, actron.timetravel/RecordingPrivacyRule<#A>> = ..., kotlin/Function2<actron.timetravel/HistoryRecording<#A>, actron.timetravel/RecordingPrivacyContext, actron.timetravel/HistoryRecording<#A>> = ...): kotlin/ByteArray // actron.timetravel/prepareSharedRecording|prepareSharedRecording@actron.timetravel.HistoryRecordingCodec<0:0>(actron.timetravel.HistoryRecording<0:0>;kotlin.collections.Map<actron.timetravel.HistoryDefinition,actron.timetravel.RecordingPrivacyRule<0:0>>;kotlin.Function2<actron.timetravel.HistoryRecording<0:0>,actron.timetravel.RecordingPrivacyContext,actron.timetravel.HistoryRecording<0:0>>){0§<kotlin.Any>}[0]
 final fun actron.timetravel/historyFields(kotlinx.serialization.json/JsonElement): kotlin.collections/List<actron.timetravel/StateField> // actron.timetravel/historyFields|historyFields(kotlinx.serialization.json.JsonElement){}[0]
