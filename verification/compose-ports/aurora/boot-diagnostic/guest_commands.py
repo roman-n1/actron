@@ -9,6 +9,7 @@ from pathlib import Path
 
 from boot_probe import valid_os_release
 from stdin_probe import exact_arch, invoke
+from package_probe import deployment_fact, package_baseline, package_ready
 
 ID = "io.github.romann1.ActronComposeSmoke"
 MARKER = b"ACTRON_BOOT_DIAGNOSTIC"
@@ -106,7 +107,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("adt", type=Path)
     parser.add_argument("name")
-    parser.add_argument("operation", choices=("identity", "deploy", "rpm", "bridge", "start", "stop"))
+    parser.add_argument("operation", choices=("identity", "preflight", "deploy", "rpm", "bridge", "start", "stop"))
     parser.add_argument("value", nargs="?")
     args = parser.parse_args()
     base = [str(args.adt), "device"]
@@ -119,15 +120,15 @@ def main():
         if not rpm.is_absolute() or not rpm.is_file() or not rpm.name.startswith(ID + "-") or not rpm.name.endswith(".x86_64.rpm"):
             parser.error("invalid witness RPM")
         result = invoke(base + ["deploy", "-d", args.name, "--silent", "--", str(rpm)], True, seconds=120, cap=65536)
-        ok = completed(result, 0)
-        report = finite_result(result, ok, postcondition=False)
-    elif args.operation == "rpm":
+        report = deployment_fact(result)
+        ok = report["eligible_for_query"]
+    elif args.operation in ("preflight", "rpm"):
         if not args.value or not re.fullmatch(re.escape(ID) + r"-[A-Za-z0-9._+-]+\.x86_64\.rpm", args.value):
             parser.error("invalid expected package")
-        result = remote(["rpm", "-q", "--qf", "%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm", ID])
-        expected = args.value.encode("ascii")
-        ok = exact_text(result, expected)
-        report = finite_result(result, ok, postcondition=True)
+        if args.operation == "preflight":
+            ok, report = package_baseline(remote, ID, args.value)
+        else:
+            ok, report = package_ready(remote, ID, args.value, BRIDGE)
     elif args.operation == "bridge":
         if not args.value or not re.fullmatch(r"[a-f0-9]{64}", args.value):
             parser.error("invalid expected hash")

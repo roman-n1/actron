@@ -122,6 +122,11 @@ printf 'owned-ipv4-ssh-banner=verified\n' | tee "$out/forwarder.txt"
 phase=guest-identity
 python3 "$remote_probe" "$adt" "$name" identity | tee "$out/identity.json"
 
+# Explicit absent RPM plus a positive rpm query control is mandatory
+# on this fresh guest. This is diagnostic only, never restart services.
+phase=deployment-baseline
+python3 "$remote_probe" "$adt" "$name" preflight "$(basename -- "${rpms[0]}")" | tee "$out/deployment-baseline.json"
+
 phase=deploy
 python3 "$remote_probe" "$adt" "$name" deploy "${rpms[0]}" | tee "$out/deploy.json"
 phase=installed-rpm

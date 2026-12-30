@@ -20,13 +20,18 @@ os_data='ID=aurora\\nVERSION_ID=5.2.1.200\\n'
 if case=='os': os_data='ID=linux\\nVERSION_ID=5.2.1\\n'
 if a[:4]==['device','deploy','-d','emulator-5.2.1.200']:
     assert a[4:6]==['--silent','--']
-    print('SECRET-NOT-EXPORTED')
+    print('SECRET-NOT-EXPORTED Failed to obtain authentication' if case=='deploy-auth' else 'SECRET-NOT-EXPORTED')
     sys.exit(1 if case=='deploy' else 0)
 if a[:4]==['device','app','-d','emulator-5.2.1.200']:
     assert a[4] in ('start','stop') and a[5]=='io.github.romann1.ActronComposeSmoke'
     sys.exit(1 if case=='app' else 0)
 assert a[:5]==['device','exec','-d','emulator-5.2.1.200','--']
 a=a[5:]
+if a[0]=='env':
+    assert a[:3]==['env','LC_ALL=C','rpm']
+    a=a[2:]
+elif a[0]=='rpm':
+    raise AssertionError('rpm must use command-local C locale')
 if a==['uname','-m']: print('x86_64' if case!='arch' else 'aarch64')
 elif a==['cat','/etc/os-release']: print(os_data,end='')
 elif a[:2]==['sh','-c']: print('SECRET-NOT-EXPORTED'); sys.exit(0)
@@ -58,8 +63,18 @@ elif a==['sha256sum','/etc/os-release']:
     elif case=='digest_empty': pass
     elif case=='digest_extra': print(digest+'  /etc/os-release SECRET-NOT-EXPORTED')
     else: print(digest+'  /etc/os-release')
+elif a==['rpm','-q','rpm']: print('rpm-4.14.2-1.x86_64')
+elif a==['rpm','-q','io.github.romann1.ActronComposeSmoke']:
+    if case=='baseline': print('package io.github.romann1.ActronComposeSmoke is not installed')
+    else: print('io.github.romann1.ActronComposeSmoke-1-1.x86_64' if case!='rpm' else 'io.github.romann1.ActronComposeSmoke-2-1.x86_64')
 elif a[:3]==['rpm','-q','--qf']:
-    print('io.github.romann1.ActronComposeSmoke-1-1.x86_64.rpm' if case!='rpm' else 'SECRET-NOT-EXPORTED')
+    if case=='baseline': print('package io.github.romann1.ActronComposeSmoke is not installed')
+    else: print('io.github.romann1.ActronComposeSmoke-1-1.x86_64.rpm' if case!='rpm' else 'SECRET-NOT-EXPORTED')
+elif a[:2]==['rpm','-qf']:
+    assert a[2]=='/usr/share/io.github.romann1.ActronComposeSmoke/lib/libactron_aurora_bridge.so'
+    print('io.github.romann1.ActronComposeSmoke-1-1.x86_64')
+elif a[:3]==['systemctl','--user','is-active']:
+    print('inactive'); sys.exit(3)
 elif a[0]=='sha256sum':
     print('f'*64 + '  ' + a[1] if case!='bridge' else 'SECRET-NOT-EXPORTED')
 else: sys.exit(99)
@@ -160,6 +175,22 @@ class GuestCommandsTest(unittest.TestCase):
             collision = raw+b"# ACTRON_ABSENT_"+b"a"*32+b"\n"
             self.assertFalse(output_oracle(lambda _cmd:self.fail("collision must not reach guest"),
                                            Result("completed",0,collision,b""),True)["output_oracle"])
+
+    def test_preflight_actual_cli(self):
+        value='io.github.romann1.ActronComposeSmoke-1-1.x86_64.rpm'
+        ok=self.run_operation('baseline','preflight',value)
+        self.assertEqual(ok.returncode,0,ok.stderr)
+        self.assertIn(b'"eligible_for_deploy": true',ok.stdout)
+        stale=self.run_operation('valid','preflight',value)
+        self.assertEqual(stale.returncode,1)
+        self.assertIn(b'"eligible_for_deploy": false',stale.stdout)
+
+    def test_actual_deploy_auth_diagnostic_not_success(self):
+        r=self.run_operation('deploy-auth','deploy')
+        self.assertEqual(r.returncode,1)
+        self.assertIn(b'"adt_completed": true',r.stdout)
+        self.assertIn(b'"diagnostic": "authorization-diagnostic"',r.stdout)
+        self.assertIn(b'"eligible_for_query": false',r.stdout)
 
     def test_package_proof_operations(self):
         for op,value,fail in (

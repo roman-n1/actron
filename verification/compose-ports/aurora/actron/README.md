@@ -126,3 +126,38 @@ installation/start verification. The existing required postconditions
 remain: exact installed RPM, exact bridge SHA, three fresh verified UI
 screens and two real clicks, with strict owned cleanup. A green local
 fake ADT test is not a guest execution.
+
+### Explicit RPM deployment postcondition (experimental)
+
+The actual output-oracle guest run verified strict guest identity, then ADT
+reported completed deploy (exit zero), but one immediate custom-format RPM
+query did not verify installation. That is not deployment proof. The
+historical Qt fixture had a different PackageKit authentication failure
+and inactive graphical session; it does not establish the present cause.
+
+The separate `codex/actron-aurora-x64-package-proof-witness` workflow keeps
+the signed RPM, held-open ADT transport, output oracle and actual UI proof.
+Before the single documented ADT silent deployment it requires a positive
+ordinary query of installed `rpm` itself (one safe x86-64 package identity)
+and the exact RPM message `package <fixture-id> is not installed` on stdout
+or stderr alone, with completed state and status 0 or 1. Each read-only RPM query is invoked with command-local `env LC_ALL=C` only; no system locale or other settings are altered. Empty output or
+an unrecognized/localized message cannot establish absence. A contradictory
+custom-format baseline prevents deployment. The exact user-service states
+are recorded only as diagnostic classifications; no services, developer
+settings, credentials, trust or permissions are changed.
+
+The deploy result reports ADT completion and finite diagnostics only; a
+known authorization-error phrase stops the witness, without asserting a
+root cause. Otherwise the test performs at most five **read-only** query
+attempts in a 60-second decision budget (plus bounded process cleanup), never re-deploying. Ordinary
+`rpm -q <id>` must return precisely the signed filename without `.rpm`;
+independent `rpm -qf <installed-bridge-path>` must return the same exact
+NEVRA (clean status/output). The old `--qf` query remains a diagnostic
+comparison; formatting failures cannot stand in for proof. An explicit
+contradiction or conflicting package identity fails closed. Each returned
+state, status and finite classification is reported, not raw content.
+A positive pair is still followed by the unchanged exact installed
+bridge SHA-256 and real UI 0→1→2 witness. These postconditions, not ADT's
+exit code, establish package installation and execution. If the stock
+guest does not allow silent deployment, it remains a blocker; this
+experiment does not enable it or retry with changed privileges.
