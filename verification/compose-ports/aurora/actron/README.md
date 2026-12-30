@@ -93,3 +93,36 @@ remain private in the disposable work directory. The old diagnostic and
 workflow are not rerun or weakened. Local tests use a fake executable
 through the actual production command entry; only a new actual hosted
 guest execution can verify this platform.
+
+### Independent output-oracle guest witness (experimental)
+
+The actual held-stdin run on the prior witness established exact x86-64
+and Aurora 5.2.1 identity and exact direct echo output, but ADT reported
+exit zero for both the legacy exit-23 control and direct false. Neither
+is a successful status witness. ADT status fidelity remains unverified.
+
+The new separate `codex/actron-aurora-x64-output-oracle-witness` workflow
+preserves the full application witness and requires independent read-only
+content evidence. After strict identity, `sha256sum /etc/os-release` must
+match the SHA-256 of exactly the bytes from the earlier successful
+`cat /etc/os-release`. For the same file, a present ASCII literal is chosen
+among validated identity-key names and its positive matching-line count is
+computed from the cat bytes; direct `grep -F -c -e` must return precisely
+that number. A newly generated bounded alphanumeric challenge absent in
+those bytes must return precisely a nonempty zero count. No shell is used.
+Both count outputs, their completed states, no stderr and valid statuses
+are required; a negative count may report status 1 or normalized 0 because
+the independent output explicitly says zero. Missing, truncated,
+wrong or additional output, unexpected status, stderr and timeout fail
+closed. The challenge, exact file bytes and raw output never appear in
+reports. Legacy/positive/negative status witnesses remain separately
+reported; the validated-output mode makes no claim that ADT transports
+the remote exit code. This is a content witness under the pinned, trusted
+ADT/emulator assumption, not cryptographic remote attestation against a
+malicious transport that can fabricate all responses.
+
+Deployment and application startup report only ADT completion, never
+installation/start verification. The existing required postconditions
+remain: exact installed RPM, exact bridge SHA, three fresh verified UI
+screens and two real clicks, with strict owned cleanup. A green local
+fake ADT test is not a guest execution.
