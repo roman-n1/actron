@@ -382,6 +382,8 @@ class RecordingPrivacyTest {
                 "arrayCopy" to JsonPrimitive("ARRAY-COPY"),
                 "objectSecret" to JsonPrimitive("{\"X-API.KEY\":\"OBJECT-COPY\"}"),
                 "objectCopy" to JsonPrimitive("OBJECT-COPY"),
+                "escapedObject" to JsonPrimitive(JsonPrimitive("{\"X-API.KEY\":\"QUOTED-COPY\"}").toString()),
+                "escapedCopy" to JsonPrimitive("QUOTED-COPY"),
             )
         val result =
             jsonCodec
@@ -391,7 +393,7 @@ class RecordingPrivacyTest {
                 .snapshot
         assertEquals("[{\"password\":\"[credential removed]\"}]", result.getValue("array").jsonPrimitive.content)
         assertEquals("{\"token\":\"[credential removed]\"}", result.getValue("object").jsonPrimitive.content)
-        for (key in listOf("message", "authorizationCopy", "password", "embeddedCopy", "arrayCopy", "objectCopy")) {
+        for (key in listOf("message", "authorizationCopy", "password", "embeddedCopy", "arrayCopy", "objectCopy", "escapedCopy")) {
             assertEquals("[credential removed]", result.getValue(key).jsonPrimitive.content)
         }
         for (key in listOf("quoted", "malformed")) assertEquals(values[key], result[key])

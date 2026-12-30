@@ -13,18 +13,28 @@ import kotlinx.serialization.json.JsonPrimitive
 class RecordingIdentityNamespace<K : Any>
 
 class RecordingPrivacyContext internal constructor() {
-    private var namespaces: MutableMap<RecordingIdentityNamespace<*>, MutableMap<Any, Long>>? = mutableMapOf()
+    private sealed interface ExportState {
+        class Open(
+            val namespaces: MutableMap<RecordingIdentityNamespace<*>, MutableMap<Any, Long>> = mutableMapOf(),
+        ) : ExportState
+
+        data object Closed : ExportState
+    }
+
+    private var state: ExportState = ExportState.Open()
 
     fun <K : Any> index(
         namespace: RecordingIdentityNamespace<K>,
         identity: K,
     ): Long {
-        val aliases = checkNotNull(namespaces) { "Export context is closed" }.getOrPut(namespace) { mutableMapOf() }
+        val current = state
+        check(current is ExportState.Open) { "Export context is closed" }
+        val aliases = current.namespaces.getOrPut(namespace) { mutableMapOf() }
         return aliases.getOrPut(identity) { aliases.size.toLong() + 1 }
     }
 
     internal fun close() {
-        namespaces = null
+        state = ExportState.Closed
     }
 }
 
@@ -142,8 +152,9 @@ private class RecordingCredentials {
 
     private fun collectValue(value: JsonElement) {
         require(value is JsonPrimitive && value.isString)
-        val decoded = embeddedJson(value.content)
-        if (decoded is JsonPrimitive && decoded.isString) remember(decoded.content)
+        visitEmbeddedJson(value.content) { decoded ->
+            if (decoded is JsonPrimitive && decoded.isString) remember(decoded.content)
+        }
         remember(value.content)
         collectText(value.content)
     }
@@ -151,19 +162,20 @@ private class RecordingCredentials {
     private fun collectText(text: String) {
         authorization.findAll(text).forEach { remember(it.groupValues[1]) }
         assignments.findAll(text).forEach { remember(it.groupValues[1].trim('"', '\'')) }
-        val embedded = embeddedJson(text)
-        if (embedded is JsonObject || embedded is JsonArray) collect(embedded)
+        // A quoted JSON string decodes to a shorter string, so collecting it too
+        // finds supported keys in escaped legacy payloads without recursion cycles.
+        visitEmbeddedJson(text, ::collect)
     }
 
     private fun cleanText(text: String): String {
         // Both passes collect the non-empty capture from every supported authorization or assignment.
         if (secrets.any { it in text }) return FILTERED_CREDENTIAL
-        val embedded = embeddedJson(text)
-        if (embedded is JsonObject || embedded is JsonArray) {
+        var result = text
+        visitEmbeddedJson(text) { embedded ->
             val cleaned = clean(embedded)
-            if (cleaned != embedded) return cleaned.toString()
+            if (cleaned != embedded) result = cleaned.toString()
         }
-        return text
+        return result
     }
 
     private fun remember(value: String) {
@@ -177,17 +189,18 @@ private class RecordingCredentials {
             path is JsonPrimitive && path.isString && path.content.split('.', '[', ']', '/').any(::credentialKey)
         } ?: false
 
-    private fun embeddedJson(text: String): JsonElement? {
+    private fun visitEmbeddedJson(
+        text: String,
+        visit: (JsonElement) -> Unit,
+    ) {
         val candidate = text.trimStart()
-        return when (candidate.firstOrNull()) {
+        when (candidate.firstOrNull()) {
             '{', '[', '"' -> {
                 checkEmbeddedDepth(candidate)
-                runCatching { Json.parseToJsonElement(candidate) }.getOrNull()
+                runCatching { Json.parseToJsonElement(candidate) }.onSuccess(visit)
             }
 
-            else -> {
-                null
-            }
+            else -> {}
         }
     }
 

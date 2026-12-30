@@ -25,10 +25,17 @@ import actron.example.weather.feature.weather.domain.HourlyForecast
 import actron.example.weather.feature.weather.domain.WeatherReading
 import actron.example.weather.feature.weather.presentation.WeatherContext
 import actron.example.weather.feature.weatheradvice.presentation.WeatherAdvicePhase
+import actron.observability.StoreInstanceId
+import actron.statechart.machine.ActivationId
+import actron.statechart.machine.CommandId
 import actron.statechart.machine.DecisionOutcome
+import actron.statechart.machine.EffectId
+import actron.statechart.machine.EntryOutput
 import actron.statechart.machine.ExecutorCheckpoint
 import actron.statechart.machine.MachineInput
 import actron.statechart.machine.MachineTime
+import actron.statechart.machine.MessageId
+import actron.statechart.machine.SourceId
 import actron.timetravel.HistoryDetails
 import actron.timetravel.HistoryExportSettings
 import actron.timetravel.StateField
@@ -108,6 +115,52 @@ class WeatherShareProjectionTest {
     }
 
     @Test
+    fun observerCapturesTypedSearchResponsesFromEveryInputSourceWithoutLeakingFailures() {
+        val found = CitySearchAction.Found(41, listOf(CityOption(privateCityA)))
+        val failed = CitySearchAction.Failed(41, "private failure")
+        val now = MachineTime.Zero
+        val samples =
+            listOf(
+                MachineInput.Dispatch(found, now),
+                MachineInput.CommandResult(CommandId(999), failed, now),
+                MachineInput.BridgeReceived(MessageId(StoreInstanceId("peer"), EffectId(1)), found, now),
+                MachineInput.External(SourceId("repository"), failed, now),
+                MachineInput.EntryResult(ActivationId(999), EntryOutput.Dispatch(found), now),
+                MachineInput.EntryResult(ActivationId(999), EntryOutput.Completed, now),
+                MachineInput.Dispatch(CitySearchAction.Retry, now),
+            )
+        for ((index, sample) in samples.withIndex()) {
+            val history = WeatherHistory()
+            val machine = CitySearchMachine.create(LocalCitySearchRepository)
+            val initial: ExecutorCheckpoint<CitySearchState, Unit> = ExecutorCheckpoint.initial(machine.initialSnapshot(CitySearchState.Loading(PRIVATE_BETA, 42)))
+            val observer = history.observer(machine, initial, { historyFields(Json.encodeToJsonElement(CitySearchState.serializer(), it)) }, { WeatherDisplay.Search(it) })
+            val attribution = InputAttribution.Unattributed
+            val start = MachineInput.Start(now)
+            val started = machine.decideExplained(initial.snapshot, start)
+            observer.onDecided(attribution, start, started)
+            observer.onCommitted(attribution, start, started.decision)
+            val result = machine.decideExplained(started.decision.snapshot, sample)
+            observer.onDecided(attribution, sample, result)
+            when (val outcome = result.decision.outcome) {
+                DecisionOutcome.Handled -> observer.onCommitted(attribution, sample, result.decision)
+                is DecisionOutcome.Ignored -> observer.onIgnored(attribution, sample, outcome.reason)
+                is DecisionOutcome.Failed -> observer.onFailed(attribution, sample, outcome.failure)
+            }
+            val raw = WeatherRecording.snapshot(history)
+            val expected = if (index < 5) listOf("41") else emptyList()
+            assertEquals(
+                expected,
+                raw.entries
+                    .last()
+                    .details.after
+                    .filter { it.path == SEARCH_RESPONSE_REVISION }
+                    .map { it.value },
+            )
+            assertFalse(WeatherRecording.prepareShare(raw, WeatherShareLevel.CityAliases).text.contains("private failure"))
+        }
+    }
+
+    @Test
     fun explicitFileLevelsKeepOneFrozenSourceAndNeverEnableProtectedTransfer() =
         runTest {
             val history = recordingHistory()
@@ -165,6 +218,26 @@ class WeatherShareProjectionTest {
             assertContentEquals(chosen.bytes(), files.saved)
             assertEquals("Weather-RetainCityNames.actron.json", files.savedName)
         }
+
+    @Test
+    fun failedPrivacyProjectionCancelsThePreviewInsteadOfSavingUnfilteredData() {
+        val raw = faultyWeatherPrivacyRecording()
+        val template = raw.entries.first()
+        val malformed = raw.copy(entries = listOf(template.copy(details = template.details.copy(before = List(513) { StateField("password", "UNIQUE-CREDENTIAL-$it") }))))
+        val files = RecordingTestFiles(HistoryFileResult.Opened("too-many-credentials.json", WeatherRecording.codec.encode(malformed)))
+        val viewer = WeatherRecordingViewer()
+        viewer.selectShareLevel(WeatherShareLevel.CityAliases)
+        assertEquals(WeatherSharePreview.Closed, viewer.sharePreview)
+        viewer.open(files)
+        viewer.prepareShare(recordingHistory())
+        assertIs<WeatherSharePreview.Open>(viewer.sharePreview)
+        viewer.selectShareLevel(WeatherShareLevel.CityAliases)
+        assertEquals(WeatherSharePreview.Closed, viewer.sharePreview)
+        assertEquals("Cannot prepare recording for sharing", viewer.message)
+        viewer.save(files)
+        assertTrue(files.saved.isEmpty())
+        assertEquals(malformed, viewer.imported.single().recording)
+    }
 
     @Test
     fun cityAliasesRespectAmbiguousNamesExactQueriesAndMoreThanTwentySixIdentities() {

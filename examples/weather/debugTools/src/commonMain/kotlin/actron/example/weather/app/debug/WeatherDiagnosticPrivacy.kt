@@ -188,15 +188,12 @@ private class WeatherCityPrivacy(
             }
         }
 
+    // Bijective base-26: a positive Long needs at most fourteen calls.
     private fun letterOrdinal(index: Long): String {
-        var next = index
-        val letters = StringBuilder()
-        while (next != 0L) {
-            next--
-            letters.append(('A'.code + (next % 26).toInt()).toChar())
-            next /= 26
-        }
-        return letters.reverse().toString()
+        val zeroBased = index - 1
+        val letter = ('A'.code + (zeroBased % 26).toInt()).toChar()
+        val prefix = zeroBased / 26
+        return if (prefix == 0L) letter.toString() else letterOrdinal(prefix) + letter
     }
 }
 
