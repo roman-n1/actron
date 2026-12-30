@@ -12,12 +12,15 @@ import actron.example.weather.app.debug.WeatherShareDelivery
 import actron.example.weather.app.debug.WeatherShareLevel
 import actron.example.weather.app.debug.WeatherSharePreview
 import actron.example.weather.app.debug.WeatherShareSender
+import actron.example.weather.app.debug.isStrictWeatherProjection
+import actron.example.weather.app.debug.toRecordingUiState
 import actron.example.weather.core.domain.City
 import actron.example.weather.core.mvi.RequestFailure
 import actron.example.weather.core.mvi.RequestState
 import actron.example.weather.feature.cities.data.LocalCitySearchRepository
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
+import actron.example.weather.feature.cities.presentation.CitySearchControls
 import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.cities.presentation.CitySearchState
 import actron.example.weather.feature.weather.domain.ForecastHour
@@ -382,6 +385,30 @@ class WeatherShareProjectionTest {
         val aliases = WeatherRecording.import(WeatherRecording.prepareShare(falselyMarked, WeatherShareLevel.CityAliases).bytes())
         val success = assertIs<CitySearchState.Success>(assertIs<WeatherDisplay.Search>(aliases.entries[2].snapshot.screen).state)
         assertEquals(3, success.results.size)
+    }
+
+    @Test
+    fun incompatibleOrInvalidRecordingIsNotRecognizedAsStrict() {
+        val raw = faultyWeatherPrivacyRecording()
+        val strict = WeatherRecording.import(WeatherRecording.prepareShare(raw).bytes())
+        assertTrue(isStrictWeatherProjection(strict))
+        assertFalse(isStrictWeatherProjection(strict.copy(schema = "incompatible")))
+        assertFalse(isStrictWeatherProjection(strict.copy(entries = listOf(strict.entries.first(), strict.entries.first()))))
+    }
+
+    @Test
+    fun onlyStrictSuccessHidesTheMeaningOfAnEmptyListInTheReadOnlyDisplay() {
+        val empty = CitySearchState.Success("", 0, emptyList())
+        val hidden = empty.toRecordingUiState(strictProjection = true)
+        val visible = empty.toRecordingUiState(strictProjection = false)
+        val loading = CitySearchState.Loading("", 0).toRecordingUiState(strictProjection = true)
+        val error = CitySearchState.Error("", 0, RequestFailure.Unavailable("Redacted")).toRecordingUiState(strictProjection = true)
+        assertEquals(listOf("city-search-redacted"), hidden.messages.map { it.testTag })
+        assertEquals(listOf("city-search-empty"), visible.messages.map { it.testTag })
+        assertEquals(listOf("city-search-loading"), loading.messages.map { it.testTag })
+        assertTrue(error.messages.isEmpty())
+        assertTrue(error.errors.isNotEmpty())
+        assertEquals(CitySearchControls.ReadOnly, hidden.controls)
     }
 
     @Test

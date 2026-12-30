@@ -233,7 +233,7 @@ internal fun WeatherPreview(
     }
 }
 
-private fun CitySearchState.toRecordingUiState(strictProjection: Boolean): CitySearchUiState {
+internal fun CitySearchState.toRecordingUiState(strictProjection: Boolean): CitySearchUiState {
     val display = toUiState(CitySearchControls.ReadOnly)
     // An empty strict projection is not evidence that the actual search had no results.
     return if (strictProjection && this is CitySearchState.Success) {
