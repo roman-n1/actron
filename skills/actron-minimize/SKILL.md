@@ -56,7 +56,10 @@ guards, arbitrary typed values, hierarchy, timers, effect results and recovery; 
 minimization is an analogy and an algorithm for suitable explicitly finite models, not
 a universal automatic transformation. The checkout provides a
 [finite model audit](../../actron-test/finite-model-audit.md) for a caller-declared closed table,
-not an automatic production minimizer.
+not an automatic production minimizer. For a CLI-only agent, the [checkout fixture](../../actron-test/finite-model-audit.md#inspect-the-checkout-fixture-from-a-local-cli)
+returns bounded JSON for its actual pure Machine table. `compare` exit 1 means
+an actual shortest distinction, exit 0 equivalence under its declared contract,
+exit 2 rejection. Do not treat this synthetic fixture as an audit of an arbitrary app.
 
 ## Companion principles
 
