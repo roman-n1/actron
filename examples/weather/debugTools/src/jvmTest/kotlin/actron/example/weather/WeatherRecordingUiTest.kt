@@ -4,6 +4,7 @@ import actron.example.weather.app.debug.HistoryFileResult
 import actron.example.weather.app.debug.WeatherDebugLayout
 import actron.example.weather.app.debug.WeatherRecording
 import actron.example.weather.app.debug.WeatherRecordingViewer
+import actron.example.weather.app.debug.WeatherShareLevel
 import actron.example.weather.app.debug.readHistoryFile
 import actron.example.weather.app.debug.writeHistoryFile
 import actron.example.weather.app.theme.WeatherTheme
@@ -20,6 +21,121 @@ import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class WeatherRecordingUiTest {
+    @Test
+    fun aliasedPrivacyPreviewSavesAndReopensTheActualFaultyScreenWithoutAnEmptyState() =
+        runComposeUiTest {
+            val history = recordingHistory()
+            history.panelVisible.value = true
+            val viewer = WeatherRecordingViewer()
+            val source = faultyWeatherPrivacyRecording()
+            val files = RecordingTestFiles(HistoryFileResult.Opened("faulty.json", WeatherRecording.codec.encode(source)))
+            viewer.open(files)
+            setContent { WeatherTheme { Box(Modifier.size(1300.dp, 1000.dp)) { WeatherDebugLayout(history, files = files, viewer = viewer) { Text("LIVE SESSION") } } } }
+            onNodeWithTag("recording-save").performClick()
+            onNodeWithTag("recording-privacy-level").performClick()
+            onNodeWithTag("recording-privacy-CityAliases").performClick()
+            onNodeWithTag("recording-share-preview").assertExists()
+            runOnIdle { assertTrue(files.saved.isEmpty()) }
+            onNodeWithTag("recording-share-confirm").performClick()
+            runOnIdle {
+                val text = files.saved.decodeToString()
+                assertFalse(PRIVATE_ALPHA in text)
+                assertFalse(PRIVATE_BETA in text)
+                assertFalse(PRIVATE_TOKEN in text)
+                files.next = HistoryFileResult.Opened("confirmed.json", files.saved.copyOf())
+            }
+            onNodeWithTag("recording-open").performClick()
+
+            fun selectFrame(id: Int) {
+                val tag = "history-entry-$id"
+                onNodeWithTag("history-events").performScrollToNode(hasTestTag(tag))
+                onNodeWithTag(tag).performClick()
+            }
+            selectFrame(1)
+            onNodeWithTag("city-search-loading").assertExists()
+            onNodeWithTag("city-search").assertTextContains("City A")
+            selectFrame(2)
+            onNodeWithTag("city-search-loading").assertExists()
+            onNodeWithTag("city-search").assertTextContains("City B")
+            selectFrame(3)
+            onNodeWithTag("city-search").assertTextContains("City B")
+            onAllNodesWithTag("city-City A").assertCountEquals(2)
+            onNodeWithTag("city-City B").assertIsNotEnabled()
+            onNodeWithTag("city-search-empty").assertDoesNotExist()
+            selectFrame(4)
+            onNodeWithTag("city-search-empty").assertExists()
+            selectFrame(5)
+            onNodeWithText("Could not load cities. Try again.").assertExists()
+            onNodeWithText("Retry").assertIsNotEnabled()
+            selectFrame(6)
+            onNodeWithTag("city-search-loading").assertExists()
+            onNodeWithTag("city-search").assertTextContains("City A")
+            selectFrame(7)
+            onNodeWithTag("weather-city").assertTextContains("City A", substring = true)
+            onNodeWithTag("history-graph-tab").performClick()
+            onNodeWithTag("machine-graph").assertExists()
+            onNodeWithTag("history-continue").assertDoesNotExist()
+            onNodeWithTag("history-live").assertDoesNotExist()
+            runOnIdle { assertEquals(2, history.timeline.entries.value.size) }
+        }
+
+    @Test
+    fun eachNonAliasPrivacyChoiceIsConfirmedAndRenderedInTheActualViewer() =
+        runComposeUiTest {
+            val history = recordingHistory()
+            history.panelVisible.value = true
+            val viewer = WeatherRecordingViewer()
+            val rawBytes = WeatherRecording.codec.encode(faultyWeatherPrivacyRecording())
+            val files = RecordingTestFiles(HistoryFileResult.Opened("raw.json", rawBytes))
+            setContent { WeatherTheme { Box(Modifier.size(1300.dp, 1000.dp)) { WeatherDebugLayout(history, files = files, viewer = viewer) { Text("LIVE SESSION") } } } }
+            for (level in listOf(WeatherShareLevel.Strict, WeatherShareLevel.HiddenCities, WeatherShareLevel.RetainCityNames)) {
+                runOnIdle {
+                    files.next = HistoryFileResult.Opened("raw.json", rawBytes)
+                    files.saved = byteArrayOf()
+                }
+                onNodeWithTag("recording-open").performClick()
+                onNodeWithTag("recording-save").performClick()
+                if (level != WeatherShareLevel.Strict) {
+                    onNodeWithTag("recording-privacy-level").performClick()
+                    onNodeWithTag("recording-privacy-${level.name}").performClick()
+                }
+                onNodeWithTag("recording-share-preview").assertExists()
+                runOnIdle { assertTrue(files.saved.isEmpty()) }
+                onNodeWithTag("recording-share-confirm").performClick()
+                runOnIdle {
+                    val text = files.saved.decodeToString()
+                    assertEquals(level == WeatherShareLevel.RetainCityNames, PRIVATE_ALPHA in text)
+                    assertFalse(PRIVATE_TOKEN in text)
+                    files.next = HistoryFileResult.Opened("confirmed.json", files.saved.copyOf())
+                }
+                onNodeWithTag("recording-open").performClick()
+                onNodeWithTag("history-events").performScrollToNode(hasTestTag("history-entry-3"))
+                onNodeWithTag("history-entry-3").performClick()
+                when (level) {
+                    WeatherShareLevel.Strict -> {
+                        onNodeWithTag("city-search-empty").assertExists()
+                    }
+
+                    WeatherShareLevel.HiddenCities -> {
+                        onAllNodesWithTag("city-Hidden city").assertCountEquals(3)
+                        onNodeWithTag("city-search-empty").assertDoesNotExist()
+                    }
+
+                    WeatherShareLevel.RetainCityNames -> {
+                        onAllNodesWithTag("city-$PRIVATE_ALPHA").assertCountEquals(2)
+                        onNodeWithTag("city-$PRIVATE_BETA").assertIsNotEnabled()
+                        onNodeWithTag("city-search-empty").assertDoesNotExist()
+                    }
+
+                    WeatherShareLevel.CityAliases -> {
+                        error("Covered by the separate alias test")
+                    }
+                }
+                onNodeWithTag("history-continue").assertDoesNotExist()
+                onNodeWithTag("history-live").assertDoesNotExist()
+            }
+        }
+
     @Test fun importedScreensFollowSelectionWithoutLiveOrContinueControls() =
         runComposeUiTest {
             val history = recordingHistory()

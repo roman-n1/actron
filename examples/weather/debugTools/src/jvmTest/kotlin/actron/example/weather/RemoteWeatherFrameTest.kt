@@ -6,6 +6,7 @@ import actron.example.weather.app.debug.RemoteWeatherFrame
 import actron.example.weather.app.debug.RemoteWeatherGrant
 import actron.example.weather.app.debug.WeatherDisplay
 import actron.example.weather.app.debug.WeatherRecording
+import actron.example.weather.app.debug.WeatherShareLevel
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
@@ -18,6 +19,18 @@ import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
 class RemoteWeatherFrameTest {
+    @Test
+    fun aLocalDiagnosticPrivacyProfileNeverWeakensTheProtectedReceiver() {
+        val raw = faultyWeatherPrivacyRecording()
+        for (level in listOf(WeatherShareLevel.HiddenCities, WeatherShareLevel.CityAliases, WeatherShareLevel.RetainCityNames)) {
+            val file = WeatherRecording.prepareShare(raw, level).bytes()
+            // The local codec accepts it, but the protected receiver still requires the strict projection.
+            assertEquals(raw.entries.size, WeatherRecording.import(file).entries.size)
+            assertEquals(RemoteWeatherFrame.Rejected.NotRedacted, readRemoteWeatherFrame(stream(file)))
+        }
+        assertIs<RemoteWeatherFrame.Accepted>(readRemoteWeatherFrame(stream(WeatherRecording.prepareShare(raw).bytes())))
+    }
+
     @Test
     fun acceptsTheSameRedactedRecordingInCompactAndPreviewJson() {
         val raw = WeatherRecording.snapshot(recordingHistory())

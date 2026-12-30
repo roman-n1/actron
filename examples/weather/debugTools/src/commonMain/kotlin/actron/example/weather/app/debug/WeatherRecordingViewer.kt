@@ -1,18 +1,29 @@
 package actron.example.weather.app.debug
 
+import actron.example.weather.core.presentation.WeatherText
 import actron.example.weather.debug.resources.Res
+import actron.example.weather.debug.resources.aliased_cities_share_notice
 import actron.example.weather.debug.resources.back_to_session
 import actron.example.weather.debug.resources.cancel_share
 import actron.example.weather.debug.resources.export
+import actron.example.weather.debug.resources.hidden_cities_share_notice
 import actron.example.weather.debug.resources.import
 import actron.example.weather.debug.resources.ios_simulator_share_unavailable
 import actron.example.weather.debug.resources.o_k
+import actron.example.weather.debug.resources.privacy_aliases
+import actron.example.weather.debug.resources.privacy_hidden
+import actron.example.weather.debug.resources.privacy_retain
+import actron.example.weather.debug.resources.privacy_strict
 import actron.example.weather.debug.resources.recording_error
 import actron.example.weather.debug.resources.redacted_share
 import actron.example.weather.debug.resources.redacted_share_notice
 import actron.example.weather.debug.resources.redacted_share_status
+import actron.example.weather.debug.resources.retained_cities_share_notice
+import actron.example.weather.debug.resources.save_diagnostic_share
 import actron.example.weather.debug.resources.save_redacted_share
 import actron.example.weather.debug.resources.select_recording
+import actron.example.weather.debug.resources.selected_diagnostic_copy
+import actron.example.weather.debug.resources.strict_results_hidden
 import actron.example.weather.debug.resources.usb_share_unavailable
 import actron.example.weather.debug.resources.usb_share_written
 import actron.example.weather.feature.cities.presentation.*
@@ -34,6 +45,8 @@ class ImportedWeatherRecording(
     val name: String,
     val recording: HistoryRecording<WeatherRecordingFrame>,
 ) {
+    internal val strictProjection = isStrictWeatherProjection(recording)
+
     val panel =
         HistoryPanelState<WeatherRecordingFrame>().apply {
             HistoryTimeline
@@ -57,7 +70,10 @@ internal sealed interface WeatherSharePreview {
 
     data class Open(
         val prepared: PreparedWeatherShare,
-    ) : WeatherSharePreview
+        val source: HistoryRecording<WeatherRecordingFrame>,
+    ) : WeatherSharePreview {
+        val levels = if (isStrictWeatherProjection(source)) listOf(WeatherShareLevel.Strict) else WeatherShareLevel.entries.toList()
+    }
 }
 
 /** A separate view session, never a WeatherHistory or a Decompose component. */
@@ -138,9 +154,20 @@ class WeatherRecordingViewer {
                 } else {
                     imported.single().recording
                 }
-            sharePreview = WeatherSharePreview.Open(WeatherRecording.prepareShare(source))
+            sharePreview = WeatherSharePreview.Open(WeatherRecording.prepareShare(source), source)
         } catch (error: IllegalArgumentException) {
             message = error.message.orEmpty()
+        }
+    }
+
+    internal fun selectShareLevel(level: WeatherShareLevel) {
+        val preview = sharePreview
+        if (busy || preview !is WeatherSharePreview.Open || level !in preview.levels) return
+        try {
+            sharePreview = WeatherSharePreview.Open(WeatherRecording.prepareShare(preview.source, level), preview.source)
+        } catch (_: IllegalArgumentException) {
+            cancelShare()
+            message = "Cannot prepare recording for sharing"
         }
     }
 
@@ -153,7 +180,7 @@ class WeatherRecordingViewer {
         sender: WeatherShareSender,
     ) {
         val preview = sharePreview
-        if (busy || preview !is WeatherSharePreview.Open || preview.prepared !== expected) return
+        if (busy || preview !is WeatherSharePreview.Open || preview.prepared !== expected || expected.level != WeatherShareLevel.Strict) return
         busy = true
         cancelShare()
         val requestGeneration = generation
@@ -172,7 +199,7 @@ class WeatherRecordingViewer {
         busy = true
         cancelShare()
         val requestGeneration = generation
-        files.save(WEATHER_SHARE_FILENAME, preview.prepared.bytes()) callback@{ result ->
+        files.save(preview.prepared.fileName, preview.prepared.bytes()) callback@{ result ->
             if (generation != requestGeneration) return@callback
             busy = false
             if (result is HistoryFileResult.Failed) message = result.message
@@ -189,7 +216,7 @@ internal fun WeatherRecordingScreen(
     if (selection.isEmpty()) {
         Text(stringResource(resource = Res.string.select_recording), Modifier.padding(24.dp))
     } else {
-        WeatherPreview(selection.single().snapshot.screen, onSettings)
+        WeatherPreview(selection.single().snapshot.screen, onSettings, imported.strictProjection)
     }
 }
 
@@ -197,10 +224,21 @@ internal fun WeatherRecordingScreen(
 internal fun WeatherPreview(
     screen: WeatherDisplay,
     onSettings: () -> Unit,
+    strictProjection: Boolean = false,
 ) {
     when (screen) {
-        is WeatherDisplay.Search -> CitySearchScreen(uiState = screen.state.toUiState(CitySearchControls.ReadOnly), onIntent = {}, settingsAction = { WeatherSettingsButton(onSettings) })
+        is WeatherDisplay.Search -> CitySearchScreen(uiState = screen.state.toRecordingUiState(strictProjection), onIntent = {}, settingsAction = { WeatherSettingsButton(onSettings) })
         is WeatherDisplay.Weather -> CityWeatherScreen(screen.state.toUiState(enabled = false), onIntent = {})
+    }
+}
+
+private fun CitySearchState.toRecordingUiState(strictProjection: Boolean): CitySearchUiState {
+    val display = toUiState(CitySearchControls.ReadOnly)
+    // An empty strict projection is not evidence that the actual search had no results.
+    return if (strictProjection && this is CitySearchState.Success) {
+        display.copy(messages = listOf(CitySearchMessage(WeatherText(Res.string.strict_results_hidden), "city-search-redacted")))
+    } else {
+        display
     }
 }
 
@@ -231,7 +269,7 @@ internal fun RowScope.RecordingActions(
         }
 
         is WeatherSharePreview.Open -> {
-            WeatherSharePreviewDialog(preview.prepared, files, viewer) {
+            WeatherSharePreviewDialog(preview.prepared, preview.levels, files, viewer) {
                 shareExtra { sender -> scope.launch { viewer.sendPrepared(preview.prepared, sender) } }
             }
         }
@@ -302,6 +340,7 @@ private fun FileDirectionIcon(importing: Boolean) {
 @Composable
 private fun WeatherSharePreviewDialog(
     prepared: PreparedWeatherShare,
+    levels: List<WeatherShareLevel>,
     files: HistoryFiles,
     viewer: WeatherRecordingViewer,
     shareExtra: @Composable () -> Unit,
@@ -315,19 +354,29 @@ private fun WeatherSharePreviewDialog(
         }
     AlertDialog(
         onDismissRequest = viewer::cancelShare,
-        title = { Text(stringResource(Res.string.redacted_share)) },
+        title = { Text(stringResource(if (prepared.level == WeatherShareLevel.Strict) Res.string.redacted_share else Res.string.selected_diagnostic_copy)) },
         text = {
             Column {
-                Text(stringResource(Res.string.redacted_share_notice))
+                WeatherShareLevelPicker(prepared.level, levels, viewer::selectShareLevel)
+                Text(
+                    stringResource(
+                        when (prepared.level) {
+                            WeatherShareLevel.Strict -> Res.string.redacted_share_notice
+                            WeatherShareLevel.HiddenCities -> Res.string.hidden_cities_share_notice
+                            WeatherShareLevel.CityAliases -> Res.string.aliased_cities_share_notice
+                            WeatherShareLevel.RetainCityNames -> Res.string.retained_cities_share_notice
+                        },
+                    ),
+                )
                 LazyColumn(Modifier.heightIn(max = 300.dp).testTag("recording-share-preview")) {
                     items(lines) { line -> Text(line, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
                 }
-                shareExtra()
+                if (prepared.level == WeatherShareLevel.Strict) shareExtra()
             }
         },
         confirmButton = {
             TextButton({ viewer.save(files) }, modifier = Modifier.testTag("recording-share-confirm")) {
-                Text(stringResource(Res.string.save_redacted_share))
+                Text(stringResource(if (prepared.level == WeatherShareLevel.Strict) Res.string.save_redacted_share else Res.string.save_diagnostic_share))
             }
         },
         dismissButton = {
@@ -335,3 +384,37 @@ private fun WeatherSharePreviewDialog(
         },
     )
 }
+
+@Composable
+private fun WeatherShareLevelPicker(
+    selected: WeatherShareLevel,
+    levels: List<WeatherShareLevel>,
+    select: (WeatherShareLevel) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton({ expanded = true }, modifier = Modifier.testTag("recording-privacy-level")) {
+            Text(stringResource(selected.label()))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            levels.forEach { level ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(level.label())) },
+                    onClick = {
+                        expanded = false
+                        select(level)
+                    },
+                    modifier = Modifier.testTag("recording-privacy-${level.name}"),
+                )
+            }
+        }
+    }
+}
+
+private fun WeatherShareLevel.label() =
+    when (this) {
+        WeatherShareLevel.Strict -> Res.string.privacy_strict
+        WeatherShareLevel.HiddenCities -> Res.string.privacy_hidden
+        WeatherShareLevel.CityAliases -> Res.string.privacy_aliases
+        WeatherShareLevel.RetainCityNames -> Res.string.privacy_retain
+    }

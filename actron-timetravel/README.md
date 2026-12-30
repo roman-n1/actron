@@ -454,7 +454,8 @@ val recording = timeline.recording(
     details = { details -> details.redacted() },
     metadata = settings.metadata(),
 ).copy(definitions = definitions)
-val bytes = codec.encode(recording)
+val bytes = codec.prepareSharedRecording(recording)
+// Freeze and show these exact bytes for owner approval before saving or sending.
 val imported = codec.decode(bytes)
 ```
 
@@ -477,6 +478,73 @@ identity consistency and timestamps are validated. A ring-buffer recording is se
 for viewing because every retained event contains a complete display snapshot; original event
 IDs and gaps are preserved. The codec is not an authenticity check or a credential scrubber.
 Import into a detached viewer and replace its old recording only after full validation succeeds.
+
+#### Application-defined privacy for shared display files
+
+The optional checkout API `HistoryRecordingCodec.prepareSharedRecording` is a
+share boundary, not a machine configuration or a mechanism to execute recordings.
+It validates the original schema, copies the captured display data through the
+codec, runs typed per-definition rules, applies the final application-wide
+projection, then applies mandatory credential filtering and validates the exact
+bytes a receiver can import. No rules means **credential filtering only**;
+ordinary values such as names, phone numbers and cities may still be visible.
+Use an application-owned strict allowlist when disclosure must be restricted.
+A missing rule does not permit an incompatible definition or schema.
+
+Register a `RecordingPrivacyRule<DisplaySnapshot>` against a trusted
+`HistoryDefinition` from the codec; the compiler checks the snapshot type.
+For example (where `DisplaySnapshot` and `cityId` are app-owned fields):
+
+```kotlin
+val cityIds = RecordingIdentityNamespace<CityId>()
+val cityRule = RecordingPrivacyRule<DisplaySnapshot> { entry, context ->
+    entry.copy(snapshot = entry.snapshot.copy(
+        cityName = "City ${context.index(cityIds, entry.snapshot.cityId)}"
+    ))
+}
+val bytes = codec.prepareSharedRecording(
+    recording,
+    rules = mapOf(searchDefinition to cityRule, forecastDefinition to cityRule),
+) { featureProjection, _ ->
+    // The host enforces application-wide exclusions last, including details
+    // and metadata. A feature must not be able to widen permitted disclosure.
+    featureProjection.applyApplicationAllowlist()
+}
+```
+
+The example is intentionally typed and does not rely on arbitrary string paths
+or privacy annotations on machine state. The actual
+[Weather privacy example](../examples/weather/debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/WeatherDiagnosticPrivacy.kt)
+and [synthetic phone × city fixture](src/commonTest/kotlin/actron/timetravel/RecordingPrivacyTest.kt)
+show independent choices. Share one typed namespace for each entity kind across
+all relevant machine rules; use a different namespace for request generations.
+The alias context is single-export, closed after processing and never serialized.
+Use immutable identity keys rather than display labels. When a screen contains
+multiple machine projections, the app must explicitly cover every nested field.
+
+The baseline recognizes string values of structured credential keys
+(`apiKey`, `x-api-key`, `password`, `passwd`, `authorization`,
+`proxyAuthorization`, `accessToken`, `refreshToken`, `token`,
+`clientSecret`, `secret`, `cookie`, `setCookie`, case and separators
+ignored), credential paths on structured `StateField` values, and supported
+Bearer/Basic and key=value/colon assignment forms. Known detected secret
+values are also removed from other text in the recording. It is intentionally
+not a general detector of arbitrary secrets, custom keys, encodings, images
+or application-specific identifiers; never capture credentials in diagnostic
+payloads in the first place. Unsupported credential value shapes, incompatible
+schema, failed projections or invalid filtered files prevent sharing. Never
+fall back to the original bytes. Do not log errors containing raw display data.
+
+These safeguards apply **at the share boundary**, including legacy recordings
+that can still be opened locally. `encode` alone remains a codec for local data
+and does not filter credentials. The app supplies synthetic display values
+when text length or content matters to the bug. Masking/pseudonyms preserve
+some structure and correlation but do not guarantee anonymity; stricter
+profiles may lose fidelity. Removed fields cannot be recovered on re-export.
+An imported display file remains read-only with no live continuation, timer,
+network request or replayed effect. Protected transports retain their own
+separate receiver validation; a less restrictive file preview is not permission
+to send a less restrictive payload remotely.
 
 ### Group recording file internals
 

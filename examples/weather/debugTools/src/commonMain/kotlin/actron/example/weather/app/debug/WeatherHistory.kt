@@ -8,6 +8,7 @@ import actron.decompose.session.SessionCheckpoint
 import actron.decompose.session.SessionContinuation
 import actron.example.weather.app.root.WeatherRootComponent
 import actron.example.weather.feature.cities.data.LocalCitySearchRepository
+import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
 import actron.example.weather.feature.cities.presentation.CitySearchMachine
 import actron.example.weather.feature.cities.presentation.CitySearchState
@@ -197,7 +198,7 @@ class WeatherHistory(
                             source = machineInput.source(),
                             outcome = decision.outcome.toString(),
                             before = fields(previous.snapshot),
-                            after = fields(after.snapshot),
+                            after = fields(after.snapshot) + machineInput.searchResponseFields(),
                             operations =
                                 decision.commands.map { "Start ${it.command}" } + decision.timersScheduled.map { "Schedule $it" } +
                                     decision.timersCancelled.map { "Cancel timer $it" } + decision.cancelledScopes.map { "Cancel scope $it" } +
@@ -270,3 +271,43 @@ private fun MachineInput<*>.source(): String =
         is MachineInput.BridgeReceived -> "Bridge"
         else -> "Runtime"
     }
+
+internal const val SEARCH_RESPONSE_REVISION = "input.searchResponseRevision"
+
+/** Capture only the typed correlation value; never extract it from action.toString(). */
+private fun MachineInput<*>.searchResponseFields(): List<StateField> {
+    val action =
+        when (this) {
+            is MachineInput.Dispatch -> {
+                action
+            }
+
+            is MachineInput.CommandResult -> {
+                action
+            }
+
+            is MachineInput.BridgeReceived -> {
+                action
+            }
+
+            is MachineInput.External -> {
+                action
+            }
+
+            is MachineInput.EntryResult -> {
+                when (val result = output) {
+                    is EntryOutput.Dispatch -> result.action
+                    else -> return emptyList()
+                }
+            }
+
+            else -> {
+                return emptyList()
+            }
+        }
+    return when (action) {
+        is CitySearchAction.Found -> listOf(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
+        is CitySearchAction.Failed -> listOf(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
+        else -> emptyList()
+    }
+}

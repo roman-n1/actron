@@ -15,11 +15,15 @@ import actron.timetravel.HistoryRecording
 import actron.timetravel.HistoryRecordingMetadata
 import kotlin.time.Instant
 
+internal const val WEATHER_STRICT_PROJECT = "Weather (redacted)"
 internal const val WEATHER_SHARE_FILENAME = "Weather-redacted.actron.json"
 
 internal class PreparedWeatherShare(
     val text: String,
+    val level: WeatherShareLevel = WeatherShareLevel.Strict,
 ) {
+    val fileName: String get() = if (level == WeatherShareLevel.Strict) WEATHER_SHARE_FILENAME else "Weather-${level.name}.actron.json"
+
     fun bytes(): ByteArray = text.encodeToByteArray()
 }
 
@@ -55,10 +59,12 @@ internal fun projectWeatherForShare(
     return HistoryRecording(
         schema = WeatherRecording.codec.schema,
         entries = entries,
-        metadata = HistoryRecordingMetadata("Weather (redacted)", Instant.fromEpochMilliseconds(0).toString()),
+        metadata = HistoryRecordingMetadata(WEATHER_STRICT_PROJECT, Instant.fromEpochMilliseconds(0).toString()),
         definitions = WeatherRecording.definitions,
     )
 }
+
+internal fun isStrictWeatherProjection(source: HistoryRecording<WeatherRecordingFrame>): Boolean = source.metadata.projectName == WEATHER_STRICT_PROJECT && runCatching { source == projectWeatherForShare(source) }.getOrDefault(false)
 
 internal fun redactWeatherScreen(screen: WeatherDisplay): WeatherDisplay =
     when (screen) {
