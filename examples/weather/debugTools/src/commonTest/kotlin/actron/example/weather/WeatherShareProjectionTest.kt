@@ -189,7 +189,7 @@ class WeatherShareProjectionTest {
                             id = index + 1L,
                             snapshot = template.snapshot.copy(screen = WeatherDisplay.Search(state)),
                             details =
-                                template.details.copy(before = listOf(StateField("revision", "not a revision"), StateField("notAllowed", "private")), after = listOf(StateField("revision", state.revision.toString()))),
+                                template.details.copy(before = listOf(StateField("revision", "not a revision"), StateField("notAllowed", "999")), after = listOf(StateField("revision", state.revision.toString()))),
                         )
                     },
             )
@@ -238,13 +238,24 @@ class WeatherShareProjectionTest {
     fun cityNamesArePreservedOnlyWhenChosenAndForecastsShareSyntheticIdentity() {
         val raw = faultyWeatherPrivacyRecording()
         val weather = raw.entries.last()
+        val thirdCity = City("Synthetic Gamma", 55.0, 66.0)
         val state =
             WeatherContext(
                 city = privateCityA,
                 current = RequestState.Success(WeatherReading(privateCityB, 42.125, 12.0, 3.0, 2, "private weather")),
-                hourly = RequestState.Success(HourlyForecast(privateCityA, listOf(ForecastHour("private hour", 11.0, 3.0, 8)))),
+                hourly = RequestState.Success(HourlyForecast(thirdCity, listOf(ForecastHour("private hour", 11.0, 3.0, 8)))),
             )
-        val recording = raw.copy(entries = listOf(weather.copy(id = 1, snapshot = weather.snapshot.copy(screen = WeatherDisplay.Weather(state))), weather.copy(id = 2, snapshot = weather.snapshot.copy(screen = WeatherDisplay.Weather(state.copy(current = RequestState.Loading, hourly = RequestState.Idle))))))
+        val search = raw.entries.first()
+        val recording =
+            raw.copy(
+                entries =
+                    listOf(
+                        search.copy(id = 1, snapshot = search.snapshot.copy(screen = WeatherDisplay.Search(CitySearchState.Loading(privateCityB.name, 1)))),
+                        search.copy(id = 2, snapshot = search.snapshot.copy(screen = WeatherDisplay.Search(CitySearchState.Loading(thirdCity.name, 2)))),
+                        weather.copy(id = 3, details = weather.details.copy(before = listOf(StateField("revision", "99"))), snapshot = weather.snapshot.copy(screen = WeatherDisplay.Weather(state))),
+                        weather.copy(id = 4, snapshot = weather.snapshot.copy(screen = WeatherDisplay.Weather(state.copy(current = RequestState.Loading, hourly = RequestState.Idle)))),
+                    ),
+            )
         for (level in listOf(WeatherShareLevel.HiddenCities, WeatherShareLevel.CityAliases, WeatherShareLevel.RetainCityNames)) {
             val prepared = WeatherRecording.prepareShare(recording, level)
             assertEquals(level, prepared.level)
@@ -253,18 +264,23 @@ class WeatherShareProjectionTest {
             assertEquals("Weather (${level.name})", result.metadata.projectName)
             val first =
                 assertIs<WeatherDisplay.Weather>(
-                    result.entries
-                        .first()
-                        .snapshot.screen,
+                    result.entries[2].snapshot.screen,
                 ).state
             val current = assertIs<RequestState.Success<WeatherReading>>(first.current).value
             val hourly = assertIs<RequestState.Success<HourlyForecast>>(first.hourly).value
-            assertEquals(first.city, hourly.city)
+            assertFalse(first.city == hourly.city)
             assertFalse(first.city == current.city)
+            assertFalse(current.city == hourly.city)
+            val currentQuery = assertIs<WeatherDisplay.Search>(result.entries[0].snapshot.screen).state.query
+            val hourlyQuery = assertIs<WeatherDisplay.Search>(result.entries[1].snapshot.screen).state.query
+            if (level != WeatherShareLevel.HiddenCities) {
+                assertEquals(current.city.name, currentQuery)
+                assertEquals(hourly.city.name, hourlyQuery)
+            }
             val expectedName =
                 when (level) {
                     WeatherShareLevel.HiddenCities -> "Hidden city"
-                    WeatherShareLevel.CityAliases -> "City A"
+                    WeatherShareLevel.CityAliases -> "City C"
                     else -> PRIVATE_ALPHA
                 }
             assertEquals(expectedName, first.city.name)
@@ -281,8 +297,18 @@ class WeatherShareProjectionTest {
                 ).state
             assertEquals(RequestState.Loading, second.current)
             assertEquals(RequestState.Idle, second.hourly)
-            assertTrue(result.entries.all { it.details.before.isEmpty() && it.details.after.isEmpty() })
+            assertTrue(result.entries.drop(2).all { it.details.input == "Redacted" && it.details.before.isEmpty() && it.details.after.isEmpty() })
         }
+    }
+
+    @Test
+    fun aStrictMarkerAloneDoesNotProveTheArchiveWasActuallyRedacted() {
+        val raw = faultyWeatherPrivacyRecording()
+        val strict = WeatherRecording.import(WeatherRecording.prepareShare(raw).bytes())
+        val falselyMarked = raw.copy(metadata = strict.metadata)
+        val aliases = WeatherRecording.import(WeatherRecording.prepareShare(falselyMarked, WeatherShareLevel.CityAliases).bytes())
+        val success = assertIs<CitySearchState.Success>(assertIs<WeatherDisplay.Search>(aliases.entries[2].snapshot.screen).state)
+        assertEquals(3, success.results.size)
     }
 
     @Test

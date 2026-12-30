@@ -99,9 +99,9 @@ private class WeatherCityPrivacy(
             }
 
             is WeatherDisplay.Weather -> {
-                require(safe is WeatherDisplay.Weather)
                 val city = city(original.state.city, context)
-                val state = safe.state
+                // shareFrame redacts the same sealed screen variant; a mismatched variant fails closed.
+                val state = (safe as WeatherDisplay.Weather).state
                 WeatherDisplay.Weather(
                     state.copy(
                         city = city,
@@ -191,7 +191,7 @@ private class WeatherCityPrivacy(
     private fun letterOrdinal(index: Long): String {
         var next = index
         val letters = StringBuilder()
-        while (next > 0) {
+        while (next != 0L) {
             next--
             letters.append(('A'.code + (next % 26).toInt()).toChar())
             next /= 26
