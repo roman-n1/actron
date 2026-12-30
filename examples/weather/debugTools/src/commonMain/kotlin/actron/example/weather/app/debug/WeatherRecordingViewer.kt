@@ -360,7 +360,9 @@ private fun WeatherSharePreviewDialog(
             Column {
                 WeatherShareLevelPicker(prepared.level, levels, viewer::selectShareLevel)
                 Text(stringResource(prepared.level.notice()))
-                LazyColumn(Modifier.heightIn(max = 300.dp).testTag("recording-share-preview")) {
+                // Measure the fixed controls first. The byte preview must yield space on
+                // compact screens and when the pairing keyboard reduces the available height.
+                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).testTag("recording-share-preview")) {
                     items(lines) { line -> Text(line, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
                 }
                 if (prepared.level == WeatherShareLevel.Strict) shareExtra()

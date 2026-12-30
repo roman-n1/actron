@@ -10,10 +10,14 @@ import actron.example.weather.app.debug.writeHistoryFile
 import actron.example.weather.app.theme.WeatherTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
@@ -135,6 +139,33 @@ class WeatherRecordingUiTest {
                 onNodeWithTag("history-continue").assertDoesNotExist()
                 onNodeWithTag("history-live").assertDoesNotExist()
             }
+        }
+
+    @Test
+    fun compactPreviewReservesSpaceForProtectedShareControls() =
+        runDesktopComposeUiTest(width = 420, height = 520) {
+            val history = recordingHistory()
+            history.panelVisible.value = true
+            val files = RecordingTestFiles(HistoryFileResult.Cancelled)
+            val viewer = WeatherRecordingViewer()
+            viewer.prepareShare(history)
+            setContent {
+                WeatherTheme {
+                    WeatherDebugLayout(history, files = files, viewer = viewer, shareExtra = {
+                        OutlinedTextField("Synthetic pairing", {}, modifier = Modifier.testTag("compact-pairing"), singleLine = true)
+                        TextButton({}, Modifier.testTag("compact-send")) { Text("Send") }
+                    }) { Text("LIVE SESSION") }
+                }
+            }
+            onNodeWithTag("recording-privacy-level").assertIsDisplayed()
+            onNodeWithTag("compact-pairing").assertIsDisplayed()
+            onNodeWithTag("compact-send").assertIsDisplayed()
+            onNodeWithTag("recording-share-confirm").assertIsDisplayed()
+            onNodeWithTag("recording-privacy-level").performClick()
+            onNodeWithTag("recording-privacy-CityAliases").performClick()
+            onNodeWithTag("compact-pairing").assertDoesNotExist()
+            onNodeWithTag("compact-send").assertDoesNotExist()
+            onNodeWithTag("recording-share-confirm").assertIsDisplayed()
         }
 
     @Test fun importedScreensFollowSelectionWithoutLiveOrContinueControls() =
