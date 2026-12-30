@@ -4,6 +4,7 @@ package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
 import actron.developer.inspector.PrivateMcpReadBridge
+import actron.developer.session.DisposableReadSessionIdentities
 import actron.example.weather.core.domain.City
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
@@ -118,7 +119,7 @@ private inline fun withProtectedViewer(
     grant: CompletableFuture<Boolean>,
     exercise: (ProtectedWeatherMcpReadSource) -> Unit,
 ) {
-    val (server, client) = DisposableOfflineViewerIdentities.localPair()
+    val (server, client) = DisposableReadSessionIdentities.localPair()
     val loopback = requireNotNull(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     val listener = server.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
     listener.use {

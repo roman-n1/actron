@@ -9,6 +9,8 @@ if [[ "$CONSUMER_ROOT" != "$ROOT" ]]; then
   CONSUMER_WRAPPER=$(cd "$CONSUMER_ROOT" && pwd)/gradlew
 fi
 MATRIX="$ROOT/verification/published-consumer/platforms.py"
+# The release-content gate itself must discriminate binary leaks before it judges publications.
+(cd "$ROOT/verification/published-consumer" && "$PYTHON" -m unittest test_release_boundary test_verify_central_staging)
 HEADLESS=false
 case "$TARGET" in
   jvm) PUBLICATIONS=(Jvm); TASKS=(:app:jvmTest :tooling:jvmTest) ;;
@@ -88,6 +90,51 @@ fi
 cp "$ROOT/verification/published-consumer/contracts/PositiveContracts.kt" "$WORK/positive/"
 cp "$ROOT/verification/published-consumer/contracts/"*.kt "$WORK/negative/"
 "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" -Pconsumer.contractSources="$WORK/positive" "${TASKS[@]}" verifyPublishedGraphs --no-configuration-cache --max-workers=2 --no-daemon
+# The optional telemetry adapters are tested above; a normal strict release has neither
+# those dependencies nor developer tooling. Resolve its actual runtime graph and compile it.
+case "$TARGET" in
+  jvm) STRICT_TASK=:app:jvmTest ;;
+  android) STRICT_TASK=:app:compileAndroidMain ;;
+  *) STRICT_TASK= ;;
+esac
+if [[ -n "$STRICT_TASK" ]]; then
+  "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" \
+    -Pconsumer.contractSources="$WORK/positive" -Pconsumer.includeTelemetry=false \
+    "$STRICT_TASK" verifyPublishedGraphs --no-configuration-cache --max-workers=2 --no-daemon
+fi
+# Android's ordinary APK and developer-only APK must consume the very same staged
+# Maven coordinates above. Do not let a local project substitute for the release library.
+if [[ "$TARGET" == android ]]; then
+  sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+  apkanalyzer=${ACTRON_APKANALYZER:-}
+  if [[ -z "$apkanalyzer" ]]; then
+    apkanalyzer=$(command -v apkanalyzer || true)
+    apkanalyzer=${apkanalyzer:-"$sdk/cmdline-tools/latest/bin/apkanalyzer"}
+  fi
+  if [[ ! -x "$apkanalyzer" ]]; then
+    printf 'Android APK exclusion verification requires Android SDK apkanalyzer; set ACTRON_APKANALYZER\n' >&2
+    exit 1
+  fi
+  APK_REPORTS="$ROOT/verification/published-consumer/build/reports/inspector-android"
+  mkdir -p "$APK_REPORTS"
+  INSPECTOR_PROPERTIES=(-Pactron.inspector.androidWitness=on -Pactron.inspector.publishedRepository="$WORK/maven")
+  "$ROOT/gradlew" -p "$ROOT" "${INSPECTOR_PROPERTIES[@]}" \
+    :inspector-android-consumer:assembleDebug :inspector-android-consumer:assembleRelease \
+    :inspector-android-consumer:verifyPublishedReleaseGraph --no-configuration-cache --max-workers=2 --no-daemon
+  for variant in debug release; do
+    "$ROOT/gradlew" -p "$ROOT" "${INSPECTOR_PROPERTIES[@]}" :inspector-android-consumer:dependencies \
+      --configuration "${variant}RuntimeClasspath" --no-configuration-cache --max-workers=2 --no-daemon \
+      > "$APK_REPORTS/$variant-classpath.txt"
+  done
+  APK_ROOT="$ROOT/verification/inspector-android-consumer/build/outputs/apk"
+  "$PYTHON" "$ROOT/tooling/actron-mcp/verify_protected_android_consumer.py" \
+    --adb "$sdk/platform-tools/adb" --apkanalyzer "$apkanalyzer" \
+    --debug "$APK_ROOT/debug/inspector-android-consumer-debug.apk" \
+    --release "$APK_ROOT/release/inspector-android-consumer-release.apk" \
+    --debug-classpath "$APK_REPORTS/debug-classpath.txt" --release-classpath "$APK_REPORTS/release-classpath.txt" \
+    --published-group "$GROUP" --published-version "$VERSION" --packaging-only \
+    | tee "$APK_REPORTS/package-verification.txt"
+fi
 if [[ "$TARGET" == jvm ]]; then
   REPORTS="$ROOT/verification/published-consumer/build/reports/contracts"
   mkdir -p "$REPORTS"

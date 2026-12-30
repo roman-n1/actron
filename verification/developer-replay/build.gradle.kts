@@ -14,12 +14,19 @@ kotlin {
     sourceSets {
         named("jvmTest") {
             kotlin.srcDir(rootProject.file("verification/developer-replay/src/inspectorBridgeTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/metadataJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/consumerJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/consumerModel/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/commonTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/streamJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/jvmTest/kotlin"))
         }
         jvmMain.dependencies {
             api(project(":actron-timetravel"))
             api(libs.serialization.json)
         }
         jvmTest.dependencies {
+            implementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
             implementation(project(":actron-test"))
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
@@ -140,6 +147,36 @@ tasks.register<Exec>("verifyLocalInspectorConsumer") {
         commandLine(
             python.get(),
             rootProject.file("tooling/actron-mcp/verify_consumer.py").absolutePath,
+            "--checked-jar",
+            jar
+                .get()
+                .archiveFile
+                .get()
+                .asFile.absolutePath,
+            "--classpath",
+            syntheticReplayTest.get().classpath.asPath,
+            "--java",
+            syntheticReplayTest
+                .get()
+                .javaLauncher
+                .get()
+                .executablePath.asFile.absolutePath,
+        )
+    }
+}
+
+// A separate actual JVM consumer and Python official SDK use the same selected TLS read session.
+tasks.register<Exec>("verifyProtectedInspectorConsumer") {
+    group = "verification"
+    description = "Run separate opt-in JVM consumer against official read-only MCP SDK via mutual TLS loopback"
+    dependsOn("jvmTestClasses", "jvmJar")
+    notCompatibleWithConfigurationCache("Developer-only test runtime classpath")
+    val jar = tasks.named<Jar>("jvmJar")
+    val python = providers.gradleProperty("actronWeatherMcpPython").orElse("python3")
+    doFirst {
+        commandLine(
+            python.get(),
+            rootProject.file("tooling/actron-mcp/verify_protected_consumer.py").absolutePath,
             "--checked-jar",
             jar
                 .get()

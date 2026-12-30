@@ -67,6 +67,13 @@ consent path for an app. This remains a developer fixture, not a published API. 
 consumer witness registers two instances in its composition root and requires
 fresh local owner consent per session; the private Unix socket is not an
 authenticated network connection. See the [verification command and limits](../../tooling/actron-mcp/README.md#separate-jvm-consumer-witness-local-developer-verification-only).
+The [separate protected JVM witness](../../tooling/actron-mcp/README.md#separate-protected-jvm-consumer-witness-loopback-only)
+uses the same session and decoder over mutually authenticated loopback TLS, with fresh local decision
+tokens and no write tool. The [separate Android witness](../../tooling/actron-mcp/README.md#independent-android-consumer-witness-disposable-emulator-only)
+uses real local owner UI and the same validation, with explicit debug-only packaging and background
+revocation. These verify local JVM and emulator Android, not a physical phone, generic iOS/browser
+or released production integration. Only a designated disposable Android AVD is allowed by the
+verification driver.
 For the separate closed causal-decision fixture, use `actron_get_decisions`
 and `actron_explain_decision` rather than guessing from committed displays:
 distinguish stale command identity from a guard-rejected matching transition;

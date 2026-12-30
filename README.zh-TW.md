@@ -29,7 +29,7 @@
 
 ## 安裝
 
-在 Gradle 的 `repositories` 區塊中加入 `mavenCentral()`，用 [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart) 上已發佈的版本替換版本佔位字串。所有 Actron 模組使用同一個版本。
+在 Gradle 的 `repositories` 區塊中加入 `mavenCentral()`，在 [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-bom) 選擇已發佈的 BOM 版本。BOM 只統一版本，不會自動引入任何模組，也不會設定 Kotlin、Gradle 或 AGP 版本。發佈標籤中的版本目錄和 Gradle Wrapper 是經過驗證的組態，並非最低需求。使用不同工具鏈時，請執行[宿主工具鏈驗證](verification/published-consumer/README.md#host-toolchain-profile)，再建置並測試實際的發佈應用程式。
 
 ```kotlin
 // Kotlin Multiplatform build.gradle.kts in your application
@@ -38,14 +38,17 @@ val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.roman-n1:actron-statechart:$actronVersion")
-            // For Decompose: implementation("io.github.roman-n1:actron-decompose:$actronVersion")
+            implementation(project.dependencies.platform("io.github.roman-n1:actron-bom:$actronVersion"))
+            implementation("io.github.roman-n1:actron-statechart")
+            // Optional: implementation("io.github.roman-n1:actron-decompose")
         }
     }
 }
 ```
 
 只開發 Android 時，把相依套件寫在 App 模組的 `dependencies` 中。本文範例對應目前的原始碼。在 App 的 `settings.gradle.kts` 中加入 `includeBuild("../actron")` 即可使用相鄰目錄裡的原始碼。各模組的目標平台和 CI 覆蓋範圍見[平台支援表](doc/guides/platform-support.md)。
+
+Android 發佈版只在 `implementation` 中加入需要的執行階段模組；Inspector 僅在 Android App 模組（`:app` 或 `:androidApp`）中使用 `debugImplementation`，整合程式碼放在 `src/debug`，`actron-test` 僅放在測試來源集中。不要把除錯工具放入 `commonMain`、共享 KMP 程式庫的 `androidMain` 或發佈版。請參閱[完整的 BOM / release / debug 設定](README.md#installation)與[實體隔離檢查](doc/guides/release-boundary.md)。
 
 ## 從計數器開始
 

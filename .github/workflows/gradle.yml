@@ -189,7 +189,13 @@ jobs:
         run: ./gradlew :weather:debugTools:verifyMetadataGroupMcpFixture -PactronWeatherMcpPython="$RUNNER_TEMP/actron-mcp/bin/python" --console=plain
       - name: Verify a separate owner-approved JVM Inspector consumer
         if: matrix.target == 'jvmTest'
-        run: ./gradlew :developer-replay:jvmTest --tests '*LocalInspectorConsumerTest' --tests '*PrivateMcpReadBridgeTest' :developer-replay:verifyLocalInspectorConsumer -PactronWeatherMcpPython="$RUNNER_TEMP/actron-mcp/bin/python" --console=plain
+        run: |
+          ./gradlew --no-configuration-cache :developer-replay:jvmTest \
+            --tests '*LocalInspectorConsumerTest' --tests '*PrivateMcpReadBridgeTest' \
+            --tests '*StructuralInspectorRegistryTest' --tests '*ProtectedConsumerSessionTest' \
+            --tests '*MetadataGroupReadSessionTest' --tests '*ProtectedMetadataGroupReadStreamTest' \
+            :developer-replay:verifyLocalInspectorConsumer :developer-replay:verifyProtectedInspectorConsumer \
+            -PactronWeatherMcpPython="$RUNNER_TEMP/actron-mcp/bin/python" --console=plain
       - name: Verify synthetic causal decisions through MCP
         if: matrix.target == 'jvmTest'
         run: |

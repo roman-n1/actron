@@ -19,7 +19,7 @@ Capacity counts entries, not bytes. A timeline and recorder remain separate owne
 combining machines, trim each recorder as its global timeline entries are evicted (the Weather
 adapter demonstrates this). Captures, pinned entries and external references can outlive a ring.
 
-On Android put the inspector and recorder integration in `src/debug` and use
+In the Android application module (`:app` or `:androidApp`), put the inspector and recorder integration in `src/debug` and use
 `debugImplementation` for the time-travel artifacts. Release should not refer to these types
 or construct an observer. A visibility flag alone does not stop recording or remove code.
 For production checkpoint persistence use [actron-persistence](../actron-persistence/README.md),
@@ -110,8 +110,16 @@ causality mismatches. Seeking restores recorded checkpoints; verification remain
 ## Dependency
 
 ```kotlin
-implementation("io.github.roman-n1:actron-timetravel:1.0.0-beta.3")
+dependencies {
+    debugImplementation(platform("io.github.roman-n1:actron-bom:$actronVersion"))
+    debugImplementation("io.github.roman-n1:actron-timetravel")
+}
 ```
+
+This Android example is intentionally debug-only. On other KMP targets put the module in a
+separate development-only module/application, never the ordinary `commonMain` graph. For
+production restoration use `actron-persistence` instead. See [release/debug installation](../README.md#installation)
+and [physical release isolation](../doc/guides/release-boundary.md).
 
 The module brings `actron-statechart` and `actron-persistence` with it; see the
 [statechart README](../actron-statechart/README.md) for the composite build setup.

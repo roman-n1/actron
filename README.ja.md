@@ -29,7 +29,7 @@ UI は `dispatch` でアクションを送り、`snapshot.context` を読み取�
 
 ## 導入
 
-リポジトリに `mavenCentral()` を追加し、下のバージョンを [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart) で公開されているものに置き換えてください。Actron の各モジュールのバージョンはそろえます。
+リポジトリに `mavenCentral()` を追加し、[Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-bom) で公開されている BOM のバージョンを選びます。BOM はバージョン制約を提供するだけで、実行時モジュールやデバッグツールを自動では追加しません。Kotlin、Gradle、AGP のバージョンも設定しません。リリースタグのバージョンカタログと Gradle Wrapper は検証済みの構成であり、最小要件ではありません。異なる構成では [ホスト用検証プロファイル](verification/published-consumer/README.md#host-toolchain-profile) を実行し、実際のリリースアプリもビルド・テストしてください。
 
 ```kotlin
 // Kotlin Multiplatform build.gradle.kts in your application
@@ -38,14 +38,17 @@ val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.roman-n1:actron-statechart:$actronVersion")
-            // For Decompose: implementation("io.github.roman-n1:actron-decompose:$actronVersion")
+            implementation(project.dependencies.platform("io.github.roman-n1:actron-bom:$actronVersion"))
+            implementation("io.github.roman-n1:actron-statechart")
+            // Optional: implementation("io.github.roman-n1:actron-decompose")
         }
     }
 }
 ```
 
 Android 専用なら、同じ依存関係をアプリの `dependencies` に追加します。この README の例は現在のソースに対応しています。隣のディレクトリに Actron をチェックアウトしてある場合は、アプリの `settings.gradle.kts` に `includeBuild("../actron")` を追加すると、そのコードを使えます。[対応プラットフォームと CI の検証範囲](doc/guides/platform-support.md)も参照してください。
+
+Android のリリースでは必要な実行時モジュールだけを `implementation` に追加します。Inspector は Android アプリモジュール（`:app` または `:androidApp`）の `debugImplementation` と `src/debug` に限定し、`actron-test` はテスト用ソースセットに配置します。`commonMain`、共有 KMP ライブラリの `androidMain` やリリースにデバッグツールを含めないでください。[BOM と release/debug の設定例](README.md#installation)および[物理的なリリース分離](doc/guides/release-boundary.md)を参照してください。
 
 ## カウンターを作る
 

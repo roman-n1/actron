@@ -1,9 +1,7 @@
 package actron.example.weather.app.debug
 
+import actron.developer.session.ProtectedReadStream
 import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.IOException
-import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 
 /** Synthetic developer fixture. The caller owns a local, mutually authenticated TLS socket and worker. */
@@ -35,64 +33,9 @@ internal object ProtectedOfflineWeatherViewer {
         router: OfflineWeatherViewerRouter,
         approve: (OfflineViewerRequest) -> Boolean,
         clientProvider: Boolean,
-    ) {
-        socket.use {
-            require(socket.inetAddress.isLoopbackAddress)
-            require(socket.useClientMode == clientProvider)
-            if (!clientProvider) require(socket.needClientAuth)
-            socket.soTimeout = 5_000
-            socket.startHandshake()
-            val tls: SSLSession = socket.session
-            check(tls.peerCertificates.isNotEmpty())
-            check(requireNotNull(tls.localCertificates).isNotEmpty())
-            val input = DataInputStream(socket.inputStream)
-            val output = DataOutputStream(socket.outputStream)
-            // The very same admission and demand session is used by message transports.
-            OfflineWeatherMessageSession(router).use { session ->
-                serveSession(session, input, output, approve)
-            }
-        }
+    ) = ProtectedReadStream.serve(socket, clientProvider, { OfflineWeatherMessageSession(router) }, approve) { output, bytes ->
+        output.write(bytes)
     }
-
-    private fun serveSession(
-        session: OfflineWeatherMessageSession,
-        input: DataInputStream,
-        output: DataOutputStream,
-        approve: (OfflineViewerRequest) -> Boolean,
-    ) {
-        val versionRequest = ByteArray(OfflineObservationControlWire.VERSION_REQUEST_BYTES)
-        input.readFully(versionRequest)
-        if (!writeReply(session.receive(versionRequest), output)) return
-        val pending = session.pendingRequest
-        check(pending is OfflineMessageConsent.Pending)
-        val decision = session.decide(pending.request, approve(pending.request))
-        if (decision !is OfflineOwnerDecision.Respond || !writeReply(decision.reply, output)) return
-        while (true) {
-            val demand = input.read()
-            if (demand == -1) return
-            if (!writeReply(session.receive(byteArrayOf(demand.toByte())), output)) return
-        }
-    }
-
-    private fun writeReply(
-        reply: OfflineMessageReply,
-        output: DataOutputStream,
-    ): Boolean =
-        when (reply) {
-            is OfflineMessageReply.Frame -> {
-                output.write(reply.bytes)
-                true
-            }
-
-            is OfflineMessageReply.FinalFrame -> {
-                output.write(reply.bytes)
-                false
-            }
-
-            OfflineMessageReply.Closed -> {
-                throw IOException("Invalid synthetic viewer request")
-            }
-        }
 
     fun readObservation(
         input: DataInputStream,

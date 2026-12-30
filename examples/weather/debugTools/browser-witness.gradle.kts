@@ -18,6 +18,7 @@ dependencies.add(browserWitnessCompiler.name, "org.jetbrains.kotlin:kotlin-compi
 dependencies.add(browserWitnessStdlib.name, "org.jetbrains.kotlin:kotlin-stdlib-js:$kotlinVersion@klib")
 
 val packetSource = layout.projectDirectory.file("src/observationWire/kotlin/actron/example/weather/app/debug/OfflineObservationWire.kt")
+val controlSource = rootProject.layout.projectDirectory.file("verification/inspector-read-session/src/commonTest/kotlin/actron/developer/session/ReadSessionControl.kt")
 val viewerSource = layout.projectDirectory.file("src/browserWitness/kotlin/actron/example/weather/app/debug/ViewerControlProbe.kt")
 val klibDirectory = layout.buildDirectory.dir("browser-observation-witness/klib")
 val viewerDirectory = layout.buildDirectory.dir("browser-observation-witness/js")
@@ -33,7 +34,7 @@ val compileBrowserObservationViewerKlib =
         classpath(browserWitnessCompiler)
         mainClass.set(compilerMain)
         maxHeapSize = "1g"
-        inputs.files(packetSource, viewerSource, browserWitnessStdlib, nullabilityPlugin, nullabilityStrictMarker)
+        inputs.files(packetSource, controlSource, viewerSource, browserWitnessStdlib, nullabilityPlugin, nullabilityStrictMarker)
         outputs.dir(klibDirectory)
         notCompatibleWithConfigurationCache("Verification-only Kotlin/JS compiler inputs")
         doFirst {
@@ -51,6 +52,7 @@ val compileBrowserObservationViewerKlib =
                 "-libraries",
                 browserWitnessStdlib.singleFile.absolutePath,
                 packetSource.asFile.absolutePath,
+                controlSource.asFile.absolutePath,
                 viewerSource.asFile.absolutePath,
             )
         }

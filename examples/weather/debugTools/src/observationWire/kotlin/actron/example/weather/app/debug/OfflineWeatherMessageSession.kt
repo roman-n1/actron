@@ -1,190 +1,59 @@
 package actron.example.weather.app.debug
 
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
+import actron.developer.session.ReadOnlyMessageSession
+import actron.developer.session.ReadSessionAttach
+import actron.developer.session.ReadSessionEndpoint
+import actron.developer.session.ReadSessionReply
+import actron.developer.session.ReadSessionRequest
+import actron.developer.session.ReadSessionSource
 
-/**
- * One authenticated message-oriented transport's read-only session.
- * The transport must authenticate its peer before construction, reject non-binary
- * messages and call close on disconnect. The owner decision is a separate local API.
- */
-internal class OfflineWeatherMessageSession(
+/** Weather binds its existing router and observation format to the common read-only lifecycle. */
+internal fun OfflineWeatherMessageSession(router: OfflineWeatherViewerRouter): ReadOnlyMessageSession<OfflineViewerRequest> = ReadOnlyMessageSession(WeatherSessionEndpoint(router))
+
+private class WeatherSessionEndpoint(
     private val router: OfflineWeatherViewerRouter,
-) : AutoCloseable {
-    private val lock = SynchronizedObject()
-    private var state: State = State.Negotiating
-
-    val pendingRequest: OfflineMessageConsent
-        get() =
-            synchronized(lock) {
-                when (val current = state) {
-                    is State.Pending -> OfflineMessageConsent.Pending(current.request)
-                    else -> OfflineMessageConsent.Unavailable
-                }
-            }
-
-    /** At most one bounded response per binary message; no spontaneous push. */
-    fun receive(frame: ByteArray): OfflineMessageReply =
-        synchronized(lock) {
-            when (val current = state) {
-                State.Negotiating -> negotiate(frame)
-                is State.Pending -> terminate()
-                is State.Attached -> read(current.key, frame)
-                State.Closed -> OfflineMessageReply.Closed
-            }
+) : ReadSessionEndpoint<OfflineViewerRequest> {
+    override fun request(version: Int): ReadSessionRequest<OfflineViewerRequest> =
+        when (val result = router.requestAttach(version)) {
+            is OfflineViewerRequestResult.Pending -> ReadSessionRequest.Pending(result.request)
+            else -> ReadSessionRequest.Denied
         }
 
-    /** A stale decision must not authorize or cancel another connection. */
-    fun decide(
-        request: OfflineViewerRequest,
-        allow: Boolean,
-    ): OfflineOwnerDecision =
-        synchronized(lock) {
-            val current = state
-            if (current !is State.Pending || current.request !== request) return@synchronized OfflineOwnerDecision.Stale
-            if (!allow) return@synchronized OfflineOwnerDecision.Respond(deny())
-            val reply =
-                when (val attached = router.allow(request)) {
-                    is OfflineViewerAttachResult.Attached -> {
-                        state = State.Attached(attached.key)
-                        admission(OfflineViewerAdmissionSignal.Attached)
-                    }
+    override fun cancel(request: OfflineViewerRequest) = router.cancel(request)
 
-                    OfflineViewerAttachResult.Denied -> {
-                        deny()
+    override fun allow(request: OfflineViewerRequest): ReadSessionAttach =
+        when (val attached = router.allow(request)) {
+            is OfflineViewerAttachResult.Attached -> ReadSessionAttach.Owned(WeatherSessionSource(router, attached.key))
+            OfflineViewerAttachResult.Denied -> ReadSessionAttach.Denied
+        }
+}
+
+private class WeatherSessionSource(
+    private val router: OfflineWeatherViewerRouter,
+    private val key: OfflineViewerAttachment,
+) : ReadSessionSource {
+    override fun next(): ReadSessionReply {
+        val packet =
+            when (val update = router.poll(key).update) {
+                is OfflineObservationPoll.Ready -> {
+                    val observation = update.observation
+                    when (val payload = observation.payload) {
+                        is OfflineObservationPayload.PhaseOnly -> OfflineObservationPacket.Phase(observation.ordinal, payload.phase)
+                        is OfflineObservationPayload.Display -> OfflineObservationPacket.Display(observation.ordinal, WeatherLiveSearchSnapshot.encode(payload.frame))
                     }
                 }
-            OfflineOwnerDecision.Respond(reply)
-        }
 
-    override fun close() {
-        synchronized(lock) { closeSession() }
-    }
+                is OfflineObservationPoll.Drained -> {
+                    OfflineObservationPacket.Drained(update.through)
+                }
 
-    private fun negotiate(frame: ByteArray): OfflineMessageReply {
-        if (frame.size != OfflineObservationControlWire.VERSION_REQUEST_BYTES) return terminate()
-        return when (val result = router.requestAttach(OfflineObservationControlWire.decodeVersionRequest(frame))) {
-            is OfflineViewerRequestResult.Pending -> {
-                state = State.Pending(result.request)
-                admission(OfflineViewerAdmissionSignal.Pending)
+                OfflineObservationPoll.Closed -> {
+                    OfflineObservationPacket.Closed
+                }
             }
-
-            else -> {
-                deny()
-            }
-        }
+        val bytes = OfflineObservationWire.encode(packet)
+        return if (packet == OfflineObservationPacket.Closed) ReadSessionReply.FinalFrame(bytes) else ReadSessionReply.Frame(bytes)
     }
 
-    private fun read(
-        key: OfflineViewerAttachment,
-        frame: ByteArray,
-    ): OfflineMessageReply {
-        try {
-            OfflineObservationControlWire.requireNext(frame)
-        } catch (_: IllegalArgumentException) {
-            return terminate()
-        }
-        // Poll releases the router lock before redacted encoding or network delivery.
-        val packet: OfflineObservationPacket
-        val bytes =
-            try {
-                packet =
-                    when (val update = router.poll(key).update) {
-                        is OfflineObservationPoll.Ready -> {
-                            val observation = update.observation
-                            when (val payload = observation.payload) {
-                                is OfflineObservationPayload.PhaseOnly -> {
-                                    OfflineObservationPacket.Phase(observation.ordinal, payload.phase)
-                                }
-
-                                is OfflineObservationPayload.Display -> {
-                                    OfflineObservationPacket.Display(observation.ordinal, WeatherLiveSearchSnapshot.encode(payload.frame))
-                                }
-                            }
-                        }
-
-                        is OfflineObservationPoll.Drained -> {
-                            OfflineObservationPacket.Drained(update.through)
-                        }
-
-                        OfflineObservationPoll.Closed -> {
-                            OfflineObservationPacket.Closed
-                        }
-                    }
-                OfflineObservationWire.encode(packet)
-            } catch (failure: IllegalArgumentException) {
-                terminate()
-                throw failure
-            }
-        return if (packet == OfflineObservationPacket.Closed) {
-            terminateWith(bytes)
-        } else {
-            OfflineMessageReply.Frame(bytes)
-        }
-    }
-
-    private fun deny(): OfflineMessageReply = terminateWith(OfflineObservationControlWire.encodeAdmission(OfflineViewerAdmissionSignal.Denied))
-
-    private fun admission(signal: OfflineViewerAdmissionSignal): OfflineMessageReply = OfflineMessageReply.Frame(OfflineObservationControlWire.encodeAdmission(signal))
-
-    private fun terminate(): OfflineMessageReply {
-        closeSession()
-        return OfflineMessageReply.Closed
-    }
-
-    private fun terminateWith(bytes: ByteArray): OfflineMessageReply {
-        closeSession()
-        return OfflineMessageReply.FinalFrame(bytes)
-    }
-
-    private fun closeSession() {
-        when (val current = state) {
-            is State.Pending -> router.cancel(current.request)
-            is State.Attached -> router.detach(current.key)
-            else -> Unit
-        }
-        state = State.Closed
-    }
-
-    private sealed interface State {
-        data object Negotiating : State
-
-        data class Pending(
-            val request: OfflineViewerRequest,
-        ) : State
-
-        data class Attached(
-            val key: OfflineViewerAttachment,
-        ) : State
-
-        data object Closed : State
-    }
-}
-
-internal sealed interface OfflineMessageConsent {
-    data class Pending(
-        val request: OfflineViewerRequest,
-    ) : OfflineMessageConsent
-
-    data object Unavailable : OfflineMessageConsent
-}
-
-internal sealed interface OfflineOwnerDecision {
-    data class Respond(
-        val reply: OfflineMessageReply,
-    ) : OfflineOwnerDecision
-
-    data object Stale : OfflineOwnerDecision
-}
-
-internal sealed interface OfflineMessageReply {
-    data class Frame(
-        val bytes: ByteArray,
-    ) : OfflineMessageReply
-
-    data class FinalFrame(
-        val bytes: ByteArray,
-    ) : OfflineMessageReply
-
-    data object Closed : OfflineMessageReply
+    override fun close() = router.detach(key)
 }

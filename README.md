@@ -442,25 +442,97 @@ For work inside this repository, read [AGENTS.md](AGENTS.md) first.
 ## Installation
 
 This README describes Actron at the current source revision. To run its examples as written,
-use [a local checkout](#local-checkout). For Maven dependencies, add `mavenCentral()` and
-choose a published Actron version. In Kotlin Multiplatform, add the modules you need to `commonMain`.
+use [a local checkout](#local-checkout). To consume a release, add `mavenCentral()` and select a
+version of [Actron BOM on Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-bom).
+Use the API documentation for that published version; a checkout may contain newer APIs.
+
+### Kotlin Multiplatform: production modules with BOM
+
+The BOM aligns module and target-variant versions. Its debug and test entries are version constraints,
+not selected dependencies; it does **not** add runtime modules or developer tooling. Declare only
+the modules your application actually uses. Do not mix individual Actron versions with the BOM.
+The BOM does not configure Kotlin, Gradle or AGP. The [version catalog](gradle/libs.versions.toml)
+and [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) at the release tag describe the
+verified producer toolchain, not minimum supported versions. For a different toolchain, run the
+[host consumer profile](verification/published-consumer/README.md#host-toolchain-profile) and
+then build and test your actual release application.
 
 ```kotlin
 // Kotlin Multiplatform build.gradle.kts in your application
 val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
+val actronBom = "io.github.roman-n1:actron-bom:$actronVersion"
 
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.roman-n1:actron-statechart:$actronVersion")
-            // For Decompose: implementation("io.github.roman-n1:actron-decompose:$actronVersion")
+            implementation(project.dependencies.platform(actronBom))
+            implementation("io.github.roman-n1:actron-statechart")
+            // Optional production integrations:
+            // implementation("io.github.roman-n1:actron-compose")
+            // implementation("io.github.roman-n1:actron-decompose")
+            // implementation("io.github.roman-n1:actron-persistence")
+        }
+        commonTest.dependencies {
+            implementation(project.dependencies.platform(actronBom))
+            implementation("io.github.roman-n1:actron-test")
         }
     }
 }
 ```
 
-For an Android-only build, the same dependency line belongs in `dependencies { … }`.
-Use a single version for the Actron modules in your build.
+### Android: normal release and separate developer Inspector
+
+Use the BOM in your Android application's dependency configurations. The production app needs only
+its chosen runtime modules. If you want the Compose Inspector, add the module **only** through
+`debugImplementation`; it includes `actron-timetravel`. The test kit belongs to test configurations.
+Apply the following block in the Android application module (`:app` or `:androidApp`, using
+`com.android.application`). A shared module using the [Android-KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin#key-features-and-differences)
+has one variant and no debug/release build types. Do not move Inspector into its `androidMain`
+to compensate for the missing debug configuration.
+
+```kotlin
+// Android application build.gradle.kts
+val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
+val actronBom = "io.github.roman-n1:actron-bom:$actronVersion"
+
+dependencies {
+    implementation(platform(actronBom))
+    implementation("io.github.roman-n1:actron-statechart")
+    implementation("io.github.roman-n1:actron-compose") // if using Compose
+    // implementation("io.github.roman-n1:actron-decompose") // optional
+    // implementation("io.github.roman-n1:actron-persistence") // optional
+
+    debugImplementation(platform(actronBom))
+    debugImplementation("io.github.roman-n1:actron-timetravel-compose")
+
+    testImplementation(platform(actronBom))
+    testImplementation("io.github.roman-n1:actron-test")
+}
+```
+
+Put the Inspector, recorder, owner consent and any developer transport integration in
+`src/debug`, including debug-only manifest entries. Never refer to these types from `src/main`,
+`commonMain` or an ordinary release module. On other KMP targets, keep developer tooling in a
+separate development-only composition root, module or application; Android's `debugImplementation`
+is not a common source-set configuration. A released app must not contain the Inspector listener,
+registry, MCP/agent action bridge or replay controls. The MCP server itself is checkout-only
+developer tooling, not a Maven runtime dependency. Application-owned StateFlow/dispatch and
+checkpoint persistence remain normal production APIs; telemetry adapters are separate explicit
+opt-ins, not dependencies of the core.
+
+Verify the actual release (replace `:app` and the APK path with yours):
+
+```sh
+./gradlew :app:dependencies --configuration releaseRuntimeClasspath
+./gradlew :app:assembleRelease
+apkanalyzer dex packages --defined-only app/build/outputs/apk/release/app-release.apk
+apkanalyzer manifest print app/build/outputs/apk/release/app-release.apk
+```
+
+Check that developer modules and their actual classes/manifest entries are absent. `apkanalyzer`
+is part of the Android SDK command-line tools; use its full SDK path if it is not on your PATH.
+A runtime flag or minifier alone is not evidence. See [physical release isolation](doc/guides/release-boundary.md)
+for the verified binary and dependency checks and the separate Android witness.
 
 ### Local checkout
 
@@ -474,6 +546,7 @@ Every library module has its own README with setup, examples and its contract.
 
 | Module | Purpose |
 |---|---|
+| [actron-bom](build-logic/README.md#version-alignment-bom) | Version constraints only; does not add runtime or debug modules |
 | [actron-decompose](actron-decompose/README.md) | Retained machine setup, lifecycle observation and [session restoration](actron-decompose/session.md) |
 | [actron-compose](actron-compose/README.md) | `ViewStore`, state rendering, transient events and [pending effects](actron-compose/pending-effects.md) |
 | [actron-test](actron-test/README.md) | [Machine testing](actron-test/statechart-testing.md), [finite model audit](actron-test/finite-model-audit.md), Store helpers and [trace export](actron-test/timetravel-export.md); test source sets only |

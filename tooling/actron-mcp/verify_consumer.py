@@ -145,7 +145,7 @@ async def verify(owner):
 
 async def main(args):
     with ZipFile(args.checked_jar) as jar:
-        assert not any(name.startswith("actron/developer/inspector/") for name in jar.namelist())
+        assert not any(name.startswith(("actron/developer/inspector/", "actron/developer/session/")) for name in jar.namelist())
     process = await asyncio.create_subprocess_exec(
         args.java, "-cp", args.classpath, "actron.developer.inspector.LocalInspectorConsumer",
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)

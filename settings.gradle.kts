@@ -9,6 +9,15 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
+        val inspectorPublication = providers.gradleProperty("actron.inspector.publishedRepository")
+        if (inspectorPublication.isPresent) {
+            check(providers.gradleProperty("actron.inspector.androidWitness").orElse("off").get() == "on")
+            // Explicit isolated checkout witness: the release shell consumes the real Maven artifact.
+            exclusiveContent {
+                forRepository { maven { url = uri(inspectorPublication.get()) } }
+                filter { includeGroup(providers.gradleProperty("actron.fork.group").get()) }
+            }
+        }
         google()
         mavenCentral()
     }
@@ -43,3 +52,9 @@ include(":actron-bom")
 
 include(":developer-replay")
 project(":developer-replay").projectDir = file("verification/developer-replay")
+
+// Explicit isolated device witness: not in the default project or release graph.
+if (providers.gradleProperty("actron.inspector.androidWitness").orElse("off").get() == "on") {
+    include(":inspector-android-consumer")
+    project(":inspector-android-consumer").projectDir = file("verification/inspector-android-consumer")
+}
