@@ -70,7 +70,7 @@ if (__FORCE__) {
 </script>"""
 
 
-def witness_page(root, variant):
+def witness_page(root, variant, *, injection_template=INJECTION):
     index = (root / "index.html").read_text(encoding="utf-8")
     loader = (root / "weather.js").read_text(encoding="utf-8")
     matches = re.findall(r"simpleWasmModule = new Uint8Array\(\[([^]]+)\]", loader)
@@ -82,7 +82,7 @@ def witness_page(root, variant):
     for asset in ("originJsWeather.js", "originWasmWeather.js"):
         if not (root / asset).is_file() or asset not in loader:
             raise ValueError(f"Missing compatibility asset: {asset}")
-    injection = INJECTION.replace("__PROBE__", json.dumps(probe)).replace(
+    injection = injection_template.replace("__PROBE__", json.dumps(probe)).replace(
         "__FORCE__", "true" if variant == "fallback" else "false"
     )
     return index.replace(BOOT_SCRIPT, injection + BOOT_SCRIPT, 1).encode("utf-8")

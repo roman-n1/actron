@@ -115,6 +115,8 @@ lifecycle adapter until behavior is verified.
   invalidation and lifecycle separately. A type-safe state shape is not proof
   of graph reachability; test guards and ignored actions.
 
+In the Actron checkout, the [executable forwarding scenario](../../actron-statechart/src/commonTest/kotlin/actron/statechart/machine/PagedForwardingCookbookTest.kt) tests these decisions through a real Store without a Paging dependency.
+
 ## Implement and verify
 
 Follow the module's nearest working example rather than inventing constructors. Weather is

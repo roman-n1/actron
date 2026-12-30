@@ -3,6 +3,7 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.developer.inspector.PrivateMcpReadBridge
 import actron.example.weather.core.domain.City
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
@@ -22,7 +23,6 @@ import kotlinx.coroutines.test.runTest
 import java.io.BufferedReader
 import java.io.PrintWriter
 import java.net.InetAddress
-import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -45,7 +45,7 @@ object WeatherLiveMcpFixture {
                 // The independent local fixture owner, not the MCP server, controls this request.
                 withProtectedViewer(owner.router, grant) { source ->
                     PrivateMcpReadBridge { source.snapshot().toString().encodeToByteArray() }.use { bridge ->
-                        withMcpVerifier(args[0], args[1], bridge.path) { client ->
+                        withMcpVerifier(args[0], args[1], listOf(bridge.path.toString())) { client ->
                             client.expect("awaiting-owner")
                             check(grant.complete(true)) { "Local owner decision expired" }
                             client.signal("approved")
@@ -152,13 +152,13 @@ private inline fun withProtectedViewer(
     }
 }
 
-private inline fun withMcpVerifier(
+internal fun withMcpVerifier(
     python: String,
     script: String,
-    bridge: Path,
+    arguments: List<String>,
     exercise: (VerifierMilestones) -> Unit,
 ) {
-    val process = requireNotNull(ProcessBuilder(python, script, bridge.toString()).redirectError(ProcessBuilder.Redirect.INHERIT).start())
+    val process = requireNotNull(ProcessBuilder(listOf(python, script) + arguments).redirectError(ProcessBuilder.Redirect.INHERIT).start())
     try {
         val milestones = VerifierMilestones(process.inputStream.bufferedReader(), process.outputStream.writer().let(::PrintWriter))
         exercise(milestones)
@@ -172,7 +172,7 @@ private inline fun withMcpVerifier(
 }
 
 /** Test-owner synchronization only. These streams are never exposed to MCP tools or the bridge. */
-private class VerifierMilestones(
+internal class VerifierMilestones(
     private val output: BufferedReader,
     private val input: PrintWriter,
 ) {

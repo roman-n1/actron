@@ -45,3 +45,31 @@ candidateJar="$WORK/maven/${GROUP//.//}/$module/$VERSION/$module-$VERSION.jar"
 printf 'Running the same consumer against the isolated candidate for %s\n' "$(git -C "$ROOT" rev-parse HEAD)"
 run "$WORK/candidate" -Pprobe.repository="$WORK/maven" -Pprobe.group="$GROUP" -Pprobe.version="$VERSION" \
   -Pprobe.candidateJar="$candidateJar" "${probe[@]}" runFrozenConsumer
+
+# A second independently compiled caller exercises Decompose/Essenty ABI and real retained
+# Store lifecycle. Reuse the already staged StateChart publication, never Central as fallback.
+adapter="$project/decompose"
+mkdir -p "$WORK/decompose-baseline" "$WORK/decompose-candidate"
+cp "$project/settings.gradle.kts" "$adapter/build.gradle.kts" "$WORK/decompose-baseline/"
+cp "$project/settings.gradle.kts" "$adapter/build.gradle.kts" "$WORK/decompose-candidate/"
+cp -R "$adapter/src" "$WORK/decompose-baseline/"
+run "$WORK/decompose-baseline" "${baseline[@]}" jar
+adapterFrozen="$WORK/frozen-decompose.jar"
+cp "$WORK/decompose-baseline/build/libs/actron-jvm-binary-upgrade.jar" "$adapterFrozen"
+adapterDigest=$("$PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$adapterFrozen")
+chmod a-w "$adapterFrozen"
+adapterProbe=(-Pprobe.jar="$adapterFrozen" -Pprobe.jarSha256="$adapterDigest")
+run "$WORK/decompose-baseline" "${baseline[@]}" "${adapterProbe[@]}" \
+  -Pprobe.decompose=3.5.0 -Pprobe.essenty=2.5.0 runFrozenConsumer
+
+"$ROOT/gradlew" -p "$ROOT" \
+  :actron-persistence:publishKotlinMultiplatformPublicationToConsumerRepository \
+  :actron-persistence:publishJvmPublicationToConsumerRepository \
+  :actron-decompose:publishKotlinMultiplatformPublicationToConsumerRepository \
+  :actron-decompose:publishJvmPublicationToConsumerRepository \
+  -Pactron.consumer.repository="$WORK/maven" --no-configuration-cache --max-workers=2 --no-daemon
+# The Essenty version is intentionally checked at runtime against the chosen Decompose release.
+# Revisit this pin when the dependency is upgraded, rather than silently accepting a new graph.
+run "$WORK/decompose-candidate" -Pprobe.repository="$WORK/maven" -Pprobe.group="$GROUP" -Pprobe.version="$VERSION" \
+  -Pprobe.staging="$WORK/maven" "-Pprobe.decompose=$(value decompose)" -Pprobe.essenty=2.7.1 \
+  "${adapterProbe[@]}" runFrozenConsumer

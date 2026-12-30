@@ -130,6 +130,11 @@ internal class RecordingWireReader<C : Any, A : Action, CMD : Any, E : Event>(
         at: String,
     ): RecordedStep<C, A, CMD, E> {
         val input = json.decodeFromJsonElement(InputWire.serializer(), this.input).toInput(at, this.input.keys)
+        val outcomeCount =
+            (if (committed == JsonNull) 0 else 1) +
+                (if (ignored == JsonNull) 0 else 1) +
+                (if (failed == JsonNull) 0 else 1)
+        if (outcomeCount > 1) throw DecodeFailure("a step cannot have multiple outcomes", at)
         return when {
             committed != JsonNull -> RecordedStep.Committed(input, json.decodeFromJsonElement(DecisionWire.serializer(), committed).toDecision(definition, version, at))
             ignored != JsonNull -> RecordedStep.Ignored(input, decoding("$at: ignore reason") { IgnoreReason.valueOf(ignored.text(at, json)) })
