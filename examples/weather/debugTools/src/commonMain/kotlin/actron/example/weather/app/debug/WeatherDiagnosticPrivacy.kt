@@ -14,14 +14,6 @@ import actron.timetravel.RecordingPrivacyRule
 import actron.timetravel.StateField
 import actron.timetravel.prepareSharedRecording
 
-/** Strict is the existing protected share contract. Other choices are local files only. */
-internal enum class WeatherShareLevel {
-    Strict,
-    HiddenCities,
-    CityAliases,
-    RetainCityNames,
-}
-
 /**
  * The Weather app owns representation, not the machine. Only known city names (including unambiguous exact queries) are
  * optionally retained; all other data use the existing strict projections.

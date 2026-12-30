@@ -55,6 +55,23 @@ class RecordingPrivacyTest {
     }
 
     @Test
+    fun customMaskCanReplaceDigitsWithAnyApplicationChosenCharacter() {
+        val raw = source()
+        for (replacement in listOf('*', '#', 'X')) {
+            val mask = RecordingPrivacyRule<PhoneFrame> { entry, _ ->
+                val phone = entry.snapshot.phone.map { digit -> if (digit.isDigit()) replacement else digit }.joinToString("")
+                entry.copy(snapshot = entry.snapshot.copy(phone = phone))
+            }
+            val bytes = prepareFixture(raw, mapOf(profile to mask, search to mask))
+            val expected = "+" + replacement.toString().repeat(PHONE.length - 1)
+            assertTrue(codec.decode(bytes).entries.all { it.snapshot.phone == expected })
+            assertFalse(PHONE in bytes.decodeToString())
+            assertNoCredentialMarkers(bytes.decodeToString())
+        }
+        assertEquals(PHONE, raw.entries.first().snapshot.phone)
+    }
+
+    @Test
     fun legacyEmbeddedJsonAndQuotedAssignmentsCannotLeakDuplicatedCredentials() {
         val raw = source()
         val entry = raw.entries.first()

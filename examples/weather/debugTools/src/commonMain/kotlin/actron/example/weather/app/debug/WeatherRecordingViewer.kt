@@ -180,7 +180,8 @@ class WeatherRecordingViewer {
         sender: WeatherShareSender,
     ) {
         val preview = sharePreview
-        if (busy || preview !is WeatherSharePreview.Open || preview.prepared !== expected || expected.level != WeatherShareLevel.Strict) return
+        if (busy || preview !is WeatherSharePreview.Open) return
+        if (preview.prepared !== expected || expected.level != WeatherShareLevel.Strict) return
         busy = true
         cancelShare()
         val requestGeneration = generation
@@ -358,16 +359,7 @@ private fun WeatherSharePreviewDialog(
         text = {
             Column {
                 WeatherShareLevelPicker(prepared.level, levels, viewer::selectShareLevel)
-                Text(
-                    stringResource(
-                        when (prepared.level) {
-                            WeatherShareLevel.Strict -> Res.string.redacted_share_notice
-                            WeatherShareLevel.HiddenCities -> Res.string.hidden_cities_share_notice
-                            WeatherShareLevel.CityAliases -> Res.string.aliased_cities_share_notice
-                            WeatherShareLevel.RetainCityNames -> Res.string.retained_cities_share_notice
-                        },
-                    ),
-                )
+                Text(stringResource(prepared.level.notice()))
                 LazyColumn(Modifier.heightIn(max = 300.dp).testTag("recording-share-preview")) {
                     items(lines) { line -> Text(line, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
                 }
@@ -417,4 +409,12 @@ private fun WeatherShareLevel.label() =
         WeatherShareLevel.HiddenCities -> Res.string.privacy_hidden
         WeatherShareLevel.CityAliases -> Res.string.privacy_aliases
         WeatherShareLevel.RetainCityNames -> Res.string.privacy_retain
+    }
+
+private fun WeatherShareLevel.notice() =
+    when (this) {
+        WeatherShareLevel.Strict -> Res.string.redacted_share_notice
+        WeatherShareLevel.HiddenCities -> Res.string.hidden_cities_share_notice
+        WeatherShareLevel.CityAliases -> Res.string.aliased_cities_share_notice
+        WeatherShareLevel.RetainCityNames -> Res.string.retained_cities_share_notice
     }

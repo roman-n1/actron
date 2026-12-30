@@ -70,8 +70,7 @@ fun <S : Any> HistoryRecordingCodec<S>.prepareSharedRecording(
                 val entries =
                     captured.entries.map { entry ->
                         require(byId.isEmpty() || entry.machine.stableId in byId)
-                        val rule = byId[entry.machine.stableId]?.let(rules::get)
-                        rule?.project(entry, context) ?: entry
+                        byId[entry.machine.stableId]?.let(rules::get)?.project(entry, context) ?: entry
                     }
                 appProjection(captured.copy(entries = entries), context)
             } finally {
@@ -175,10 +174,10 @@ private class RecordingCredentials {
         require(secrets.size <= MAX_CREDENTIAL_VALUES)
     }
 
-    private fun credentialField(node: JsonObject): Boolean {
-        val path = node["path"]
-        return path is JsonPrimitive && path.isString && path.content.split('.', '[', ']', '/').any(::credentialKey)
-    }
+    private fun credentialField(node: JsonObject): Boolean =
+        node["path"]?.let { path ->
+            path is JsonPrimitive && path.isString && path.content.split('.', '[', ']', '/').any(::credentialKey)
+        } ?: false
 
     private fun embeddedJson(text: String): JsonElement {
         val candidate = text.trimStart()

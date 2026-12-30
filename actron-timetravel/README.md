@@ -512,6 +512,28 @@ val bytes = codec.prepareSharedRecording(
 }
 ```
 
+A rule may also apply an arbitrary application-defined string transform. For example,
+to replace every digit with a developer-chosen character:
+
+```kotlin
+fun maskDigits(value: String, replacement: Char): String =
+    value.map { if (it.isDigit()) replacement else it }.joinToString("")
+
+val phoneRule = RecordingPrivacyRule<DisplaySnapshot> { entry, _ ->
+    entry.copy(snapshot = entry.snapshot.copy(
+        phone = maskDigits(entry.snapshot.phone, '#')
+    ))
+}
+```
+
+Choose `'*'`, `'#'`, or any other character; this preserves the original
+format and length, which may itself reveal information. For a numeric domain
+field, e.g. `accountNumber: Long`, first map it to an application-owned display
+DTO field (`accountNumber.toString()`), then mask that `String`. Never insert
+a string into a numeric machine state or change the runtime state to mask it.
+The application's final allowlist must also remove or transform copies of the
+same value in details, metadata and nested snapshots.
+
 The example is intentionally typed and does not rely on arbitrary string paths
 or privacy annotations on machine state. The actual
 [Weather privacy example](../examples/weather/debugTools/src/commonMain/kotlin/actron/example/weather/app/debug/WeatherDiagnosticPrivacy.kt)
