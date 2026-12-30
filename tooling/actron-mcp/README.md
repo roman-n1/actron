@@ -158,6 +158,25 @@ No inferred guard evaluations or source mapping are presented.
   and observed guard result. Missing ancestors remain explicit even when the
   original observer had retained them. A missing event cannot be explained.
 
+For the same owner-selected **closed** receipt, use the standard-library Python
+CLI without an SDK, server, JVM replay host or network listener:
+
+```sh
+python3 -S tooling/actron-mcp/cli.py --causal-fixture examples/weather/debugTools/build/weather-mcp-fixture/causal.json list
+python3 -S tooling/actron-mcp/cli.py --causal-fixture examples/weather/debugTools/build/weather-mcp-fixture/causal.json trace --after 0 --limit 2
+python3 -S tooling/actron-mcp/cli.py --causal-fixture examples/weather/debugTools/build/weather-mcp-fixture/causal.json explain 6
+```
+
+The CLI and MCP use the same validated `CausalReader` and return identical JSON
+objects. Keep decimal cursors as strings. `trace` reports missing intervals;
+`explain` returns `not_retained` for a missing sequence within the observed
+watermark, not a fictional decision. Exit 0 denotes a successful evidence read
+(including `not_retained`), exit 2 rejects malformed evidence, out-of-range
+cursors or unsupported operations. This is observation only: the causal fixture
+cannot run replay, generate source, write, or dispatch actions. No guard is re-run.
+`verify_causal.py` compares the actual Kotlin-produced evidence through both
+adapters, including explicit gaps and the rejected revision.
+
 Example: sequence 6 is `ignored:StaleCommand` (command 1, parent 3, root 2
 evicted). Sequence 7 is `ignored:NoTransition`, specifically guard rejected at
 transition 3; sequence 8 accepts command 2 with the same transition and guard
@@ -165,7 +184,7 @@ true. No guard is re-run to answer any query. All IDs/cursors except definition-
 scoped transition indices are decimal strings, so adjacent Long values remain
 distinct in Web/JS clients.
 
-This is actual engine/observer and MCP stdio evidence; live diagnostics,
+This is actual engine/observer, SDK-free CLI and MCP stdio evidence; live diagnostics,
 admission-rejected input, executor timing, terminal side effects and
 cross-machine causal sessions are separate follow-on work, not covered by this
 single synthetic machine. The existing display protocol is unchanged.

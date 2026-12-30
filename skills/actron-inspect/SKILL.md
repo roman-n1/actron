@@ -85,6 +85,12 @@ distinguish stale command identity from a guard-rejected matching transition;
 follow observed command/timer parent and root sequences, and explicitly report
 evicted ancestors. These are actual synthetic decision observations, not live
 application evidence or source mapping. Never re-run a guard to explain it.
+For the same closed receipt, use
+`python3 -S tooling/actron-mcp/cli.py --causal-fixture <owner-selected-file> list`,
+`trace --after 0 --limit 64`, or `explain 6`. No SDK or replay host is needed.
+A `not_retained` response is a read of missing evidence, not proof of no input
+or permission to replay. Follow the
+[causal fixture guide](../../tooling/actron-mcp/README.md#causal-decision-diagnosis-closed-cpu-only-synthetic-witness).
 
 ## Tester-to-agent typed replay via MCP
 
