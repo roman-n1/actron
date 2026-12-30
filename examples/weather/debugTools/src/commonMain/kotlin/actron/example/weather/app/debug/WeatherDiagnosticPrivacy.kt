@@ -198,6 +198,6 @@ private class WeatherCityPrivacy(
 }
 
 private data class WeatherRequestIdentity(
-    val machine: Long,
-    val revision: Long,
+    private val machine: Long,
+    private val revision: Long,
 )

@@ -275,39 +275,36 @@ private fun MachineInput<*>.source(): String =
 internal const val SEARCH_RESPONSE_REVISION = "input.searchResponseRevision"
 
 /** Capture only the typed correlation value; never extract it from action.toString(). */
-private fun MachineInput<*>.searchResponseFields(): List<StateField> {
-    val action =
-        when (this) {
+private fun MachineInput<*>.searchResponseFields(): List<StateField> =
+    buildList {
+        fun capture(action: Action) {
+            when (action) {
+                is CitySearchAction.Found -> add(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
+                is CitySearchAction.Failed -> add(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
+            }
+        }
+        when (val input = this@searchResponseFields) {
             is MachineInput.Dispatch -> {
-                action
+                capture(input.action)
             }
 
             is MachineInput.CommandResult -> {
-                action
+                capture(input.action)
             }
 
             is MachineInput.BridgeReceived -> {
-                action
+                capture(input.action)
             }
 
             is MachineInput.External -> {
-                action
+                capture(input.action)
             }
 
             is MachineInput.EntryResult -> {
-                when (val result = output) {
-                    is EntryOutput.Dispatch -> result.action
-                    else -> return emptyList()
-                }
+                val result = input.output
+                if (result is EntryOutput.Dispatch) capture(result.action)
             }
 
-            else -> {
-                return emptyList()
-            }
+            else -> {}
         }
-    return when (action) {
-        is CitySearchAction.Found -> listOf(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
-        is CitySearchAction.Failed -> listOf(StateField(SEARCH_RESPONSE_REVISION, action.revision.toString()))
-        else -> emptyList()
     }
-}

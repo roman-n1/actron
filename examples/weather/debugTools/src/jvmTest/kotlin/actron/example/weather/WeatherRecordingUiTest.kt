@@ -113,6 +113,16 @@ class WeatherRecordingUiTest {
                     files.next = HistoryFileResult.Opened("confirmed.json", files.saved.copyOf())
                 }
                 onNodeWithTag("recording-open").performClick()
+                if (level == WeatherShareLevel.Strict) {
+                    onNodeWithTag("history-events").performScrollToNode(hasTestTag("history-entry-1"))
+                    onNodeWithTag("history-entry-1").performClick()
+                    onNodeWithTag("city-search-loading").assertExists()
+                    onNodeWithTag("city-search-redacted").assertDoesNotExist()
+                    onNodeWithTag("history-events").performScrollToNode(hasTestTag("history-entry-5"))
+                    onNodeWithTag("history-entry-5").performClick()
+                    onNodeWithText("Could not load cities. Try again.").assertExists()
+                    onNodeWithTag("city-search-redacted").assertDoesNotExist()
+                }
                 onNodeWithTag("history-events").performScrollToNode(hasTestTag("history-entry-3"))
                 onNodeWithTag("history-entry-3").performClick()
                 when (level) {
@@ -139,6 +149,28 @@ class WeatherRecordingUiTest {
                 onNodeWithTag("history-continue").assertDoesNotExist()
                 onNodeWithTag("history-live").assertDoesNotExist()
             }
+        }
+
+    @Test
+    fun privacyPickerDismissalDoesNotConfirmOrChangeThePreview() =
+        runComposeUiTest {
+            val history = recordingHistory()
+            history.panelVisible.value = true
+            val viewer = WeatherRecordingViewer()
+            val files = RecordingTestFiles(HistoryFileResult.Cancelled)
+            viewer.prepareShare(history)
+            setContent { WeatherTheme { WeatherDebugLayout(history, files = files, viewer = viewer) { Text("LIVE SESSION") } } }
+            onNodeWithTag("recording-privacy-level").assertTextContains("Strict redaction")
+            onNodeWithTag("recording-privacy-level").performClick()
+            onNodeWithTag("recording-privacy-CityAliases").assertExists()
+            onNodeWithText("Redacted diagnostic copy").performTouchInput { click() }
+            onNodeWithTag("recording-privacy-CityAliases").assertDoesNotExist()
+            onNodeWithTag("recording-privacy-level").assertTextContains("Strict redaction")
+            onNodeWithTag("recording-privacy-level").performClick()
+            onNodeWithTag("recording-privacy-RetainCityNames").performClick()
+            onNodeWithTag("recording-privacy-level").assertTextContains("Retain city names")
+            onNodeWithText("Confirm only if disclosure is permitted.", substring = true).assertExists()
+            runOnIdle { assertTrue(files.saved.isEmpty()) }
         }
 
     @Test

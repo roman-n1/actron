@@ -18,6 +18,14 @@ import kotlin.time.Instant
 internal const val WEATHER_STRICT_PROJECT = "Weather (redacted)"
 internal const val WEATHER_SHARE_FILENAME = "Weather-redacted.actron.json"
 
+/** Strict is the existing protected share contract. Other choices are local files only. */
+internal enum class WeatherShareLevel {
+    Strict,
+    HiddenCities,
+    CityAliases,
+    RetainCityNames,
+}
+
 internal class PreparedWeatherShare(
     val text: String,
     val level: WeatherShareLevel = WeatherShareLevel.Strict,
@@ -64,7 +72,7 @@ internal fun projectWeatherForShare(
     )
 }
 
-internal fun isStrictWeatherProjection(source: HistoryRecording<WeatherRecordingFrame>): Boolean = source.metadata.projectName == WEATHER_STRICT_PROJECT && runCatching { source == projectWeatherForShare(source) }.getOrDefault(false)
+internal fun isStrictWeatherProjection(source: HistoryRecording<WeatherRecordingFrame>): Boolean = runCatching { source == projectWeatherForShare(source) }.getOrDefault(false)
 
 internal fun redactWeatherScreen(screen: WeatherDisplay): WeatherDisplay =
     when (screen) {
