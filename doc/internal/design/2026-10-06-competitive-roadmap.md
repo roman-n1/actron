@@ -186,6 +186,42 @@ follow the developer-tooling priority, without displacing already requested mult
 verification. Scope each implementation as its own Actron EGM task; design and review
 security, ownership, platform/API and persistence contracts before changing behavior.
 
+### P5 assessment — 2026-12-28
+
+Decision: defer new integration modules. This is the documented evaluation outcome, not a
+claim that AppState, Voyager or Koin were exercised on every target. The concrete Weather
+consumer already derives display values from independent machines (see `CityWeatherComponentStateTest`).
+A separate core-only `HostNeutralProjectionTest` verifies two real stores, read-only projections,
+conflation of current values but not transient events, independent collector cancellation,
+and direct reads without an eager projection job. Run both with:
+
+```sh
+./gradlew :actron-statechart:jvmTest --tests '*HostNeutralProjectionTest' \
+  :weather:shared:jvmTest --tests '*CityWeatherComponentStateTest'
+```
+
+- Jetpack [AppState StateStore](https://developer.android.com/jetpack/androidx/releases/appstate-statestore)
+  and [Transform](https://developer.android.com/jetpack/androidx/releases/appstate-transform)
+  are still `1.0.0-alpha05`. The published Gradle metadata has expanded beyond the earlier
+  Android/JVM review (Android, desktop JVM, iOS ARM64/simulator, JS, Wasm, Linux, macOS ARM64,
+  tvOS/watchOS; Transform and StateStore also MinGW x64). Metadata is not a runtime test.
+  StateStore's writable state/persistence would introduce another owner for an existing fact;
+  Transform could suit app-owned Compose-snapshot calculations, but no concrete Flow-based
+  consumer benefit was demonstrated over `projectState`/`combineStates`.
+- [Voyager ScreenModel](https://voyager.adriel.cafe/screenmodel/) and
+  [restoration](https://voyager.adriel.cafe/state-restoration/) provide lifecycle and navigation
+  facilities. An application can use those facilities to own a Store, not to replace its
+  state. No concrete consumer justifies a new adapter; require real entry-specific ownership,
+  separate snapshot restoration and pop/disposal tests before shipping one.
+- [Koin definitions](https://insert-koin.io/docs/reference/koin-core/definitions/) and
+  [ViewModel injection](https://insert-koin.io/docs/reference/koin-core/viewmodel/) can construct
+  existing application owners; no Actron-specific container is needed. A singleton repository
+  is not a singleton Store. Revisit only when a real project demonstrates a measurable benefit.
+
+The [optional host guidance](../../guides/machine-mvi.md#optional-navigation-and-di-hosts)
+records ownership boundaries and the evidence required before adopting an integration.
+No external dependency, new writable state, runtime API or release target is added.
+
 ### Non-goals and invariant boundaries
 
 - No parallel state runtime, general-purpose Clean Architecture framework, mandatory

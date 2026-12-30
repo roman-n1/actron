@@ -32,8 +32,10 @@ Status: **supported API**, in the fork [roman-n1/actron](https://github.com/roma
 ## Dependency
 
 ```kotlin
-// test source set only
-implementation("io.github.roman-n1:actron-test:$actronVersion")
+commonTest.dependencies {
+    implementation(project.dependencies.platform("io.github.roman-n1:actron-bom:$actronVersion"))
+    implementation("io.github.roman-n1:actron-test")
+}
 ```
 
 ## Quick start: test the machine the app runs

@@ -94,6 +94,38 @@ production raw-recording service. Protect the typed file as application data;
 redaction applies to the report, not to the underlying artifact.
 
 
+## Local CLI without MCP
+
+After the same export and trusted host setup above, the standard-library Python
+CLI reads the exact same projected replay report as MCP. No MCP SDK or server is
+needed. Select only an owner-approved local artifact and trusted app host/classpath:
+
+```sh
+python3 -S tooling/actron-mcp/cli.py \
+  --java "$ACTRON_REPLAY_JAVA" \
+  --host-main actron.example.weather.app.debug.WeatherDeveloperReplayHost \
+  --classpath "$(cat "$ACTRON_CHECKOUT/examples/weather/debugTools/build/weather-mcp-fixture/current-weather-host-classpath.txt")" \
+  --artifact "$ACTRON_CHECKOUT/examples/weather/debugTools/build/weather-mcp-fixture/current-weather-replay.json" \
+  verify
+```
+
+Replace `verify` with `list`, `step 0`, or `regression`. Each invocation starts
+that explicitly selected trusted host and emits one JSON object. `verify` exits
+0 for all matched checks, 1 for an actual divergence, and 2 for rejection or
+invalid invocation. Other commands exit 0 on successful reads, 2 on rejection.
+Argument syntax errors are reported by argparse on stderr; admitted-operation
+errors use a fixed JSON error code, not raw host output. `regression` returns
+JSON source only for an explicitly registered app oracle; it never writes or
+executes the source. View-only history refuses verification and source. No
+live effects, discovery, network listener, or arbitrary artifact-supplied
+execution is introduced. Use the same frozen recording and rebuilt trusted
+host after a fix; compile and run the approved synthetic generated test separately.
+
+The existing `verifyGeneratedSyntheticBugRegression` and
+`verifyCurrentWeatherReplayMcp` witnesses compare CLI and official MCP SDK
+results on actual recordings and compile the identical CLI/MCP source on the
+corrected and deliberately broken synthetic machine.
+
 ## Tester-to-agent handoff from the supported offline desktop demo
 
 ```sh

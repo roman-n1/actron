@@ -81,6 +81,61 @@ class FiniteModelAuditTest {
     }
 
     @Test
+    fun acceptsDocumentedLimitsAndRejectsOversizedOrEmptyTablesBeforeAuditing() {
+        val maximumStates = List(128) { FiniteModelState(it, Unit) }
+        val emptyRows = emptyList<FiniteModelTransition<Int, Int, Unit>>()
+        val maximum = auditFiniteModel(maximumStates, emptyList<Int>(), listOf(0), emptyRows)
+        assertEquals(listOf(0), maximum.reachable)
+        assertEquals(127, maximum.unreachable.size)
+        assertEquals(FiniteStateComparison.Equivalent, maximum.compare(0, 127))
+
+        val tooManyStates =
+            assertFailsWith<IllegalArgumentException> {
+                auditFiniteModel(maximumStates + FiniteModelState(128, Unit), emptyList<Int>(), listOf(0), emptyRows)
+            }
+        assertEquals("[Actron] Finite audit requires 1..128 configurations", tooManyStates.message)
+        val emptyStates =
+            assertFailsWith<IllegalArgumentException> {
+                auditFiniteModel(emptyList<FiniteModelState<Int, Unit>>(), emptyList<Int>(), listOf(0), emptyRows)
+            }
+        assertEquals("[Actron] Finite audit requires 1..128 configurations", emptyStates.message)
+
+        val alphabet = List(64) { it }
+        val single = listOf(FiniteModelState(0, Unit))
+        val rows = alphabet.map { FiniteModelTransition(0, it, 0, Unit) }
+        assertEquals(listOf(0), auditFiniteModel(single, alphabet, listOf(0), rows).reachable)
+        val tooManyInputs =
+            assertFailsWith<IllegalArgumentException> {
+                auditFiniteModel(single, alphabet + 64, listOf(0), rows + FiniteModelTransition(0, 64, 0, Unit))
+            }
+        assertEquals("[Actron] Finite audit accepts at most 64 distinct inputs", tooManyInputs.message)
+    }
+
+    @Test
+    fun illegalEntryAndRowIdentitiesAreDiagnosedBeforeComputingEvidence() {
+        val duplicateEntries =
+            assertFailsWith<IllegalArgumentException> {
+                auditFiniteModel(states, inputs, listOf("first", "first"), transitions)
+            }
+        assertEquals("[Actron] Finite audit requires declared legal entries", duplicateEntries.message)
+        val excessiveEntries =
+            assertFailsWith<IllegalArgumentException> {
+                auditFiniteModel(states, inputs, List(states.size + 1) { "first" }, transitions)
+            }
+        assertEquals("[Actron] Finite audit requires distinct legal entries", excessiveEntries.message)
+        val duplicateRows =
+            assertFailsWith<IllegalArgumentException> {
+                auditFiniteModel(states, inputs, listOf("first"), transitions.dropLast(1) + transitions.first())
+            }
+        assertEquals("[Actron] Finite audit contains duplicate rows", duplicateRows.message)
+        val undeclaredInput =
+            assertFailsWith<IllegalArgumentException> {
+                auditFiniteModel(states, inputs, listOf("first"), transitions.dropLast(1) + transitions.last().copy(input = "unknown"))
+            }
+        assertEquals("[Actron] Finite audit row references undeclared configurations or inputs", undeclaredInput.message)
+    }
+
+    @Test
     fun tiesUseDeclaredAlphabetAndResultsDoNotDependOnRowOrder() {
         val nodes = listOf(FiniteModelState("a", Unit), FiniteModelState("b", Unit))
         val alphabet = mutableListOf("Second", "First")

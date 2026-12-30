@@ -1,6 +1,8 @@
 """Independent official SDK client for the unified Actron MCP adapter."""
 import argparse
 import asyncio
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 SERVER = Path(__file__).parent.parent / "actron-mcp" / "server.py"
+CLI = SERVER.with_name("cli.py")
 BUG_TOOLS = {"actron_list_bug_sessions", "actron_get_bug_step", "actron_verify_bug_replay"}
 CAUSAL_TOOLS = {"actron_list_machines", "actron_get_decisions", "actron_explain_decision"}
 
@@ -17,6 +20,16 @@ def parameters(classpath, artifact, causal, host_main):
     if causal is not None:
         args += ["--causal-fixture", str(causal)]
     return StdioServerParameters(command=sys.executable, args=args)
+
+
+def cli_call(classpath, artifact, host_main, *operation, expected_exit=0):
+    result = subprocess.run(
+        [sys.executable, "-S", str(CLI), "--classpath", classpath,
+         "--host-main", host_main, "--artifact", str(artifact), *operation],
+        capture_output=True, text=True, timeout=40,
+    )
+    assert result.returncode == expected_exit, (operation, result.returncode)
+    return json.loads(result.stdout)
 
 
 async def verified_call(client, name, args=None):
@@ -80,8 +93,14 @@ async def verify(classpath: str, artifact: Path, source: Path | None, causal: Pa
                 ):
                     assert (await client.call_tool("actron_get_bug_step", arguments=arguments)).isError
                 assert (await client.call_tool("actron_verify_bug_replay", arguments={"session": "other"})).isError
+                assert cli_call(classpath, artifact, host_main, "list") == listing
+                assert cli_call(classpath, artifact, host_main, "step", "5") == steps[5]
+                assert cli_call(classpath, artifact, host_main, "verify", expected_exit=1) == result
+                cli_regression = cli_call(classpath, artifact, host_main, "regression")
+                assert cli_regression == regression
                 if source is not None:
-                    source.write_text(regression["source"], encoding="utf-8")
+                    source.write_text(cli_regression["source"], encoding="utf-8")
+                print("SDK-free CLI and MCP agree on precise divergence and regression source")
                 print(f"MCP {initialization.protocolVersion}: 10 actual replay steps, first divergence at 5 (+150 ms)")
 
 
@@ -100,6 +119,10 @@ async def verify_view_only(classpath, artifact, host_main):
                 assert entry == {"kind": "view_only_history_entry", "sequence": "2", "display": {"label": "synthetic"}}
                 assert (await client.call_tool("actron_verify_bug_replay", arguments={"session": session_id})).isError
                 assert (await client.call_tool("actron_get_bug_regression", arguments={"session": session_id})).isError
+                assert cli_call(classpath, artifact, host_main, "list") == listing
+                assert cli_call(classpath, artifact, host_main, "step", "0") == entry
+                for operation in ("verify", "regression"):
+                    assert cli_call(classpath, artifact, host_main, operation, expected_exit=2) == {"error": "operation_rejected"}
                 print("Actual HistoryRecording: view-only entries and known gap; replay/source denied")
 
 
@@ -116,6 +139,8 @@ async def verify_masked(classpath, artifact):
                 assert mismatch["position"] == 5 and mismatch["categories"] == ["context"]
                 assert mismatch["identical_projection"] and mismatch["recorded"] == mismatch["actual"]
                 assert "dogs" not in str(mismatch) and "cats" not in str(mismatch)
+                assert cli_call(classpath, artifact, host_main, "verify", expected_exit=1) == result
+                assert cli_call(classpath, artifact, host_main, "regression", expected_exit=2) == {"error": "operation_rejected"}
                 print("Masked same artifact: actual context divergence, identical projected states, no raw values/source")
 
 

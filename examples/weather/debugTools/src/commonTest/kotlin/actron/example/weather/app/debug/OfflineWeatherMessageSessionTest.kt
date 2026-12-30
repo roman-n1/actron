@@ -3,6 +3,10 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.developer.session.ReadOnlyMessageSession
+import actron.developer.session.ReadOwnerDecision
+import actron.developer.session.ReadSessionConsent
+import actron.developer.session.ReadSessionReply
 import actron.example.weather.core.domain.City
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
@@ -42,10 +46,10 @@ class OfflineWeatherMessageSessionTest {
 
             assertAdmission(b.receive(version), OfflineViewerAdmissionSignal.Pending)
             val bRequest = b.pending()
-            assertEquals(OfflineOwnerDecision.Stale, b.decide(aRequest, true))
+            assertEquals(ReadOwnerDecision.Stale, b.decide(aRequest, true))
             val premature = b.receive(OfflineObservationControlWire.encodeNext())
-            assertEquals(OfflineMessageReply.Closed, premature)
-            assertEquals(OfflineOwnerDecision.Stale, b.decide(bRequest, true))
+            assertEquals(ReadSessionReply.Closed, premature)
+            assertEquals(ReadOwnerDecision.Stale, b.decide(bRequest, true))
             router.observe(OfflineSearchPhase.Loading)
             assertEquals(OfflineObservationPacket.Phase(2, OfflineSearchPhase.Loading), a.nextPhase())
 
@@ -53,16 +57,16 @@ class OfflineWeatherMessageSessionTest {
             val cRequest = c.pending()
             val refused = c.decideReply(cRequest, false)
             assertEquals(OfflineViewerAdmissionSignal.Denied, OfflineObservationControlWire.decodeAdmission(refused.finalBytes()))
-            assertEquals(OfflineOwnerDecision.Stale, c.decide(cRequest, true))
+            assertEquals(ReadOwnerDecision.Stale, c.decide(cRequest, true))
             assertEquals(OfflineObservationPacket.Drained(2), a.nextPhase())
 
             val invalid = a.receive(byteArrayOf(2))
-            assertEquals(OfflineMessageReply.Closed, invalid)
-            assertEquals(OfflineMessageReply.Closed, a.receive(OfflineObservationControlWire.encodeNext()))
+            assertEquals(ReadSessionReply.Closed, invalid)
+            assertEquals(ReadSessionReply.Closed, a.receive(OfflineObservationControlWire.encodeNext()))
             val fresh = OfflineWeatherMessageSession(router)
             try {
                 assertAdmission(fresh.receive(version), OfflineViewerAdmissionSignal.Pending)
-                assertEquals(OfflineOwnerDecision.Stale, fresh.decide(cRequest, true))
+                assertEquals(ReadOwnerDecision.Stale, fresh.decide(cRequest, true))
                 assertAdmission(fresh.decideReply(fresh.pending(), true), OfflineViewerAdmissionSignal.Attached)
                 assertEquals(OfflineObservationPacket.Phase(1, OfflineSearchPhase.Loading), fresh.nextPhase())
                 router.close()
@@ -92,15 +96,15 @@ class OfflineWeatherMessageSessionTest {
             val old = pending.pending()
             val denial = incompatible.receive(OfflineObservationControlWire.encodeVersionRequest(OfflineObservationMode.Display.version))
             assertEquals(OfflineViewerAdmissionSignal.Denied, OfflineObservationControlWire.decodeAdmission(denial.finalBytes()))
-            assertEquals(OfflineMessageConsent.Unavailable, incompatible.pendingRequest)
-            assertEquals(OfflineMessageReply.Closed, malformed.receive(byteArrayOf(0, 0, 0)))
+            assertEquals(ReadSessionConsent.Unavailable, incompatible.pendingRequest)
+            assertEquals(ReadSessionReply.Closed, malformed.receive(byteArrayOf(0, 0, 0)))
             assertEquals(old, pending.pending())
             pending.close()
-            assertEquals(OfflineOwnerDecision.Stale, pending.decide(old, true))
+            assertEquals(ReadOwnerDecision.Stale, pending.decide(old, true))
 
             router.observe(OfflineSearchPhase.Idle)
             assertAdmission(successor.receive(version), OfflineViewerAdmissionSignal.Pending)
-            assertEquals(OfflineOwnerDecision.Stale, successor.decide(old, true))
+            assertEquals(ReadOwnerDecision.Stale, successor.decide(old, true))
             assertAdmission(successor.decideReply(successor.pending(), true), OfflineViewerAdmissionSignal.Attached)
             assertEquals(OfflineObservationPacket.Phase(1, OfflineSearchPhase.Idle), successor.nextPhase())
         } finally {
@@ -183,7 +187,7 @@ class OfflineWeatherMessageSessionTest {
                 assertEquals(OfflineObservationViewStatus.Following(OfflineSearchPhase.Success, latest.ordinal - first.ordinal - 1), view.status)
 
                 session.close()
-                assertEquals(OfflineMessageReply.Closed, session.receive(OfflineObservationControlWire.encodeNext()))
+                assertEquals(ReadSessionReply.Closed, session.receive(OfflineObservationControlWire.encodeNext()))
                 val reconnect = OfflineWeatherMessageSession(router)
                 try {
                     assertAdmission(reconnect.receive(version), OfflineViewerAdmissionSignal.Pending)
@@ -204,24 +208,24 @@ class OfflineWeatherMessageSessionTest {
         }
 
     private fun assertAdmission(
-        reply: OfflineMessageReply,
+        reply: ReadSessionReply,
         expected: OfflineViewerAdmissionSignal,
     ) {
         assertEquals(expected, OfflineObservationControlWire.decodeAdmission(reply.frameBytes()))
     }
 
-    private fun OfflineWeatherMessageSession.nextPhase(): OfflineObservationPacket = OfflineObservationWire.decode(receive(OfflineObservationControlWire.encodeNext()).frameBytes(), OfflineObservationMode.Phase)
+    private fun ReadOnlyMessageSession<OfflineViewerRequest>.nextPhase(): OfflineObservationPacket = OfflineObservationWire.decode(receive(OfflineObservationControlWire.encodeNext()).frameBytes(), OfflineObservationMode.Phase)
 
-    private fun OfflineWeatherMessageSession.nextDisplay(): OfflineObservationPacket = OfflineObservationWire.decode(receive(OfflineObservationControlWire.encodeNext()).frameBytes(), OfflineObservationMode.Display)
+    private fun ReadOnlyMessageSession<OfflineViewerRequest>.nextDisplay(): OfflineObservationPacket = OfflineObservationWire.decode(receive(OfflineObservationControlWire.encodeNext()).frameBytes(), OfflineObservationMode.Display)
 
-    private fun OfflineWeatherMessageSession.pending(): OfflineViewerRequest = assertIs<OfflineMessageConsent.Pending>(pendingRequest).request
+    private fun ReadOnlyMessageSession<OfflineViewerRequest>.pending(): OfflineViewerRequest = assertIs<ReadSessionConsent.Pending<OfflineViewerRequest>>(pendingRequest).request
 
-    private fun OfflineWeatherMessageSession.decideReply(
+    private fun ReadOnlyMessageSession<OfflineViewerRequest>.decideReply(
         request: OfflineViewerRequest,
         allow: Boolean,
-    ): OfflineMessageReply = assertIs<OfflineOwnerDecision.Respond>(decide(request, allow)).reply
+    ): ReadSessionReply = assertIs<ReadOwnerDecision.Respond>(decide(request, allow)).reply
 
-    private fun OfflineMessageReply.frameBytes(): ByteArray = assertIs<OfflineMessageReply.Frame>(this).bytes
+    private fun ReadSessionReply.frameBytes(): ByteArray = assertIs<ReadSessionReply.Frame>(this).bytes
 
-    private fun OfflineMessageReply.finalBytes(): ByteArray = assertIs<OfflineMessageReply.FinalFrame>(this).bytes
+    private fun ReadSessionReply.finalBytes(): ByteArray = assertIs<ReadSessionReply.FinalFrame>(this).bytes
 }

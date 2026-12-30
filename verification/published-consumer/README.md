@@ -61,6 +61,11 @@ must produce its own diagnostic. The captured compiler log remains under `build/
 To check compatibility before wiring a real feature, run the standalone consumer with the
 wrapper and version catalog of a consumer project. Set `ANDROID_HOME` to the installed SDK
 for the Android run because the isolated project has its own settings.
+The host path must contain `gradlew` and `gradle/libs.versions.toml` with string-valued
+version keys `kotlin`, `android-gradlePlugin`, `composeMultiplatform`, `kotlinxCoroutinesCore`,
+and `android-compileSdk`. If your application uses a different catalog layout, prepare a
+separate minimal profile with those keys and the matching wrapper rather than changing the app.
+The producer toolchain at a release tag is a verified configuration, not a declared minimum.
 
 ```bash
 ACTRON_CONSUMER_PROJECT=/path/to/consumer-project scripts/verify-published-consumer.sh android

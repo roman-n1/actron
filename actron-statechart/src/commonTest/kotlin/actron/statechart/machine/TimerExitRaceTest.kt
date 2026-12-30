@@ -163,6 +163,82 @@ class TimerExitRaceTest {
         }
 
     @Test
+    fun exitingBeforeDeadlineReleasesTheClockWaitRatherThanMerelyIgnoringTheLateInput() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val executionScope = CoroutineScope(dispatcher + SupervisorJob())
+            val timerStarted = CompletableDeferred<MachineTime>()
+            val timerEnded = CompletableDeferred<Unit>()
+            val expired = mutableListOf<MachineTime>()
+            val result = CompletableDeferred<ResultSink<Act>>()
+            val ignored = mutableListOf<MachineInput<Act>>()
+            val clock =
+                object : MachineClock {
+                    override fun now(): MachineTime = MachineTime(testScheduler.currentTime.milliseconds)
+
+                    override suspend fun delayUntil(deadline: MachineTime) {
+                        timerStarted.complete(deadline)
+                        try {
+                            delay(deadline - now())
+                            expired += deadline
+                        } finally {
+                            timerEnded.complete(Unit)
+                        }
+                    }
+                }
+            val store =
+                MachineStore(
+                    machine,
+                    Unit,
+                    CommandHandler<Fetch, Act> { _, sink ->
+                        result.complete(sink)
+                        awaitCancellation()
+                    },
+                    executionScope,
+                    clock,
+                    dispatcher,
+                    observers =
+                        listOf(
+                            object : DecisionObserver<Unit, Act, Fetch, Nothing> {
+                                override fun onIgnored(
+                                    input: InputAttribution,
+                                    machineInput: MachineInput<Act>,
+                                    reason: IgnoreReason,
+                                ) {
+                                    ignored += machineInput
+                                }
+                            },
+                        ),
+                )
+            try {
+                store.startAndAwait()
+                store.dispatch(Act.Load)
+                runCurrent()
+                assertEquals(MachineTime(100.milliseconds), timerStarted.await())
+                assertTrue(!timerEnded.isCompleted, "the clock wait is still suspended")
+
+                advanceTimeBy(30.milliseconds)
+                result.await().result(Act.Loaded)
+                runCurrent()
+
+                assertTrue(store.currentState.isActive(content))
+                assertTrue(store.currentState.timers.isEmpty())
+                assertTrue(timerEnded.isCompleted, "exiting the activation must immediately cancel the clock wait")
+                assertTrue(expired.isEmpty(), "a cancelled wait must not reach its deadline")
+
+                advanceTimeBy(100.milliseconds)
+                runCurrent()
+                assertTrue(expired.isEmpty())
+                assertTrue(ignored.none { it is MachineInput.TimerFired }, "a cancelled timer must not send an ignored late input")
+                assertTrue(store.currentState.isActive(content))
+            } finally {
+                store.close()
+                executionScope.cancel()
+                runCurrent()
+            }
+        }
+
+    @Test
     fun theResultArrivesFirst_andTheTimerIsUnknown() = run(resultFirst = true)
 
     @Test

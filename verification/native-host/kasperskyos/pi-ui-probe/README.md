@@ -7,24 +7,80 @@ Raspberry Pi 4B SDK includes. The unmodified vendor
 December 24, 2026 using the actual Pi SDK, not a Linux substitute.
 This is package-build evidence only: no physical board or GUI run.
 
-This original demonstration makes the actual Actron `Machine.decide` own
-the three states and typed transitions. It exposes a fixture-specific JS
-session factory (one machine per screen), and a bounded QuickJS C adapter
-with explicit failure and close. Native SDL2/Nuklear/Skia renders the
-phase returned by the machine and sends Begin, Finish, or Reset; there is
-no duplicated mutable phase in the view. Invalid Finish, duplicate Begin,
-and cancellation/reset are checked at the actual machine boundary.
-The earlier asynchronous Store guest test remains independent; this
-first UI is intentionally a synchronous decision adapter, not an async
-UI scheduler or public Actron API.
+The original pure `Machine.decide` fixture remains as a separate regression
+control. The native C adapter now opens a real `MachineStore` session with a
+bounded, per-runtime monotonic timer queue. Each native screen owns one
+runtime: the view only reads phase and submits typed Begin, Finish or Reset.
+The same-thread pump drains due work without sleeping for future deadlines.
+The Store, not the renderer, owns the delayed transition and its completion
+notification. The explicit `shutdown` call waits for Store closure, verifies
+no owned timer/job remains, and rejects subsequent input. The debug counters
+are test observations, not an atomic production presentation snapshot.
 
-## Compile actual UI machine
+This is a verification-only C interface, not a released ABI. Neither Qt/QML
+nor Compose Multiplatform is required. A future QML/Qt or SDL/Nuklear view can
+use the same action/state contract; the native wrappers and distribution
+packages remain target-specific. The QEMU SDK has no Qt/QML renderer; Qt use
+in Kaspersky Thin Client does not establish a public CE Qt SDK.
 
-The branch-scoped workflow `kasperskyos-pi-ui-probe.yml` builds repository
-Kotlin sources and checks the exported API in a Node context. It uploads
-the single exact JS and SHA256SUMS. Verify the archive digest and internal
-SHA256SUMS before embedding. The `bridge-contract.c` test runs the real
-same artifact via the bounded QuickJS adapter (no display necessary).
+## Compile and verify without a screen
+
+The same-repository workflow `kasperskyos-pi-ui-probe.yml` builds repository
+Kotlin sources and checks both the original decision fixture and the real
+Store in Node. It uses pinned MIT QuickJS source to run the same exact JS
+through the C bridge on Linux; the artifact contains the single JS and its
+SHA256SUMS. This is a host control, not KasperskyOS runtime evidence.
+
+The `run-kos-ui-contract.sh` runner embeds the digest-verified artifact and
+builds the same C bridge and contract against the official CE QEMU SDK. It
+uses the vendor Hello emulator example only as a headless test package, with
+unchanged sample security policy. A real guest run must emit all three
+contract markers (elapsed timer and one event; reset cancels timer; close
+drains work and isolates sessions). No screen, board, or GUI provisioning
+is required. Compile QuickJS with the exact QEMU SDK compiler as described
+in [js-probe](../js-probe/README.md).
+
+```sh
+bash run-kos-ui-contract.sh /path/to/qemu-sdk /path/to/quickjs-2026-06-04 \
+  /path/to/verified/artifact /path/to/new/scratch
+```
+
+## Headless asynchronous Store receipt (2026-12-29)
+
+The repository's Kotlin/JS executable from main `301036165bf9495da6950d0d7a12795405403b3a`
+plus the initial fixture produced exact JS SHA-256
+`4bd6e751915905b56a5621bc98a7b5e7afaea8b5a1eec0e8f15aec8c903533f3`.
+Node and strict Linux C/QuickJS passed, and the actual official CE 2.0.0.179
+QEMU ARM64 guest emitted all three markers and exited normally (serial
+SHA-256 `98d678fa70bd4adab98de77d51a9afda95cccc667df787bc3c8ad21838b6dbc8`).
+The independently built hosted artifact compiled the same source with nine
+interface-metadata array order differences; its repeated guest run exposed
+an observation race: software emulation was slow enough for the short 2 s
+Loading deadline to elapse before the C polling observed the active entry.
+The real timer and Reset scenarios passed; the early-close scenario failed,
+so that run is not counted as a pass.
+
+The revised **success** test proves one actual Loading entry, one event and
+zero live entries after a real 2 s deadline. It does not confuse a missed
+intermediate polling snapshot with a missing machine transition. The
+**cancellation** test opens a separate Store with a real 15 s deadline,
+observes Loading and the active entry before Reset/close, then waits beyond
+that deadline to assert no late transition/effect and zero owned timers.
+The normal native view still uses 2 s. The test-specific longer deadline
+reduces emulator scheduling sensitivity without removing assertions or using
+virtual time. Native application exit 0 and all three stderr markers are
+required; the guest boot allowance is bounded separately at 600 s.
+
+The exact revised artifact SHA-256
+`9d252f24f896253f32545d0e02b1f0830e806bd0b1c55613b74d3f37bbfe5ca4`
+passed both Node contracts and strict Linux C/QuickJS. The same bytes were
+compiled into a KPA by the official KOS QEMU ARM64 SDK and executed in the
+actual guest: three expected markers exactly once and normal application
+exit code 0. Serial SHA-256
+`14667d0d9c810152beea429cf0b7e5999fe379bbc0d6bfb8e8c4acfaa0b2a44a`.
+This proves the C/Store bridge, real timer, one event, Reset and close cleanup,
+and independent sessions on the target guest. It does not prove graphics,
+physical board operation, Qt or Compose support, or a native Kotlin/Native ABI.
 
 ## Build KPA using actual Pi SDK
 
@@ -51,7 +107,7 @@ production**; a device deployment needs a reviewed, least-privilege
 solution policy and real target testing. The UI adapter itself exposes no
 JS filesystem/network/OS modules.
 
-## Actual build evidence
+## Historical synchronous UI package evidence
 
 On December 24, 2026 [run 51552359106](https://github.com/roman-n1/actron/actions/runs/51552359106)
 at source commit `3d056677661fd18b16b2d2e5687da98bcda75b80` compiled and
