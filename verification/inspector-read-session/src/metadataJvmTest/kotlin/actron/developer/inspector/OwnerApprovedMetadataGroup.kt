@@ -35,6 +35,11 @@ internal class OwnerApprovedMetadataGroup(
         return InspectorMetadataRead.Closed
     }
 
+    /** Only the local owner may revoke one instance; unrelated attachments remain usable. */
+    fun revoke(instance: String) {
+        for ((key, attachment) in byInstance) if (key == instance) attachment.close()
+    }
+
     override fun close() {
         for (attachment in byInstance.values) attachment.close()
     }

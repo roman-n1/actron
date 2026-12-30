@@ -80,10 +80,14 @@ kotlin {
         }
         named("commonTest") {
             kotlin.srcDir("src/observationWire/kotlin")
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/commonTest/kotlin"))
         }
         named("jvmTest") {
             kotlin.srcDir("src/observationDemoJvmTest/kotlin")
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/streamJvmTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/jvmTest/kotlin"))
             kotlin.srcDir(rootProject.file("verification/developer-replay/src/inspectorBridgeTest/kotlin"))
+            kotlin.srcDir(rootProject.file("verification/inspector-read-session/src/metadataJvmTest/kotlin"))
         }
         if (iosLiveObservationWitness.get()) {
             named("iosSimulatorArm64Test") {

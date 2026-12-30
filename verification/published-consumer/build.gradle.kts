@@ -12,6 +12,12 @@ plugins {
 val forkGroup = providers.gradleProperty("consumer.group").get()
 val forkVersion = providers.gradleProperty("consumer.version").get()
 val target = providers.gradleProperty("consumer.target").get()
+val includeTelemetry =
+    providers
+        .gradleProperty("consumer.includeTelemetry")
+        .map(String::toBooleanStrict)
+        .orElse(true)
+        .get()
 
 // Resolve real published variants. POM/metadata checks alone cannot detect accidental source
 // substitution, missing transitive dependencies or debug tooling entering a release graph.
@@ -20,16 +26,20 @@ tasks.register("verifyPublishedGraphs") {
     doLast {
         val suffix = mapOf("jvm" to "jvm", "android" to "android", "js" to "js", "wasm" to "wasm-js", "ios" to "iossimulatorarm64").getValue(target)
         val productionNames = mutableSetOf("actron-decompose", "actron-statechart", "actron-compose", "actron-persistence")
-        if (target == "jvm" || target == "android") {
+        if (includeTelemetry && (target == "jvm" || target == "android")) {
             productionNames += "actron-diagnostics-sdk"
         }
-        if (target == "android") {
+        if (includeTelemetry && target == "android") {
             productionNames += "actron-diagnostics-crashlytics"
         }
         val allNames = productionNames + setOf("actron-test", "actron-timetravel", "actron-timetravel-compose")
 
-        fun modules(projectName: String): Set<String> {
-            val configurationName = mapOf("jvm" to "jvmCompileClasspath", "android" to "androidCompileClasspath", "js" to "jsCompileClasspath", "wasm" to "wasmJsCompileClasspath", "ios" to "iosSimulatorArm64CompileKlibraries").getValue(target)
+        val compileConfiguration = mapOf("jvm" to "jvmCompileClasspath", "android" to "androidCompileClasspath", "js" to "jsCompileClasspath", "wasm" to "wasmJsCompileClasspath", "ios" to "iosSimulatorArm64CompileKlibraries").getValue(target)
+
+        fun modules(
+            projectName: String,
+            configurationName: String,
+        ): Set<String> {
             val configuration = project(projectName).configurations.getByName(configurationName)
             val components =
                 configuration.incoming.resolutionResult.allComponents
@@ -42,14 +52,24 @@ tasks.register("verifyPublishedGraphs") {
                 }
             check(upstream.isEmpty()) { "Unsupported upstream Koma dependencies in $projectName: $upstream" }
             check(externalModules.none { it.group == "co.touchlab" && it.module.startsWith("kermit") }) { "Unexpected Kermit in $projectName" }
+            check(externalModules.none { it.group.startsWith("io.modelcontextprotocol") || (it.group == "io.ktor" && it.module.startsWith("ktor-server")) }) { "Remote developer transport in $projectName/$configurationName" }
+            if (!includeTelemetry && projectName == ":app") {
+                check(externalModules.none { it.group.startsWith("io.opentelemetry") || it.group.startsWith("io.sentry") || it.group.startsWith("com.google.firebase") }) { "Optional telemetry in strict release consumer: $configurationName" }
+            }
             val actron = externalModules.filter { it.group == forkGroup }
             check(actron.all { it.version == forkVersion }) { "Wrong fork version in $projectName: $actron" }
             return actron.filter { it.module != "actron-bom" }.map { it.module.removeSuffix("-$suffix") }.toSet()
         }
-        val production = modules(":app")
+        val production = modules(":app", compileConfiguration)
         check(production == productionNames) { "Published production graph: $production; expected $productionNames" }
-        val tooling = modules(":tooling")
+        val tooling = modules(":tooling", compileConfiguration)
         check(tooling + production == allNames) { "Some published modules are unconsumed: ${allNames - tooling - production}" }
+        if (target == "jvm" || target == "android") {
+            val runtimeName = if (target == "jvm") "jvmRuntimeClasspath" else "androidRuntimeClasspath"
+            val runtime = modules(":app", runtimeName)
+            check(runtime == productionNames) { "Published release runtime graph: $runtime; expected $productionNames" }
+            logger.lifecycle("Published $target runtime graph verified: $runtime; telemetry=$includeTelemetry")
+        }
         if (target == "jvm") {
             val runtime = project(":app").configurations.getByName("jvmRuntimeClasspath")
             val components =

@@ -42,9 +42,11 @@ To enable automatic uploads later:
    if selecting a signing subkey and `MAVEN_SIGNING_PASSWORD` if the key has a passphrase.
    Keep these values in GitHub Secrets, never in repository files.
 4. Set repository variable `MAVEN_CENTRAL_PUBLISH_ENABLED=true`.
-5. Publish the next GitHub release. After the checks pass, `publishAndReleaseToMavenCentral`
-   signs and uploads **all** library publications, including `actron-bom`, then waits for
-   Central's `PUBLISHED` state. No manual Portal release button is required.
+5. Publish the next GitHub release. After the checks pass, `verifyAndReleaseMavenCentral`
+   signs and stages **all** library publications, including `actron-bom`, verifies the actual
+   staging repositories, then the Central plugin uploads the same files at successful build
+   completion and waits for Central's `PUBLISHED` state. Do not invoke the bare plugin task
+   instead: it omits the final release boundary. No manual Portal release button is required.
 
 Central versions are immutable: rerun a failed upload only after checking its deployment in
 Portal; a successful version must never be republished. Releases created before enabling
@@ -75,6 +77,9 @@ win Gradle conflict resolution. Use one BOM version and omit individual Actron v
 
 The external [published consumer](../verification/published-consumer/README.md) verifies
 versionless consumption against an isolated Maven repository on each supported target.
+For the application-facing versionless BOM example including separate normal/debug/test
+configurations, see [Installation](../README.md#installation) and the [physical release
+boundary](../doc/guides/release-boundary.md).
 
 ## CI cost controls
 

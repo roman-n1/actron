@@ -3,6 +3,7 @@
 package actron.example.weather.app.debug
 
 import actron.core.InputAttribution
+import actron.developer.session.DisposableReadSessionIdentities
 import actron.example.weather.feature.cities.domain.CityOption
 import actron.example.weather.feature.cities.presentation.CitySearchAction
 import actron.example.weather.feature.cities.presentation.CitySearchEvent
@@ -34,13 +35,14 @@ import javax.net.ssl.SSLSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.milliseconds
 
 class ProtectedOfflineWeatherViewerTest {
     @Test
     fun authenticatedLoopbackStillRequiresOwnerApprovalAndReportsDroppedPhases() {
-        DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, untrusted, impostor ->
+        DisposableReadSessionIdentities.withTemporaryIdentities { server, client, untrusted, impostor ->
             val router = OfflineWeatherViewerRouter()
             try {
                 router.observe(OfflineSearchPhase.Idle)
@@ -129,7 +131,7 @@ class ProtectedOfflineWeatherViewerTest {
 
     @Test
     fun invalidDemandClosesOnlyThatConnectionAndReconnectNeedsNewConsent() {
-        DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, _, _ ->
+        DisposableReadSessionIdentities.withTemporaryIdentities { server, client, _, _ ->
             val router = OfflineWeatherViewerRouter()
             val requests = mutableListOf<OfflineViewerRequest>()
             val approve: (OfflineViewerRequest) -> Boolean = {
@@ -207,7 +209,7 @@ class ProtectedOfflineWeatherViewerTest {
             try {
                 store.start()
                 runCurrent()
-                DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, _, _ ->
+                DisposableReadSessionIdentities.withTemporaryIdentities { server, client, _, _ ->
                     withConnection(server, client, router, { true }) { socket ->
                         val request = DataOutputStream(socket.outputStream)
                         val incoming = DataInputStream(socket.inputStream)
@@ -282,7 +284,7 @@ class ProtectedOfflineWeatherViewerTest {
         try {
             router.observe(OfflineObservationPayload.Display(loading))
             assertEquals(OfflineViewerRequestResult.UnsupportedVersion, router.requestAttach(OfflineObservationMode.Phase.version))
-            DisposableOfflineViewerIdentities.withTemporaryIdentities { server, client, _, _ ->
+            DisposableReadSessionIdentities.withTemporaryIdentities { server, client, _, _ ->
                 withConnection(server, client, router, { true }) { socket ->
                     val request = DataOutputStream(socket.outputStream)
                     val incoming = DataInputStream(socket.inputStream)
@@ -334,7 +336,8 @@ class ProtectedOfflineWeatherViewerTest {
                 FutureTask<Unit> {
                     val socket = listener.accept() as SSLSocket
                     if (expectRejection) {
-                        assertFailsWith<IOException> { ProtectedOfflineWeatherViewer.serve(socket, router, approve) }
+                        val failure = assertFailsWith<IOException> { ProtectedOfflineWeatherViewer.serve(socket, router, approve) }
+                        assertFalse(failure is SocketTimeoutException, "Rejection must terminate, not merely time out")
                     } else {
                         ProtectedOfflineWeatherViewer.serve(socket, router, approve)
                     }

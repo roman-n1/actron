@@ -1,10 +1,12 @@
 package actron.developer.inspector
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -12,8 +14,29 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertSame
 
 class PrivateMcpReadBridgeTest {
+    @Test
+    fun failedListenerOpenRemovesPrivateDirectoryAndPreservesCause() {
+        val folder = requireNotNull(Files.createTempDirectory("actron-mcp-open-failure-"))
+        val cause = IOException("Synthetic listener open failure")
+        try {
+            val observed =
+                assertFailsWith<IOException> {
+                    PrivateMcpReadBridge(createFolder = { folder }, openListener = { throw cause }) {
+                        error("Failed listener must not read snapshots")
+                    }
+                }
+            assertSame(cause, observed)
+            assertFalse(Files.exists(folder), "Listener creation failure must remove its private directory")
+        } finally {
+            Files.deleteIfExists(folder)
+        }
+    }
+
     @Test
     fun overLimitViewIsRefusedWithoutTerminatingTheReader() {
         val attempts = AtomicInteger()
