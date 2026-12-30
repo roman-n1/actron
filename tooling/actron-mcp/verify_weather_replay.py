@@ -4,6 +4,7 @@ import asyncio
 import json
 from pathlib import Path
 import sys
+import subprocess
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
@@ -65,6 +66,15 @@ async def verify(classpath, artifact, java_executable=None):
                     {"label": "current-weather-app", "status": "matched", "count": session["step_count"]},
                 ]
                 assert (await client.call_tool("actron_get_bug_regression", {"session": session_id})).isError
+                cli = [sys.executable, "-S", str(Path(__file__).with_name("cli.py")),
+                       "--classpath", classpath, "--host-main", HOST_MAIN, "--artifact", str(artifact)]
+                if java_executable is not None:
+                    cli += ["--java", str(java_executable)]
+                matched = subprocess.run([*cli, "verify"], capture_output=True, text=True, timeout=40, env=get_default_environment())
+                assert matched.returncode == 0 and json.loads(matched.stdout) == checks
+                denied = subprocess.run([*cli, "regression"], capture_output=True, text=True, timeout=40, env=get_default_environment())
+                assert denied.returncode == 2 and json.loads(denied.stdout) == {"error": "operation_rejected"}
+                print("SDK-free CLI and MCP agree on matched CurrentWeather replay; source denied")
                 print(f"MCP {initialization.protocolVersion}: actual CurrentWeather v5, {session['step_count']} steps matched; private fields withheld, no fixture oracle")
 
 

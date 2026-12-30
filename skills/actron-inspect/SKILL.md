@@ -76,6 +76,11 @@ application evidence or source mapping. Never re-run a guard to explain it.
 
 ## Tester-to-agent typed replay via MCP
 
+- For a local offline agent or CI, use the [SDK-free CLI](../../verification/developer-replay/README.md#local-cli-without-mcp)
+  with the same explicitly selected trusted replay host and artifact. `list`, `step N`,
+  `verify`, and `regression` return one JSON object; `verify` exit 1 denotes actual
+  divergence, exit 2 denotes rejection/invalid invocation, and exit 0 means matched.
+  Never treat a view-only record as executable or output source without an explicit oracle.
 - Use the [checkout developer replay guide](../../verification/developer-replay/README.md).
   Ask which exact owner-selected artifact and application definition/version apply.
   A typed recording may contain original application data; keep it local and use only
