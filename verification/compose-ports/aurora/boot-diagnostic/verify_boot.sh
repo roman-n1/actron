@@ -2,7 +2,7 @@
 # Boot-only experiment. No RPM, no guest application, no authentication bypass.
 set -euo pipefail
 diagnostic_mode="${ACTRON_DIAGNOSTIC_MODE:-boot}"
-[[ "$diagnostic_mode" == boot || "$diagnostic_mode" == adt-connect || "$diagnostic_mode" == adt-stdin ]]
+[[ "$diagnostic_mode" == boot || "$diagnostic_mode" == adt-connect || "$diagnostic_mode" == adt-stdin || "$diagnostic_mode" == gui-boot ]]
 archive="${1:?absolute official archive path}"
 out="${2:?absolute new evidence path}"
 [[ "$archive" == /* && "$out" == /* ]]
@@ -16,6 +16,12 @@ mkdir -p "$out"
 test -z "$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$here/../actron/aurora-guest-witness-support.sh"
+if [[ "$diagnostic_mode" == gui-boot ]]; then
+    # GUI diagnostic exports finite labels only; shared cleanup still owns
+    # the process and records the primary/cleanup result independently.
+    safe_log() { : > "$2"; }
+    collect_vendor_logs() { :; }
+fi
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/aurora-x64-guest.XXXXXXXX")
 work=$(cd "$work" && pwd -P)
 export HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
@@ -59,6 +65,11 @@ run_capture config-port-get 30 16384 "$adt" emulator config -d "$name" get ssh_p
 phase=emulator-start
 started=1
 run_capture emulator-start 60 65536 "$adt" emulator start -d "$name" --ssh-port 2223
+if [[ "$diagnostic_mode" == gui-boot ]]; then
+    source "$here/gui_boot_witness.sh"
+    gui_cycle
+    exit $?
+fi
 
 capture_display() {
     local label="$1" raw="$work/boot-$1.png"

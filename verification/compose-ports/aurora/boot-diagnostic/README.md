@@ -107,3 +107,34 @@ timeout/output bounds, redaction, and the independent identity controls.
 The distinct push-only workflow keeps all existing official archive,
 network namespace, ownership, and cleanup safeguards. It does not rerun
 an earlier workflow or alter required checks.
+
+
+### First-boot GUI comparison (optional, boot-only)
+
+The previous package witness proved the registered guest identity and explicit
+RPM absence after one silent deployment, not installation. Aurora SDK
+5.2.1.200 [release notes](https://developer.auroraos.ru/release_notes/sdk_mb2_5.2.1.200)
+document a first-boot developer-mode issue and a normal emulator restart as the
+vendor remedy. That does not establish the reason for this deployment failure.
+The [project-launch guide](https://developer.auroraos.ru/doc/5.2.1/sdk/app_development/work/launch)
+requires pre-existing permission for silent installation; ordinary deployment
+is separately documented in the [ADT reference](https://developer.auroraos.ru/doc/5.2.1/sdk/tools/adt).
+
+The optional `gui-boot` lane builds no bridge or RPM and deploys nothing. It
+compares the same owned, isolated official emulator before and after **one**
+normal ADT stop/start, only after the old vendor children and port have cleared.
+Strict registered identity/output-oracle checks run on both boots; the private
+kernel boot IDs must differ, but neither ID is exported. Each phase captures
+three fresh actual Xvfb frames with English/Russian OCR, no clicks, and reads
+only finite advisory `systemctl --user show`/`loginctl` state. Boot and session
+facts alone are not GUI proof. Three distinct exact launcher labels establish
+only `launcher-labels-observed`; auth/lock prompts, boot errors, malformed or
+unrecognized screens remain non-ready observations and are never dismissed.
+Neither screenshots nor OCR nor vendor output are exported; only finite
+classifications and shared ownership/cleanup evidence leave the runner.
+
+A successful diagnostic means the comparison ran, not that GUI readiness,
+developer-mode settings, installation or Actron execution were verified. The
+test changes no developer-mode, package permissions, credentials, trust or
+services. A future ordinary deployment needs its own authorization and actual
+visible exact-package prompt; no blind click or authentication bypass.
