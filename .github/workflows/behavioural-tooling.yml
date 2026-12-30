@@ -37,6 +37,8 @@ jobs:
           ./gradlew :behaviour-review:exportSearchObservations
           cmp verification/behaviour-review/build/search-observation-export/search-observations.tsv \
             verification/behaviour-review/build/behaviour-review/search-observations.tsv
+      - name: Verify the SDK-free finite model audit CLI
+        run: ./gradlew :behaviour-review:verifyFiniteAuditCli --no-configuration-cache
       - name: Publish review summary
         run: |
           python3 - <<'PY'
