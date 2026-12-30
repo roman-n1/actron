@@ -1,7 +1,10 @@
 package actron.timetravel
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -288,6 +291,190 @@ class RecordingPrivacyTest {
         assertNoCredentialMarkers(bytes.decodeToString())
         assertTrue(decoded.entries.all { it.snapshot.phone != KEY })
     }
+
+    @Test
+    fun credentialKeysAreAlwaysMaskedEvenWithoutASecretValue() {
+        val raw =
+            jsonRecording(
+                JsonObject(mapOf("password" to JsonPrimitive(""), "cookie" to JsonPrimitive(""), "plain" to JsonPrimitive(""))),
+            )
+        val entry =
+            raw.entries.single().copy(
+                details =
+                    raw.entries
+                        .single()
+                        .details
+                        .copy(before = listOf(StateField("account.token", ""))),
+            )
+        val result = jsonCodec.decode(jsonCodec.prepareSharedRecording(raw.copy(entries = listOf(entry)))).entries.single()
+        assertEquals(
+            "[credential removed]",
+            result.snapshot
+                .getValue("password")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "[credential removed]",
+            result.snapshot
+                .getValue("cookie")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "[credential removed]",
+            result.details.before
+                .single()
+                .value,
+        )
+        assertEquals(
+            "",
+            result.snapshot
+                .getValue("plain")
+                .jsonPrimitive.content,
+        )
+    }
+
+    @Test
+    fun aSecretInAnObjectKeyOrInANonStringPrimitiveFailsClosed() {
+        assertFailsWith<IllegalArgumentException> {
+            jsonCodec.prepareSharedRecording(jsonRecording(JsonObject(mapOf("password" to JsonPrimitive("KEY-123"), "KEY-123" to JsonPrimitive("ordinary")))))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            jsonCodec.prepareSharedRecording(jsonRecording(JsonObject(mapOf("password" to JsonPrimitive("123456"), "ordinary" to JsonPrimitive(123456)))))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            jsonCodec.prepareSharedRecording(jsonRecording(JsonObject(mapOf("password" to buildJsonObject {}))))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            jsonCodec.prepareSharedRecording(jsonRecording(JsonObject(mapOf("password" to JsonPrimitive(123456)))))
+        }
+    }
+
+    @Test
+    fun sourceAndProjectionSecretsAreCollectedIndependently() {
+        val source = jsonRecording(JsonObject(mapOf("password" to JsonPrimitive("ORIGINAL-SYNTHETIC"))))
+        val filtered =
+            jsonCodec
+                .decode(
+                    jsonCodec.prepareSharedRecording(source) { captured, _ ->
+                        captured.copy(entries = captured.entries.map { it.copy(snapshot = JsonObject(mapOf("plain" to JsonPrimitive("ORIGINAL-SYNTHETIC"), "token" to JsonPrimitive("NEW-SYNTHETIC"), "copy" to JsonPrimitive("NEW-SYNTHETIC")))) })
+                    },
+                ).entries
+                .single()
+                .snapshot
+        assertEquals("[credential removed]", filtered.getValue("plain").jsonPrimitive.content)
+        assertEquals("[credential removed]", filtered.getValue("copy").jsonPrimitive.content)
+        assertEquals("[credential removed]", filtered.getValue("token").jsonPrimitive.content)
+    }
+
+    @Test
+    fun embeddedArraysObjectsQuotedSecretsAndAuthorizationCopiesAreFiltered() {
+        val values =
+            mapOf(
+                "array" to JsonPrimitive("[{\"password\":\"\"}]"),
+                "object" to JsonPrimitive("{\"token\":\"\"}"),
+                "quoted" to JsonPrimitive("\"ordinary\""),
+                "message" to JsonPrimitive("Bearer AUTH-COPY"),
+                "authorizationCopy" to JsonPrimitive("AUTH-COPY"),
+                "password" to JsonPrimitive("Bearer EMBEDDED-COPY"),
+                "embeddedCopy" to JsonPrimitive("EMBEDDED-COPY"),
+                "malformed" to JsonPrimitive("{not JSON"),
+                "arraySecret" to JsonPrimitive("[{\"X-API.KEY\":\"ARRAY-COPY\"}]"),
+                "arrayCopy" to JsonPrimitive("ARRAY-COPY"),
+                "objectSecret" to JsonPrimitive("{\"X-API.KEY\":\"OBJECT-COPY\"}"),
+                "objectCopy" to JsonPrimitive("OBJECT-COPY"),
+            )
+        val result =
+            jsonCodec
+                .decode(jsonCodec.prepareSharedRecording(jsonRecording(JsonObject(values))))
+                .entries
+                .single()
+                .snapshot
+        assertEquals("[{\"password\":\"[credential removed]\"}]", result.getValue("array").jsonPrimitive.content)
+        assertEquals("{\"token\":\"[credential removed]\"}", result.getValue("object").jsonPrimitive.content)
+        for (key in listOf("message", "authorizationCopy", "password", "embeddedCopy", "arrayCopy", "objectCopy")) {
+            assertEquals("[credential removed]", result.getValue(key).jsonPrimitive.content)
+        }
+        for (key in listOf("quoted", "malformed")) assertEquals(values[key], result[key])
+    }
+
+    @Test
+    fun embeddedJsonDepthLimitHonorsEscapesAndClosedSiblings() {
+        val safe = "[".repeat(64) + "0" + "]".repeat(64)
+        val deep = "[".repeat(65) + "0" + "]".repeat(65)
+        val siblings = List(70) { "[0]" }.joinToString(prefix = "[", postfix = "]")
+        val literal = JsonPrimitive("\"" + "[".repeat(70) + "\\").toString()
+        for (value in listOf(safe, siblings, literal, "ordinary text ${"[".repeat(65)}")) {
+            val snapshot = JsonObject(mapOf("plain" to JsonPrimitive(value)))
+            assertEquals(
+                snapshot,
+                jsonCodec
+                    .decode(jsonCodec.prepareSharedRecording(jsonRecording(snapshot)))
+                    .entries
+                    .single()
+                    .snapshot,
+            )
+        }
+        for (tooDeep in listOf(deep, "[\"text\",$deep]")) {
+            assertFailsWith<IllegalArgumentException> {
+                jsonCodec.prepareSharedRecording(jsonRecording(JsonObject(mapOf("plain" to JsonPrimitive(tooDeep)))))
+            }
+        }
+    }
+
+    @Test
+    fun credentialCardinalityLimitIncludesExactBoundaryAndIgnoresEmptyMarkers() {
+        fun fixture(count: Int): HistoryRecording<JsonObject> =
+            jsonRecording(
+                JsonObject(
+                    mapOf(
+                        "entries" to kotlinx.serialization.json.JsonArray((1..count).map { JsonObject(mapOf("password" to JsonPrimitive("CREDENTIAL-$it-UNIQUE"))) }),
+                        "empty" to JsonPrimitive(""),
+                        "token" to JsonPrimitive("[credential removed]"),
+                    ),
+                ),
+            )
+        val allowed = jsonCodec.prepareSharedRecording(fixture(512)).decodeToString()
+        assertFalse("CREDENTIAL-" in allowed)
+        assertFailsWith<IllegalArgumentException> { jsonCodec.prepareSharedRecording(fixture(513)) }
+    }
+
+    @Test
+    fun invalidDefinitionAndProjectedMachineAreRejectedButDefinitionlessArchiveIsSupported() {
+        val raw = source()
+        val duplicate = HistoryRecordingCodec(codec.schema, PhoneFrame.serializer(), definitions = listOf(profile, profile, search))
+        assertFailsWith<IllegalArgumentException> { duplicate.prepareSharedRecording(raw.copy(definitions = duplicate.definitions)) }
+        assertFailsWith<IllegalArgumentException> {
+            codec.prepareSharedRecording(raw) { recording, _ ->
+                recording.copy(entries = recording.entries.map { it.copy(machine = it.machine.copy(stableId = "unknown")) })
+            }
+        }
+        var projectionInvoked = false
+        val alien = raw.copy(entries = raw.entries.map { it.copy(machine = it.machine.copy(stableId = "unknown")) })
+        assertFailsWith<IllegalArgumentException> {
+            codec.prepareSharedRecording(alien) { _, _ ->
+                projectionInvoked = true
+                raw
+            }
+        }
+        assertFalse(projectionInvoked)
+        assertEquals(
+            "other",
+            jsonCodec
+                .decode(jsonCodec.prepareSharedRecording(jsonRecording(buildJsonObject {})))
+                .entries
+                .single()
+                .machine.stableId,
+        )
+    }
+
+    private val jsonCodec = HistoryRecordingCodec("privacy-json", JsonObject.serializer())
+
+    private fun jsonRecording(snapshot: JsonObject): HistoryRecording<JsonObject> =
+        HistoryRecording(
+            jsonCodec.schema,
+            listOf(HistoryRecord(1, HistoryMachine(1, "Example", "other"), 0, "1970-01-01T00:00:00Z", HistoryDetails("", "", "", emptyList(), emptyList()), snapshot)),
+            HistoryRecordingMetadata("Example", "1970-01-01T00:00:00Z"),
+        )
 
     private fun prepareFixture(
         source: HistoryRecording<PhoneFrame>,

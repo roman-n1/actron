@@ -167,6 +167,137 @@ class WeatherShareProjectionTest {
         }
 
     @Test
+    fun cityAliasesRespectAmbiguousNamesExactQueriesAndMoreThanTwentySixIdentities() {
+        val raw = faultyWeatherPrivacyRecording()
+        val template = raw.entries.first()
+        val cities = (1..28).map { City(if (it <= 2) "Twin City" else "City name $it", it.toDouble(), -it.toDouble()) }
+        val results = cities.map { CityOption(it) }
+        val states =
+            listOf(
+                CitySearchState.Idle("", 0),
+                CitySearchState.QueryChanged("Twin City", 2),
+                CitySearchState.Debouncing("  CITY NAME 3  ", 3),
+                CitySearchState.Loading("incomplete", 4),
+                CitySearchState.Success("Twin City", 2, results),
+                CitySearchState.Error("incomplete", 4, RequestFailure.Unavailable("private failure")),
+            )
+        val recording =
+            raw.copy(
+                entries =
+                    states.mapIndexed { index, state ->
+                        template.copy(
+                            id = index + 1L,
+                            snapshot = template.snapshot.copy(screen = WeatherDisplay.Search(state)),
+                            details =
+                                template.details.copy(before = listOf(StateField("revision", "not a revision"), StateField("notAllowed", "private")), after = listOf(StateField("revision", state.revision.toString()))),
+                        )
+                    },
+            )
+        val aliases = WeatherRecording.prepareShare(recording, WeatherShareLevel.CityAliases)
+        val frames = WeatherRecording.import(aliases.bytes()).entries.map { assertIs<WeatherDisplay.Search>(it.snapshot.screen).state }
+        assertEquals("", assertIs<CitySearchState.Idle>(frames[0]).query)
+        val ambiguous = assertIs<CitySearchState.QueryChanged>(frames[1])
+        assertEquals("Query 1", ambiguous.query)
+        val normalized = assertIs<CitySearchState.Debouncing>(frames[2])
+        val loading = assertIs<CitySearchState.Loading>(frames[3])
+        val success = assertIs<CitySearchState.Success>(frames[4])
+        assertEquals(ambiguous.query, success.query)
+        assertEquals(ambiguous.revision, success.revision)
+        assertEquals(normalized.query, success.results[2].city.name)
+        assertEquals("City A", success.results[2].city.name)
+        assertEquals("City B", success.results[0].city.name)
+        assertEquals("City C", success.results[1].city.name)
+        assertEquals("City AA", success.results[26].city.name)
+        assertEquals("City AB", success.results[27].city.name)
+        assertEquals(
+            28,
+            success.results
+                .map { it.city }
+                .distinct()
+                .size,
+        )
+        assertEquals(
+            0.0,
+            success.results
+                .first()
+                .city.latitude,
+        )
+        assertEquals(
+            2.0 / 1_000_000,
+            success.results
+                .first()
+                .city.longitude,
+        )
+        assertEquals(loading.query, assertIs<CitySearchState.Error>(frames[5]).query)
+        assertEquals(RequestFailure.Unavailable("Redacted"), assertIs<CitySearchState.Error>(frames[5]).cause)
+        assertFalse("Twin City" in aliases.text)
+        assertTrue(WeatherRecording.import(aliases.bytes()).entries.all { it.details.before.isEmpty() })
+    }
+
+    @Test
+    fun cityNamesArePreservedOnlyWhenChosenAndForecastsShareSyntheticIdentity() {
+        val raw = faultyWeatherPrivacyRecording()
+        val weather = raw.entries.last()
+        val state =
+            WeatherContext(
+                city = privateCityA,
+                current = RequestState.Success(WeatherReading(privateCityB, 42.125, 12.0, 3.0, 2, "private weather")),
+                hourly = RequestState.Success(HourlyForecast(privateCityA, listOf(ForecastHour("private hour", 11.0, 3.0, 8)))),
+            )
+        val recording = raw.copy(entries = listOf(weather.copy(id = 1, snapshot = weather.snapshot.copy(screen = WeatherDisplay.Weather(state))), weather.copy(id = 2, snapshot = weather.snapshot.copy(screen = WeatherDisplay.Weather(state.copy(current = RequestState.Loading, hourly = RequestState.Idle))))))
+        for (level in listOf(WeatherShareLevel.HiddenCities, WeatherShareLevel.CityAliases, WeatherShareLevel.RetainCityNames)) {
+            val prepared = WeatherRecording.prepareShare(recording, level)
+            assertEquals(level, prepared.level)
+            assertEquals("Weather-${level.name}.actron.json", prepared.fileName)
+            val result = WeatherRecording.import(prepared.bytes())
+            assertEquals("Weather (${level.name})", result.metadata.projectName)
+            val first =
+                assertIs<WeatherDisplay.Weather>(
+                    result.entries
+                        .first()
+                        .snapshot.screen,
+                ).state
+            val current = assertIs<RequestState.Success<WeatherReading>>(first.current).value
+            val hourly = assertIs<RequestState.Success<HourlyForecast>>(first.hourly).value
+            assertEquals(first.city, hourly.city)
+            assertFalse(first.city == current.city)
+            val expectedName =
+                when (level) {
+                    WeatherShareLevel.HiddenCities -> "Hidden city"
+                    WeatherShareLevel.CityAliases -> "City A"
+                    else -> PRIVATE_ALPHA
+                }
+            assertEquals(expectedName, first.city.name)
+            assertEquals(0.0, current.temperature)
+            assertTrue(hourly.hours.isEmpty())
+            assertFalse("private weather" in prepared.text)
+            assertFalse("private hour" in prepared.text)
+            assertFalse("42.125" in prepared.text)
+            val second =
+                assertIs<WeatherDisplay.Weather>(
+                    result.entries
+                        .last()
+                        .snapshot.screen,
+                ).state
+            assertEquals(RequestState.Loading, second.current)
+            assertEquals(RequestState.Idle, second.hourly)
+            assertTrue(result.entries.all { it.details.before.isEmpty() && it.details.after.isEmpty() })
+        }
+    }
+
+    @Test
+    fun revisionAliasesAreIndependentForEachMachineInstance() {
+        val raw = faultyWeatherPrivacyRecording()
+        val initial = raw.entries.first()
+        val duplicate = initial.copy(id = 2, machine = initial.machine.copy(id = initial.machine.id + 100))
+        val recording = raw.copy(entries = listOf(initial, duplicate, initial.copy(id = 3)))
+        val imported = WeatherRecording.import(WeatherRecording.prepareShare(recording, WeatherShareLevel.CityAliases).bytes())
+        val revisions = imported.entries.map { assertIs<WeatherDisplay.Search>(it.snapshot.screen).state.revision }
+        assertEquals(listOf(1L, 2L, 1L), revisions)
+        assertEquals(listOf(1L, 2L, 1L), imported.entries.map { it.machine.id })
+    }
+
+    @Test
     fun selectedDiagnosticProjectionPreservesTheStaleResultSymptom() {
         val history = recordingHistory()
         val source = WeatherRecording.snapshot(history)

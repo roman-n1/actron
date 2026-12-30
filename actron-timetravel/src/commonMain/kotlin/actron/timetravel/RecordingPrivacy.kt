@@ -13,21 +13,18 @@ import kotlinx.serialization.json.JsonPrimitive
 class RecordingIdentityNamespace<K : Any>
 
 class RecordingPrivacyContext internal constructor() {
-    private val namespaces = mutableMapOf<RecordingIdentityNamespace<*>, MutableMap<Any, Long>>()
-    private var active = true
+    private var namespaces: MutableMap<RecordingIdentityNamespace<*>, MutableMap<Any, Long>>? = mutableMapOf()
 
     fun <K : Any> index(
         namespace: RecordingIdentityNamespace<K>,
         identity: K,
     ): Long {
-        check(active) { "Export context is closed" }
-        val aliases = namespaces.getOrPut(namespace) { mutableMapOf() }
+        val aliases = checkNotNull(namespaces) { "Export context is closed" }.getOrPut(namespace) { mutableMapOf() }
         return aliases.getOrPut(identity) { aliases.size.toLong() + 1 }
     }
 
     internal fun close() {
-        namespaces.clear()
-        active = false
+        namespaces = null
     }
 }
 
@@ -159,7 +156,8 @@ private class RecordingCredentials {
     }
 
     private fun cleanText(text: String): String {
-        if (secrets.any { it in text } || authorization.containsMatchIn(text) || assignments.containsMatchIn(text)) return FILTERED_CREDENTIAL
+        // Both passes collect the non-empty capture from every supported authorization or assignment.
+        if (secrets.any { it in text }) return FILTERED_CREDENTIAL
         val embedded = embeddedJson(text)
         if (embedded is JsonObject || embedded is JsonArray) {
             val cleaned = clean(embedded)
@@ -179,13 +177,18 @@ private class RecordingCredentials {
             path is JsonPrimitive && path.isString && path.content.split('.', '[', ']', '/').any(::credentialKey)
         } ?: false
 
-    private fun embeddedJson(text: String): JsonElement {
+    private fun embeddedJson(text: String): JsonElement? {
         val candidate = text.trimStart()
-        if (candidate.startsWith("{") || candidate.startsWith("[") || candidate.startsWith("\"")) {
-            checkEmbeddedDepth(candidate)
-            return runCatching { Json.parseToJsonElement(candidate) }.getOrElse { JsonPrimitive(text) }
+        return when (candidate.firstOrNull()) {
+            '{', '[', '"' -> {
+                checkEmbeddedDepth(candidate)
+                runCatching { Json.parseToJsonElement(candidate) }.getOrNull()
+            }
+
+            else -> {
+                null
+            }
         }
-        return JsonPrimitive(text)
     }
 
     private fun checkEmbeddedDepth(text: String) {

@@ -28,6 +28,15 @@ tasks.register('pitestDiff', JavaExec) {
         '--threads', '2'
     )
     argumentProviders.add({
-        ['--mutableCodePaths', kotlinMain.get().destinationDirectory.get().asFile.absolutePath]
+        def result = ['--mutableCodePaths', kotlinMain.get().destinationDirectory.get().asFile.absolutePath]
+        // PIT's test minion is a separate JVM. Carry over the owning test task's
+        // input paths and locale rather than skipping tests that need them.
+        def testProperties = hostTests.get().systemProperties.findAll { key, value ->
+            key.startsWith('actron.') || key == 'user.language' || key == 'user.country'
+        }.collect { key, value -> "-D${key}=${value}" }
+        if (!testProperties.isEmpty()) {
+            result += ['--jvmArgs', testProperties.join(',')]
+        }
+        result
     } as org.gradle.process.CommandLineArgumentProvider)
 }
