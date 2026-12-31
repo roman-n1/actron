@@ -18,7 +18,7 @@
 
 - **同一份模型驅動執行與工具。** 型別化的狀態轉換就是資料，可用於 Store、狀態圖、診斷、覆蓋率與模型測試。支援簡單畫面、巢狀/平行狀態機及狀態機群組。
 - **可預測的非同步執行。** Store 依接收順序處理已接納的 Action；進入狀態時的工作與計時器有明確的擁有者，離開狀態時取消工作，拒絕過期的命令結果。
-- **除錯真實行為。** Inspector 顯示轉換前後狀態、命令因果關係與觀測缺漏；記錄、逐步查看、比較與重播不會重新執行真實 I/O。
+- **除錯真實行為。** Inspector 顯示轉換前後狀態、命令因果關係與觀測缺漏；記錄、逐步查看、比較與重播不會重新執行真實 I/O。選用的型別化記錄隱私規則支援去識別化與一致的身分別名，便於分享。
 - **測試行為，不只是程式碼行。** [型別化情境與模型測試](actron-test/statechart-testing.md)、[有限模型稽核](actron-test/finite-model-audit.md)與確定性重播提供可重現的反例；有限範圍的稽核不是任意應用程式的完整證明。
 - **保留應用程式架構。** Compose、Decompose、檢查點持久化、Android Navigation 3 與診斷轉接器皆為選用；一般發佈產物不包含開發者通訊通道。
 - **與 AI 代理協作。** [MCP Inspector](tooling/actron-mcp/README.md)、[不需 MCP SDK 的 CLI](tooling/actron-mcp/README.md#inspect-the-closed-display-without-mcp)、[代理 Skills](skills/README.md)與 [Actron Split](tooling/intellij-plugin/README.md)讓工具使用同一份模型。

@@ -18,7 +18,7 @@ UI は `dispatch` でアクションを送り、`snapshot.context` を読み取�
 
 - **一つのモデルを実行とツールに。** 型付き遷移をデータとして扱い、同じ定義から Store、状態図、診断、カバレッジ、モデルベーステストを実行します。単純な画面から階層・並行ステートマシンやグループまで対応します。
 - **予測可能な非同期処理。** Store は受理したアクションを順に処理します。処理やタイマーの所有者を明確にし、状態や所有者の終了時にキャンセルして古いコマンド結果を拒否します。
-- **実際に起きたことを調べる。** Inspector で遷移前後の状態、コマンドの因果関係、観測の欠落を確認できます。記録、ステップ実行、比較、リプレイ時に実際の I/O を再実行しません。
+- **実際に起きたことを調べる。** Inspector で遷移前後の状態、コマンドの因果関係、観測の欠落を確認できます。記録、ステップ実行、比較、リプレイ時に実際の I/O を再実行しません。任意の型付き記録プライバシールールで、共有時のマスキングや一貫した識別子の別名を利用できます。
 - **コード行ではなく振る舞いをテスト。** [型付きシナリオとモデルベーステスト](actron-test/statechart-testing.md)、[有限モデル監査](actron-test/finite-model-audit.md)、決定的リプレイで再現可能な反例を得られます。有限範囲の監査は任意のアプリの完全な証明ではありません。
 - **アプリの設計を維持。** Compose、Decompose、チェックポイント永続化、Android Navigation 3、診断アダプターは任意です。通常のリリース成果物に開発者用通信経路は含まれません。
 - **AI エージェントと連携。** [MCP Inspector](tooling/actron-mcp/README.md)、[MCP SDK 不要の CLI](tooling/actron-mcp/README.md#inspect-the-closed-display-without-mcp)、[エージェント向け Skills](skills/README.md)、[Actron Split](tooling/intellij-plugin/README.md) が同じモデルを活用します。

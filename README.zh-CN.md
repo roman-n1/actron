@@ -18,7 +18,7 @@
 
 - **同一份模型驱动运行和工具。** 类型化的状态转换就是数据，可用于 Store、状态图、诊断、覆盖率和基于模型的测试。支持简单界面、嵌套/并行状态机及状态机组。
 - **可预测的异步执行。** Store 按接收顺序处理已接纳的 Action；进入状态时启动的任务和定时器都有明确的所有者，离开状态时取消任务，拒绝过期的命令结果。
-- **调试真实行为。** Inspector 显示转换前后的状态、命令因果关系与观测缺失；记录、逐步查看、比较和回放时不会重新执行真实 I/O。
+- **调试真实行为。** Inspector 显示转换前后的状态、命令因果关系与观测缺失；记录、逐步查看、比较和回放时不会重新执行真实 I/O。可选的类型化记录隐私规则支持脱敏和一致的身份别名，便于共享。
 - **测试行为，而不只是代码行。** [类型化场景和模型测试](actron-test/statechart-testing.md)、[有限模型审计](actron-test/finite-model-audit.md)及确定性回放提供可复现的反例；有限范围的审计不等于任意应用的完整证明。
 - **保留应用架构。** Compose、Decompose、检查点持久化、Android Navigation 3 和诊断适配器均可选；普通发布产物不包含开发者通信通道。
 - **与 AI 智能体协作。** [MCP Inspector](tooling/actron-mcp/README.md)、[无需 MCP SDK 的 CLI](tooling/actron-mcp/README.md#inspect-the-closed-display-without-mcp)、[智能体 Skills](skills/README.md)和 [Actron Split](tooling/intellij-plugin/README.md)让工具使用同一份模型。
