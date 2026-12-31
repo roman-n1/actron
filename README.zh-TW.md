@@ -14,6 +14,35 @@
 
 [本來只想改一下 Kotlin 的 MVI Reducer，怎麼連時光機都做出來了？](https://ithelp.ithome.com.tw/articles/10425930) 這篇 iT 邦幫忙的文章以 Weather 的城市搜尋為例，示範如何略過過期的搜尋結果，以及如何在不重新發送請求的情況下回放畫面狀態。
 
+## Actron 的主要能力
+
+- **同一份模型驅動執行與工具。** 型別化的狀態轉換就是資料，可用於 Store、狀態圖、診斷、覆蓋率與模型測試。支援簡單畫面、巢狀/平行狀態機及狀態機群組。
+- **可預測的非同步執行。** Store 依接收順序處理已接納的 Action；進入狀態時的工作與計時器有明確的擁有者，離開狀態時取消工作，拒絕過期的命令結果。
+- **除錯真實行為。** Inspector 顯示轉換前後狀態、命令因果關係與觀測缺漏；記錄、逐步查看、比較與重播不會重新執行真實 I/O。
+- **測試行為，不只是程式碼行。** [型別化情境與模型測試](actron-test/statechart-testing.md)、[有限模型稽核](actron-test/finite-model-audit.md)與確定性重播提供可重現的反例；有限範圍的稽核不是任意應用程式的完整證明。
+- **保留應用程式架構。** Compose、Decompose、檢查點持久化、Android Navigation 3 與診斷轉接器皆為選用；一般發佈產物不包含開發者通訊通道。
+- **與 AI 代理協作。** [MCP Inspector](tooling/actron-mcp/README.md)、[不需 MCP SDK 的 CLI](tooling/actron-mcp/README.md#inspect-the-closed-display-without-mcp)、[代理 Skills](skills/README.md)與 [Actron Split](tooling/intellij-plugin/README.md)讓工具使用同一份模型。
+
+## 支援的作業系統與驗證範圍
+
+執行階段不依賴 UI 框架。下表區分常規發佈目標/儲存庫驗證與實驗性驗證；詳細模組及版本請參閱[平台支援表](doc/guides/platform-support.md)。
+
+| 系統 / 目標 | 驗證範圍 |
+|---|---|
+| Android | JVM、Compose，真實模擬器的生命週期與程序復原 |
+| iOS | Native 編譯與模擬器執行，不代表實體裝置驗證 |
+| macOS、Windows、Linux | JVM Desktop；Native macOS Arm64、Windows x64、Linux x64/Arm64（Arm64 消費者僅編譯） |
+| 瀏覽器 | Kotlin/JS、Wasm JS；Chromium、Safari 及行動 Safari 模擬器與 JS fallback |
+| WASI、tvOS、watchOS | 無介面目標；WASI 在 Node 執行，TV/watch 消費者編譯檢查 |
+| Aurora OS | 實驗性：ARM64 Compose 模擬器通過；x64 核心執行，Qt/Silica UI 未確認 |
+| OpenHarmony / HarmonyOS NEXT | 實驗性：OpenHarmony ARM64 Compose、ArkUI 已執行；Huawei NEXT HAP 已建置，未確認裝置執行 |
+| KasperskyOS | 實驗性：ARM64 客體透過 Kotlin/JS + QuickJS/C 橋接；Raspberry Pi UI 安裝套件已建置，未在板子上執行 |
+| ALT Linux / openEuler | 實驗性：Linux x64 Native 核心在客體系統執行，UI 未確認 |
+| Astra Linux SE 1.8.7 | 實驗性：官方 UBI x64 使用者空間、共用宿主核心中 Native 核心通過，無桌面或獨立核心驗證 |
+| RED OS / ROSA Linux | 尚未驗證 |
+
+實驗性結果不代表獨立發佈了作業系統專用產物，也不保證所有 UI 框架。詳見[實驗平台證據](doc/guides/platform-support.md#experimental-operating-system-evidence)。
+
 ## 面向 AI 程式開發代理的 MCP Inspector
 
 **檢查狀態機行為，找出第一個差異，並從記錄中重現錯誤。**
@@ -25,7 +54,18 @@
 
 從原始碼檢出後執行 `./gradlew :weather:debugTools:runOfflineWeatherInspector`，選擇 **Start QA typed recording**，用合成資料執行搜尋，預覽所選記錄並確認儲存到本機。[開發者重播指南](verification/developer-replay/README.md) 說明如何指定該檔案和註冊應用程式自己的狀態機；也可參閱 [MCP 伺服器設定和工具](tooling/actron-mcp/README.md)。
 
-這是僅限原始碼檢出、明確選擇啟用的開發工具，不是已發佈的執行階段相依套件。去識別化的唯讀歷史不能直接執行重播，原始型別化記錄應當作應用程式資料保護。不提供遠端操作或自動傳送能力。
+這是僅限原始碼檢出、明確選擇啟用的開發工具，不是已發佈的執行階段相依套件。常規 MCP 版本為唯讀；去識別化的顯示記錄不能直接重播，原始型別化記錄應作為應用程式資料保護。
+
+不需 MCP 用戶端或 SDK，即可匯出並透過 CLI 查看已關閉的範例記錄：
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+產生記錄需要一般 Gradle 工具鏈；讀取只需 Python 標準函式庫。結果顯示 Loading → Success 與明確的觀測缺漏。已關閉的顯示記錄僅供閱讀，不可執行型別化重播或產生迴歸測試原始碼；型別化重播需要獨立的可信應用程式宿主。[CLI / MCP 工具](tooling/actron-mcp/README.md)。
+
+獨立的[受保護操作驗證](verification/inspector-action-transport-fixture/README.md)在隔離的除錯 JVM 執行階段驗證另行授權的型別化操作與精確回執。這不是已發佈的應用程式控制 API，不在 BOM 中，一般 release 二進位檔不含該通訊或控制程式碼。
 
 ## 安裝
 
@@ -34,15 +74,47 @@
 ```kotlin
 // Kotlin Multiplatform build.gradle.kts in your application
 val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
+val actronBom = "io.github.roman-n1:actron-bom:$actronVersion"
 
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("io.github.roman-n1:actron-bom:$actronVersion"))
+            implementation(project.dependencies.platform(actronBom))
             implementation("io.github.roman-n1:actron-statechart")
-            // Optional: implementation("io.github.roman-n1:actron-decompose")
+            // Optional production integrations:
+            // implementation("io.github.roman-n1:actron-compose")
+            // implementation("io.github.roman-n1:actron-decompose")
+            // implementation("io.github.roman-n1:actron-persistence")
+        }
+        commonTest.dependencies {
+            implementation(project.dependencies.platform(actronBom))
+            implementation("io.github.roman-n1:actron-test")
         }
     }
+}
+```
+
+### Android App 的 release 與 debug 設定
+
+以下組態放在 Android App 模組（不是共享 KMP 程式庫模組）；Inspector 僅在 debug 中啟用。
+
+```kotlin
+// Android application build.gradle.kts
+val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
+val actronBom = "io.github.roman-n1:actron-bom:$actronVersion"
+
+dependencies {
+    implementation(platform(actronBom))
+    implementation("io.github.roman-n1:actron-statechart")
+    implementation("io.github.roman-n1:actron-compose") // if using Compose
+    // implementation("io.github.roman-n1:actron-decompose") // optional
+    // implementation("io.github.roman-n1:actron-persistence") // optional
+
+    debugImplementation(platform(actronBom))
+    debugImplementation("io.github.roman-n1:actron-timetravel-compose")
+
+    testImplementation(platform(actronBom))
+    testImplementation("io.github.roman-n1:actron-test")
 }
 ```
 
@@ -58,13 +130,35 @@ Android 發佈版只在 `implementation` 中加入需要的執行階段模組；
 import actron.core.Action
 import actron.statechart.machine.*
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 
 data class CounterState(val count: Int = 0)
 sealed interface CounterAction : Action {
     data object Increment : CounterAction
     data object Decrement : CounterAction
 }
+
+fun counterStore(scope: CoroutineScope) =
+    MachineStore<CounterState, CounterAction, Nothing>(
+        id = DefinitionId("counter"),
+        version = DefinitionVersion("1"),
+        initial = CounterState(),
+        scope = scope,
+    ) {
+        state<CounterState> {
+            on<CounterAction.Increment> {
+                target { state.copy(count = state.count + 1) }
+            }
+            on<CounterAction.Decrement> {
+                target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+            }
+        }
+    }
+```
+
+一般畫面可直接透過 `MachineStore { ... }` 宣告。需要重用定義、獨立測試純決策或錄製時，使用相同規則的 `screenMachine`，並以 `MachineStore(machine = counterMachine, context = CounterState(), scope = scope)` 建立 Store。
+
+```kotlin
+import actron.statechart.machine.*
 
 val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
     id = DefinitionId("counter"),
@@ -80,13 +174,6 @@ val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
         }
     }
 }
-
-fun counterStore(scope: CoroutineScope) = MachineStore(
-    machine = counterMachine,
-    context = CounterState(),
-    scope = scope,
-    coroutineContext = Dispatchers.Default,
-)
 ```
 
 在所有者的生命週期內只建立一次 Store。`store.dispatch(CounterAction.Increment)` 將操作加入佇列，若設定為延遲啟動，這時才會啟動 Store。呼叫結束時，狀態可能還沒更新。訂閱 `store.state` 讀取快照，銷毀時關閉 Store。`Nothing` 表示沒有一次性事件。
@@ -234,6 +321,7 @@ val incremented = counterMachine.decide(
 
 | 模組 | 用途 |
 |---|---|
+| [actron-bom](build-logic/README.md#version-alignment-bom) | 僅版本約束，不自動引入執行階段或除錯模組 |
 | [actron-decompose](actron-decompose/README.md) | 元件生命週期和工作階段恢復 |
 | [actron-compose](actron-compose/README.md) | Compose 狀態、事件和待處理效果 |
 | [actron-test](actron-test/README.md) | 測試工具與軌跡匯出，僅供測試使用 |
