@@ -10,7 +10,8 @@ import os
 import stat
 import threading
 
-from server import MAX_BYTES, MAX_ORDINAL, Recording, bounded_int, object_with, require, unique_fields
+from display_source import Recording
+from receipt_validation import MAX_BYTES, MAX_ORDINAL, bounded_int, object_with, require, unique_fields
 
 FORMAT = "actron.metadata-group-fixture/1"
 VOCABULARY = "actron.metadata-vocabulary-fixture/1"

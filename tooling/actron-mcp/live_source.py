@@ -14,7 +14,8 @@ import threading
 import time
 from uuid import UUID
 
-from server import MAX_BYTES, MAX_ORDINAL, Recording, bounded_int, object_with, require, unique_fields
+from display_source import Recording
+from receipt_validation import MAX_BYTES, MAX_ORDINAL, bounded_int, object_with, require, unique_fields
 
 MODE = "live_synthetic"
 FORMAT = "actron.weather.mcp-live/1"

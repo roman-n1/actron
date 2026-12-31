@@ -4,7 +4,7 @@ import ssl
 import struct
 
 from metadata_group_source import GroupSnapshot
-from server import MAX_BYTES, require
+from receipt_validation import MAX_BYTES, require
 
 VERSION = 3
 NEXT = b"\x01"

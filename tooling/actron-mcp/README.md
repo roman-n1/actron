@@ -75,6 +75,26 @@ attachment's bounded observation queue, **not** by the Store. A gap means unseen
 observations, not missing or erroneous machine transitions. The reader cannot
 recover omitted frames or infer unobserved guards, commands or causes.
 
+### Inspect the closed display without MCP
+
+Select the same locally owned `receipt.json`; the offline CLI does not need the
+MCP SDK, network, JVM host or a listener. From the checkout root:
+
+```sh
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json list
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json state
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 1
+```
+
+Both adapters use the same SDK-free `Recording` / `OfflineReader` validation and
+projection, with the same exact decimal cursors, page gaps and last observed state.
+The CLI emits a single JSON result (exit 0 on a valid read, 2 on rejection).
+`not_observed` is a valid read; it is not an inferred state. Replay, regression
+source and host execution remain unavailable for this display-only receipt.
+The real Kotlin-export verifier compares each CLI result with an official MCP
+SDK call, including pagination and denied replay. This is checkout-only synthetic
+format 1, not a generic app importer or a live CLI attachment.
+
 Next step: use the same read-side tools on an actual protected live Inspector
 session, with explicit fresh local authorization, immutable instance identities,
 read-only projection and revocation as the session closes. Do not bypass
