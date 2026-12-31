@@ -534,6 +534,24 @@ is part of the Android SDK command-line tools; use its full SDK path if it is no
 A runtime flag or minifier alone is not evidence. See [physical release isolation](doc/guides/release-boundary.md)
 for the verified binary and dependency checks and the separate Android witness.
 
+### Checkout-only typed agent actions (JVM synthetic witness)
+
+Controlled agent actions are a separate checkout-only debug-runtime witness, **not an Actron
+Maven coordinate, not in the BOM, and not a production or Android/iOS API**. The ordinary
+release and Compose Inspector dependency examples above remain unchanged. Version 3 MCP
+stays read-only; the separate local JVM version-4 fixture uses the same protected TLS
+endpoint, a finite typed allow-list and a fresh, separate owner write decision. See the
+[controlled action integration recipe](verification/inspector-action-transport-fixture/README.md)
+and [physical release boundary](doc/guides/release-boundary.md). Run the independent witness
+with an existing MCP SDK Python environment:
+
+```sh
+scripts/verify_checkout_protected_actions.sh /path/to/actron-mcp-venv/bin/python
+```
+
+A neutral denial or `unknown_delivery` is not proof of rejected admission; do not retry an
+action blindly. There is no cross-device or arbitrary production-app integration claim.
+
 ### Local checkout
 
 To use the Actron source checkout, add `includeBuild("../actron")` to your

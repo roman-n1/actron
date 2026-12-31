@@ -214,6 +214,31 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
+      - name: Verify the checkout-only protected typed action fixture
+        if: matrix.target == 'jvmTest'
+        shell: bash
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Run the actual isolated JVM/official SDK witness on every mandatory JVM check.
+          # Re-run named mutation controls when the checkout fixture or its pinned inputs change.
+          extra=(--ci-prewarm)
+          p2_inputs=(
+            verification/inspector-action-transport-fixture
+            scripts/verify_checkout_protected_actions.sh
+            actron-statechart/src/commonMain
+            actron-statechart/src/jvmAndroidMain
+            verification/inspector-read-session/src
+            tooling/actron-mcp
+            gradle/libs.versions.toml
+            gradle.properties
+            build-logic/nullability-policy
+            verification/nullability-guard/src
+          )
+          if [[ -z "$DIFF_BASE" ]] || ! git diff --quiet "$DIFF_BASE" HEAD -- "${p2_inputs[@]}"; then
+            extra+=(--mutations)
+          fi
+          scripts/verify_checkout_protected_actions.sh "$RUNNER_TEMP/actron-mcp/bin/python" "${extra[@]}"
       - name: Gate PIT mutations on changed JVM lines
         if: matrix.target == 'jvmTest'
         env:

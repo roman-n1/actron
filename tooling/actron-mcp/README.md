@@ -564,3 +564,29 @@ Gradle source was restored, release rebuilt and the gate passed again. All 116
 uncompressed archive entries (including manifest and DEX) matched the release
 APK exercised on the emulator; the outer signed APK SHA differed. This is a
 named source-scope mutation, not whole-library PIT coverage.
+
+## Separately consented checkout-only typed action witness (JVM loopback)
+
+The default server above and existing v3 protected session remain read-only. The
+[isolated v4 debug fixture](../../verification/inspector-action-transport-fixture/README.md)
+reuses the same selected mutual TLS endpoint, structural vocabulary and owner read grant,
+then requires an independent local owner write decision. Agents cannot select the owner
+identity, grant writes, change history or send arbitrary payloads. The SDK adapter exposes
+only the synthetic finite typed actions and exact owner-selected instance/generation/sequence.
+It is not a published module, additional listener, generic app connector or cross-device
+transport.
+
+Run from the root using the existing MCP SDK environment (JDK 21, dependencies cached):
+
+```sh
+scripts/verify_checkout_protected_actions.sh /path/to/actron-mcp-venv/bin/python
+```
+
+The independent owner and real official SDK exercise bounded admission, exact committed,
+ignored, failed and abrupt pre-handoff discard receipts, selected instance and generation,
+owner revoke during real blocked decoding/clock or after acceptance, explicit SDK cancel
+notification and TCP EOF, bounded input, read-publication race and owner teardown. Check the
+fixture's local integration recipe before adapting any explicitly owner-selected application
+composition root. `accepted` is admission only. A neutral `denied` or `unknown_delivery`
+does not establish rejection or permit retry. The ordinary Maven/BOM and v3 reader setup
+are unchanged.

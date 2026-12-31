@@ -67,7 +67,7 @@ missing commits or claim a complete causal trace. For the same closed synthetic 
 MCP. It cannot replay, generate source or attach live. In the separate developer live synthetic task,
 only the Kotlin owner can authorize the protected Inspector attachment. Pending/revoked readers
 expose no machine. Distinguish the known through ordinal from the actual drained watermark and
-carry the full instance identity and decimal cursor unchanged. No MCP tool can drive consent,
+carry the full instance identity and decimal cursor unchanged. The v3 read-only MCP tools cannot drive consent,
 application actions or reconnect after closure.
 The typed host attachment consumes only an already-approved Inspector read
 capability and exact definition vocabulary; do not make a new MCP listener or
@@ -94,6 +94,28 @@ For the same closed receipt, use
 A `not_retained` response is a read of missing evidence, not proof of no input
 or permission to replay. Follow the
 [causal fixture guide](../../tooling/actron-mcp/README.md#causal-decision-diagnosis-closed-cpu-only-synthetic-witness).
+
+## Separately controlled typed action witness
+
+Only when the user explicitly selects the checkout-only [local JVM v4 witness](../../verification/inspector-action-transport-fixture/README.md),
+use its separate finite action capability. The original v3 read-only server is still the default;
+read consent is not write consent. The local owner selects the exact instance, generation and
+typed allow-list; never grant or extend access on their behalf. Do not assign arbitrary action
+payloads, invent IDs or use another listener. Do not suggest adding this fixture to BOM,
+ordinary runtime, `commonMain`, an Android-KMP library's `androidMain` or release artifacts.
+It is an unpublished synthetic JVM/loopback witness, not arbitrary app or mobile control.
+
+Check owner-granted capability and the exact instance/generation/sequence before offering the
+selected finite action. `accepted` means queued, not decided; query the exact immutable
+terminal receipt only while that same grant is active. Distinguish committed, ignored, failed,
+pre-handoff discarded, full, closed and unknown. A neutral `denied` or `unknown_delivery`
+means no trusted authorized disclosure, **not** rejection or permission to retry; never retry
+automatically. Revocation after admission cannot undo an actual commit or recall bytes already
+selected/sent, and the owner may retain a receipt that the peer cannot see. Close/revoke the
+action session before registry/Store teardown. Run the exact local fixture, not a production
+app, to establish evidence:
+
+`scripts/verify_checkout_protected_actions.sh /path/to/actron-mcp-venv/bin/python`
 
 ## Tester-to-agent typed replay via MCP
 

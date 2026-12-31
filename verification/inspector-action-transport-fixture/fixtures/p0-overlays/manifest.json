@@ -1,0 +1,69 @@
+{
+  "InspectorMetadataAttachment.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/InspectorMetadataAttachment.kt",
+    "original": "276de7aedee8ad5a25f6612a6806f12ddb39c537f70c461adf7d6e9aae36c694",
+    "overlay": "fixtures/p0-overlays/InspectorMetadataAttachment.kt",
+    "replacement": "44ee1738cbcceecfe7123a197f672246b69216a0ce112f5204fd58a94ef08fd1",
+    "source": "verification/inspector-read-session/src/metadataJvmTest/kotlin/actron/developer/inspector/InspectorMetadataAttachment.kt"
+  },
+  "MetadataGroupReadSession.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/MetadataGroupReadSession.kt",
+    "original": "db0c1d940ce19e6ef5fe00ff0bf2f667d11b3e054c34a33adfc18804e693f81c",
+    "overlay": "fixtures/p0-overlays/MetadataGroupReadSession.kt",
+    "replacement": "21a1008d685c6d2a625e1505e46872feb2291dfe1b59b61e1f868685704db170",
+    "source": "verification/inspector-read-session/src/metadataJvmTest/kotlin/actron/developer/inspector/MetadataGroupReadSession.kt"
+  },
+  "MetadataGroupWire.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/MetadataGroupWire.kt",
+    "original": "7cfb927dc4d112c0e7361e2b7bbd1084b97a1b79f9081f1f7976b53beb8feae0",
+    "source": "verification/inspector-read-session/src/metadataJvmTest/kotlin/actron/developer/inspector/MetadataGroupWire.kt"
+  },
+  "OwnerApprovedMetadataGroup.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/OwnerApprovedMetadataGroup.kt",
+    "original": "3dc1a486c287c67ac4607f15c2b1c4185e79d7a790100210181709550ed35252",
+    "overlay": "fixtures/p0-overlays/OwnerApprovedMetadataGroup.kt",
+    "replacement": "7a305b276fa4220e55dfc3ce6cf2483c198dab2d379c24807edaf1d87ee0ac27",
+    "source": "verification/inspector-read-session/src/metadataJvmTest/kotlin/actron/developer/inspector/OwnerApprovedMetadataGroup.kt"
+  },
+  "ProtectedConsumerSession.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/ProtectedConsumerSession.kt",
+    "original": "1d4fe099a8d312ade8616f253c588ed2a1af4c740799f43b2bf765a33833491d",
+    "overlay": "fixtures/p0-overlays/ProtectedConsumerSession.kt",
+    "replacement": "46115daf3eaebb629ca0279dd6e8a0b37e7f401ef3a91231c3072291a1677a16",
+    "source": "verification/inspector-read-session/src/consumerJvmTest/kotlin/actron/developer/inspector/ProtectedConsumerSession.kt"
+  },
+  "ProtectedMetadataGroupReadStream.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/ProtectedMetadataGroupReadStream.kt",
+    "original": "d97fe70070fccfbdae11c74baaf99e344146bcb9e7b2578995450a00efae2863",
+    "overlay": "fixtures/p0-overlays/ProtectedMetadataGroupReadStream.kt",
+    "replacement": "b7611c525c59fb8a790bd6963b97efa6831e631e5d566c2ef0ba56a88240ec1e",
+    "source": "verification/inspector-read-session/src/metadataJvmTest/kotlin/actron/developer/inspector/ProtectedMetadataGroupReadStream.kt"
+  },
+  "ProtectedReadStream.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/session/ProtectedReadStream.kt",
+    "original": "58b18da2e6363a5731c976c30c746255a4f50ad3d0a687f0aaa08bb98efac921",
+    "overlay": "fixtures/p0-overlays/ProtectedReadStream.kt",
+    "replacement": "ab425f6c593a7ee91c3cdd23e2fb03456285e2af3f74d3641a87ef78dbc90667",
+    "source": "verification/inspector-read-session/src/streamJvmTest/kotlin/actron/developer/session/ProtectedReadStream.kt"
+  },
+  "ReadOnlyMessageSession.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/session/ReadOnlyMessageSession.kt",
+    "original": "6ed75af5c8a306a8976af23dbaf59e36da4c04477bf173276ef938e69918ae0f",
+    "source": "verification/inspector-read-session/src/commonTest/kotlin/actron/developer/session/ReadOnlyMessageSession.kt"
+  },
+  "ReadSessionControl.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/session/ReadSessionControl.kt",
+    "original": "e1d5ce9d81e42ccbd2596c00d327c95c6111c74a13532de9836ee92d844e39bf",
+    "source": "verification/inspector-read-session/src/commonTest/kotlin/actron/developer/session/ReadSessionControl.kt"
+  },
+  "SelectedReadIdentity.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/SelectedReadIdentity.kt",
+    "original": "3fcccfd13be35057bb9ad2275983d87bbdae9e3092042fe626b1a73d55adaa98",
+    "source": "verification/inspector-read-session/src/consumerJvmTest/kotlin/actron/developer/inspector/SelectedReadIdentity.kt"
+  },
+  "StructuralInspectorRegistry.kt": {
+    "destination": "fixture-runtime/src/jvmMain/kotlin/actron/developer/inspector/StructuralInspectorRegistry.kt",
+    "original": "bad35a278c21f62ef67767a4ef79c7a49bc62e78791a6b031ecfdc4a20d729e1",
+    "source": "verification/inspector-read-session/src/metadataJvmTest/kotlin/actron/developer/inspector/StructuralInspectorRegistry.kt"
+  }
+}

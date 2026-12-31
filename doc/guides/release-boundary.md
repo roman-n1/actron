@@ -62,6 +62,33 @@ Use the [installation examples with BOM and release/debug/test scopes](../../REA
 [application-owned practices](../../actron-timetravel/README.md) and [capability map](capabilities.md)
 to choose debug-only integrations.
 
+## Checkout-only controlled agent action boundary
+
+The [protected action fixture](../../verification/inspector-action-transport-fixture/README.md)
+is an isolated, unpublished JVM build that composes exact pinned ordinary source with five
+explicit debug-only runtime overlays and selected P0 source copies. It is not included in
+root Gradle settings, Maven metadata or the BOM. Its local runtime **replaces**, never stacks
+on top of, an ordinary runtime in the disposable debug host; the normal artifact is built and
+loaded independently. Never copy these overlays or their generated output into ordinary
+`commonMain`, an Android-KMP library's `androidMain`, a release application or Maven staging.
+The fixture is not a new debug Maven dependency.
+
+The normal release classes and source archive are verified against static pristine seam
+identities; real same-name class substitutions and real protected transport classes,
+including disguised archive paths, are rejected. The independent ordinary consumer confirms
+its actual runtime code source, excludes developer classes and rejects a duplicate runtime
+before dispatch. The existing release publication gate is unchanged and remains mandatory
+on the exact stable candidate. These JVM controls do not establish device runtime or arbitrary
+downstream app isolation.
+
+A read grant is never a write grant. The v4 local fixture requires a separate owner decision
+for a specific typed action generation and instance. Revocation before reservation means no
+admission; after reservation an actual commit may occur, with the receipt kept owner-only.
+A neutral denial or `unknown_delivery` is not an admission rejection or safe retry.
+The owner closes/revokes the action session before registry/Store teardown. A separately
+retired capture is recognized on the next bounded read poll, not instantly without polling.
+No runtime flag or R8-only hiding is a security boundary.
+
 ## Verification evidence (unsigned local beta.4 staging, not an uploaded release)
 
 The complete unsigned local Maven staging for `1.0.0-beta.4` built on the Mac and passed 16 consumer
