@@ -34,8 +34,15 @@ tasks.register('pitestDiff', JavaExec) {
         def testProperties = hostTests.get().systemProperties.findAll { key, value ->
             key.startsWith('actron.') || key == 'user.language' || key == 'user.country'
         }.collect { key, value -> "-D${key}=${value}" }
-        if (!testProperties.isEmpty()) {
-            result += ['--jvmArgs', testProperties.join(',')]
+        // The JVM test task also owns explicit platform flags (for example the macOS
+        // gesture API export). The PIT minion must have the same test JVM arguments.
+        // Gradle stores immutable locale properties separately from systemProperties.
+        def testLocale = hostTests.get().allJvmArgs.findAll {
+            it.startsWith("-Duser.language=") || it.startsWith("-Duser.country=")
+        }
+        def testJvmArgs = (hostTests.get().jvmArgs + testProperties + testLocale).unique()
+        if (!testJvmArgs.isEmpty()) {
+            result += ['--jvmArgs', testJvmArgs.join(',')]
         }
         result
     } as org.gradle.process.CommandLineArgumentProvider)
