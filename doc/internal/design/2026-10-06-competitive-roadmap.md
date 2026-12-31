@@ -222,6 +222,13 @@ The [optional host guidance](../../guides/machine-mvi.md#optional-navigation-and
 records ownership boundaries and the evidence required before adopting an integration.
 No external dependency, new writable state, runtime API or release target is added.
 
+### P2 checkout-only controlled-action evidence
+
+See [controlled-action verification and scope](2026-12-30-controlled-agent-actions.md).
+This is an isolated local JVM synthetic witness and not a new published integration or
+mobile/cross-device claim. Existing P1 and P3 ownership and offline replay scopes remain
+independent.
+
 ### Non-goals and invariant boundaries
 
 - No parallel state runtime, general-purpose Clean Architecture framework, mandatory

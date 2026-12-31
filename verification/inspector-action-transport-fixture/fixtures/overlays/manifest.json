@@ -1,0 +1,22 @@
+{
+  "MachineStore.kt": {
+    "original": "f38f59bced225b5037d835d1fe28e06ea97e3b43daa34fb73e54386546559f36",
+    "replacement": "c3bbc646092e33a1728850754257d741f7e96e8254cf787bc11609a689f2cf5c"
+  },
+  "MachineStoreDecisions.kt": {
+    "original": "36780ae43ff42d2c050505525e003e3db2395815a7cb2fa569b79978c475d59d",
+    "replacement": "273d16553e148fdc44c47afbfb848cc011be0ee5a176680eb47307947e2384de"
+  },
+  "MachineStoreQueue.kt": {
+    "original": "a1779f13e653c945c5b364e27176b8adb7fa04e5c1482fafe7f7ebf708d45600",
+    "replacement": "dac3262a90302c991fd7aed844a52e37a260fb4504f182b11a0faa2f0a0c5072"
+  },
+  "MachineStoreSubmission.kt": {
+    "original": "41308f06cd397da9d3fe268feb892fab639310c3ca2c7aedf151d98992d69d79",
+    "replacement": "2729bb81cf062e6e1cad3dde527a7c9dbdf914cbcd3d07cff8049876c4679327"
+  },
+  "MachineStoreWork.kt": {
+    "original": "0fc1d559c3644c89926b1aaeb19544b5eb160c2fcc2365e92300c7873cdb72da",
+    "replacement": "c15cb74416d0d25147ee3525de551d67c0bcc6a09e9f4e19ef242d1236f7cd0f"
+  }
+}

@@ -1,0 +1,4 @@
+package actron.developer.action
+
+// No explicit nullable syntax: only the actual resolved compiler policy catches this.
+fun inferredNullableNegative() = mapOf("one" to "two")["absent"]
