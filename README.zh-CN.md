@@ -4,26 +4,113 @@
 
 ![Actron](doc/assets/actron-chaos-to-order.png)
 
+**面向 Kotlin Multiplatform 的 MVI 库：使用类型化状态机。**
+
 [![Maven Central version](https://img.shields.io/maven-central/v/io.github.roman-n1/actron-statechart)](https://central.sonatype.com/artifact/io.github.roman-n1/actron-statechart)
 
-**用 Kotlin 的类型系统描述状态机，为 Kotlin Multiplatform 应用实现 MVI。**
+带有多层 `when` 的 MVI Reducer，往往已经是一台状态机。Actron 用 Kotlin DSL 显式声明状态转换：状态机取代手写 Reducer，`MachineStore` 执行它，UI 发送 Action 并渲染发布的状态。同一份定义也用于生成状态图、场景测试和执行历史。
 
-写城市搜索时，用户已经输入了 Novosibirsk，Moscow 的结果才回来。该取消哪次请求？旧结果还能改界面吗？在 Actron 里，这些规则跟状态写在一起。同一份定义可以直接运行、生成状态图、做测试，还能用来回放问题现场。
+**[阅读 Medium / ProAndroidDev 原文](https://proandroiddev.com/i-just-wanted-to-improve-mvi-i-ended-up-with-a-state-machine-and-a-time-machine-73aa1d514993)**  
+I Just Wanted to Improve MVI. I Ended Up with a State Machine and a Time Machine.
 
-界面通过 `dispatch` 发送 Action，读取 `snapshot.context`。状态机决定下一步，Store 按接收顺序处理 Action，提交状态后再执行挂起操作。导航、数据仓库和依赖注入由应用负责。
+<details>
+<summary>其他语言的文章</summary>
 
-[从 MVI 到“时光机”：用 Actron 回放一次城市搜索（iT 邦幫忙，繁体中文）](https://ithelp.ithome.com.tw/articles/10425930)。文章以 Weather 为例，介绍如何忽略过期的搜索结果，以及如何在不重新发送请求的情况下回放界面状态。
+- [Русский · Хабр](https://habr.com/ru/articles/1120688/)
+- [日本語 · Zenn](https://zenn.dev/roman_yarullin/articles/436034ec7193e0) / [Qiita](https://qiita.com/roman_yarullin/items/96567026af8d8cb1361d)
+- [繁體中文 · iT 邦幫忙](https://ithelp.ithome.com.tw/articles/10425930)
+- [Deutsch · DEV](https://dev.to/roman_yarullin/ich-wollte-nur-meinen-mvi-reducer-in-kotlin-aufraumen-jetzt-habe-ich-eine-zeitmaschine-4lkb)
+- [Español · DEV](https://dev.to/roman_yarullin/solo-queria-ordenar-un-poco-mi-reducer-de-mvi-en-kotlin-y-acabe-construyendo-una-maquina-del-tiempo-4nc6)
+- [हिन्दी · DEV](https://dev.to/roman_yarullin/main-to-bs-kotlin-men-apnaa-mvi-reducer-thoddaa-sudhaarnaa-caahtaa-thaa-ab-mere-paas-ttaaim-mshiin-hai-21f8)
+- [한국어 · Velog](https://velog.io/@roman_yarullin/Kotlin으로-MVI-리듀서-좀-정리하려다-타임머신까지-만들었습니다)
+- [Português do Brasil · TabNews](https://www.tabnews.com.br/romanyarullin/fui-so-dar-uma-arrumada-no-reducer-do-mvi-em-kotlin-e-acabei-fazendo-uma-maquina-do-tempo)
+
+</details>
+
+## 一个实际示例：城市搜索
+
+[Weather](examples/weather/README.md) 是一个 Compose Multiplatform 示例应用。输入城市名，稍等片刻，即可看到搜索结果。下图来自文章，是实际状态机的简化图；完整实现中的 Retry 也会回到 `QueryChanged`。
+
+![文章中的城市搜索状态图：Idle、QueryChanged、Debouncing、Loading、Success、Error](doc/assets/article-city-search-state-machine.png)
+
+`screenMachine` DSL 用 `state` 声明源状态、`on` 指定 Action 类型、`target` 生成下一状态。以下代码节选展示防抖计时器、Repository 调用和成功响应的 guard。完整的 Loading 还处理输入变化和错误。
+
+```kotlin
+state<CitySearchState.Debouncing>(id = StateId("Debouncing")) {
+    on<CitySearchAction.ChangeQuery> {
+        target { action ->
+            CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1)
+        }
+    }
+    after(350.milliseconds) {
+        target { CitySearchState.Loading(query = state.query, revision = state.revision) }
+    }
+}
+
+state<CitySearchState.Loading>(id = StateId("Loading")) {
+    onEnter {
+        val result =
+            requestAction<CitySearchAction>(
+                onFailure = { CitySearchAction.Failed(state.revision, "Could not load cities. Try again.") },
+            ) {
+                CitySearchAction.Found(state.revision, repository.search(state.query.trim()))
+            }
+        dispatch(result)
+    }
+    on<CitySearchAction.Found> {
+        guard("search-found-revision", "Results belong to an older search") { action ->
+            action.revision == state.revision
+        }
+        target { action ->
+            CitySearchState.Success(state.query, state.revision, results = action.results)
+        }
+    }
+}
+```
+
+完整实现：[CitySearchMachine.kt](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt)
+
+1. UI 发送 `ChangeQuery`；`QueryChanged` 在输入为空时回到 `Idle`，否则进入 `Debouncing`。
+2. 每次修改都会取消上一个计时器。输入停止 350 ms 后，进入 `Loading`。
+3. `onEnter` 调用 Repository 并通过 `dispatch` 返回 `Found` 或 `Failed`。Store 先提交状态转换，再启动进入状态时的任务。
+4. 加载中修改输入会取消旧任务。Store 拒绝已失效的状态激活产生的结果；命名的 revision guard 也会挡住到达当前处理器的旧结果。
+5. UI 根据 `snapshot.context` 渲染 `Success` 或 `Error`。不需要另写 Reducer，也无需在 UI 中处理防抖。
+
+## Inspector 与时光机
+
+在 Weather 设置中打开 **Debug panel**。在时间轴上选中一个 Action，即可查看前后状态、可用的事件数据、字段变化和实际经过的状态图路径。
+
+![Inspector：Found 将状态从 Loading 转换为 Success](doc/assets/weather-inspector-event.png)
+
+![Inspector：高亮显示实际经过的转换](doc/assets/weather-inspector-graph.png)
+
+在已录制的快照间前进或后退，可以看到当时的界面；查看历史不会重新启动网络请求或计时器。可将记录导出到 bug report，并导入进行只读排查。兼容的类型化记录也可由可信宿主进行回放；实况继续执行需要合适的检查点。[记录与回放契约](examples/weather/README.md#session-history-and-replay)。
+
+![Weather 沿记录的快照回看](doc/assets/weather-time-travel.gif)
+
+从源码检出运行 Weather：
+
+```sh
+./gradlew :weather:desktopApp:run
+```
 
 ## Actron 的主要能力
 
-- **同一份模型驱动运行和工具。** 类型化的状态转换就是数据，可用于 Store、状态图、诊断、覆盖率和基于模型的测试。支持简单界面、嵌套/并行状态机及状态机组。
-- **可预测的异步执行。** Store 按接收顺序处理已接纳的 Action；进入状态时启动的任务和定时器都有明确的所有者，离开状态时取消任务，拒绝过期的命令结果。
-- **调试真实行为。** Inspector 显示转换前后的状态、命令因果关系与观测缺失；记录、逐步查看、比较和回放时不会重新执行真实 I/O。可选的类型化记录隐私规则支持脱敏和一致的身份别名，便于共享。
-- **测试行为，而不只是代码行。** [类型化场景和模型测试](actron-test/statechart-testing.md)、[有限模型审计](actron-test/finite-model-audit.md)及确定性回放提供可复现的反例；有限范围的审计不等于任意应用的完整证明。
-- **保留应用架构。** Compose、Decompose、检查点持久化、Android Navigation 3 和诊断适配器均可选；普通发布产物不包含开发者通信通道。
-- **与 AI 智能体协作。** [MCP Inspector](tooling/actron-mcp/README.md)、[无需 MCP SDK 的 CLI](tooling/actron-mcp/README.md#inspect-the-closed-display-without-mcp)、[智能体 Skills](skills/README.md)和 [Actron Split](tooling/intellij-plugin/README.md)让工具使用同一份模型。
+- **按场景选择状态机。** 扁平状态机、层级与历史、并行区域、状态内子机；多个独立功能可用 `MachineGroup` 组合。[Statechart DSL](actron-statechart/README.md)
+- **测试行为。** 类型化场景、转换覆盖率、确定性回放和[有界有限模型检查](actron-test/finite-model-audit.md)。[测试指南](actron-test/statechart-testing.md)
+- **可预测的异步执行与空安全。** 状态拥有计时器和挂起任务；Action 顺序处理，用明确的领域类型表达缺失。[执行契约](doc/guides/machine-mvi.md) · [空值策略](doc/guides/absence-policy.md)
+- **保留应用架构。** Compose、Decompose、持久化和诊断适配器均为可选。导航、Repository、DI 仍由应用负责。[集成指南](doc/guides/integrating-actron.md)
+
+## 面向 AI 编程智能体的 MCP Inspector
+
+可选且仅限源码检出的开发者 MCP 提供对已授权会话和兼容类型化记录的**只读**检查。智能体可定位第一个差异；生成回归测试需要可信测试夹具和明确的正确性判据；生成的源码仅可用于经批准的合成测试夹具。它不是生产依赖，也不是通用远程控制 API。[MCP 与 CLI](tooling/actron-mcp/README.md) · [Agent skills](skills/README.md) · [能力地图](doc/guides/capabilities.md)。
 
 ## 支持的操作系统与验证范围
+
+运行时不依赖 UI 框架：Android、iOS、桌面（macOS、Windows、Linux）、JS/Wasm 浏览器，以及其他无界面目标。Aurora OS、OpenHarmony/HarmonyOS NEXT、KasperskyOS 和部分 Linux 发行版也有实验性验证，但并不等于单独发布的系统支持。[详细平台矩阵](doc/guides/platform-support.md)。
+
+<details>
+<summary>完整平台与验证表</summary>
 
 运行时不依赖 UI 框架。以下区分常规发布目标/仓库验证与额外的实验性验证；具体模块及版本请参见[平台矩阵](doc/guides/platform-support.md)。
 
@@ -43,31 +130,14 @@
 
 实验性结果不代表存在独立发布的操作系统专用产物，也不保证所有 UI 框架。详见[实验平台证据](doc/guides/platform-support.md#experimental-operating-system-evidence)。
 
-## 面向 AI 编程智能体的 MCP Inspector
-
-**检查状态机行为，定位第一个差异，并从记录中复现错误。**
-开发者 MCP 服务器将 Inspector 和类型化回放接入结构化、只读的工具：
-
-- 观察受支持且经所有者明确授权的实时开发会话，检查已提交的状态、转换和观测缺失。通过独立的因果决策记录追踪命令、定时器和过期结果。
-- 导入测试人员选定的类型化记录，针对明确注册的状态机定义和版本逐步验证。即使脱敏显示相同，也能识别上下文或 effect 的差异类型。
-- 可信的应用测试夹具提供明确的正确性判据时，可获取可执行的回归测试；生成的源码仅可用于经批准的合成测试夹具，发现差异本身不代表哪种行为正确。
-
-从源码检出后运行 `./gradlew :weather:debugTools:runOfflineWeatherInspector`，选择 **Start QA typed recording**，用合成数据执行搜索，预览所选记录并确认保存到本地。[开发者回放指南](verification/developer-replay/README.md) 介绍如何指定该文件和注册应用自己的状态机；参见 [MCP 服务器设置和工具](tooling/actron-mcp/README.md)。
-
-这是仅限源码检出、显式选择启用的开发工具，不是已发布的运行时依赖。MCP 的常规版本为只读；脱敏显示记录不能直接执行回放，原始类型化记录应作为应用数据加以保护。
-
-无需 MCP 客户端或 SDK，即可导出并通过 CLI 查看关闭的示例记录：
-
-```sh
-./gradlew :weather:debugTools:exportWeatherMcpFixture
-python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
-```
-
-生成记录需要正常的 Gradle 工具链；读取仅需 Python 标准库。结果显示 Loading → Success 与明确的观测缺失。关闭的显示记录仅供阅读，不可执行类型化回放或生成回归测试源码；类型化回放需要独立的可信应用宿主。[CLI / MCP 工具](tooling/actron-mcp/README.md)。
-
-独立的[受保护操作验证](verification/inspector-action-transport-fixture/README.md)在隔离的调试 JVM 运行时验证另行授权的类型化操作和准确回执。它不是已发布的应用控制 API，不在 BOM 中，普通 release 二进制不含该通信或控制代码。
+</details>
 
 ## 安装
+
+从 Maven Central 选择已发布的 [Actron BOM](https://central.sonatype.com/artifact/io.github.roman-n1/actron-bom)，只添加需要的模块。文章示例基于当前源码。Inspector 仅用于开发/调试，不应进入 release 产物。[物理隔离](doc/guides/release-boundary.md)。
+
+<details>
+<summary>Gradle 完整配置（KMP、Android、debug/release）</summary>
 
 在仓库配置中加入 `mavenCentral()`，在 [Maven Central](https://central.sonatype.com/artifact/io.github.roman-n1/actron-bom) 选择已发布的 BOM 版本。BOM 只统一版本，不会自动引入任何模块，也不会配置 Kotlin、Gradle 或 AGP 版本。发布标签中的版本目录和 Gradle Wrapper 是经过验证的配置，并非最低要求。使用不同工具链时，请运行[宿主工具链验证](verification/published-consumer/README.md#host-toolchain-profile)，再构建和测试实际的发布应用。
 
@@ -121,6 +191,11 @@ dependencies {
 只开发 Android 时，把依赖写在应用模块的 `dependencies` 中。本文示例对应当前源码。在应用的 `settings.gradle.kts` 中加入 `includeBuild("../actron")` 即可使用相邻目录里的源码。各模块的目标平台和 CI 覆盖范围见[平台支持表](doc/guides/platform-support.md)。
 
 Android 发布版只在 `implementation` 中添加需要的运行时模块；Inspector 仅在 Android 应用模块（`:app` 或 `:androidApp`）中使用 `debugImplementation`，集成代码放在 `src/debug`，`actron-test` 只放在测试源集中。不要把调试工具放入 `commonMain`、共享 KMP 库的 `androidMain` 或发布版。参见[完整的 BOM / release / debug 配置](README.md#installation)和[物理隔离检查](doc/guides/release-boundary.md)。
+
+</details>
+
+<details>
+<summary>可运行的 Kotlin 快速入门与组件生命周期</summary>
 
 ## 从计数器开始
 
@@ -180,85 +255,6 @@ val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
 
 在 Compose 中导入 `actron.compose.collectAsUiState` 和 `androidx.compose.runtime.getValue`，用 `val snapshot by store.state.collectAsUiState()` 在主线程收集状态。平台需要提供 `Dispatchers.Main`。每台状态机按顺序处理输入，使用线程池时执行线程可能变化。详见[线程与生命周期](doc/guides/machine-mvi.md)。
 
-## 搜索框里的防抖和取消
-
-[Weather 的城市搜索](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/feature/cities/presentation/CitySearchMachine.kt)把计时器交给状态机。用户停止输入 350 毫秒后才开始搜索。
-
-```kotlin
-state<CitySearchState.Debouncing>(id = StateId("Debouncing")) {
-    on<CitySearchAction.ChangeQuery> {
-        target { action -> CitySearchState.QueryChanged(query = action.query, revision = state.revision + 1) }
-    }
-    after(350.milliseconds) {
-        target { CitySearchState.Loading(query = state.query, revision = state.revision) }
-    }
-}
-```
-
-如果用户继续输入，离开 `Debouncing` 就会取消计时器。如果计时器先到期，Store 先提交 `Loading`，然后执行它的 `onEnter`。
-
-```kotlin
-onEnter {
-    val result = requestAction<CitySearchAction>(
-        onFailure = { CitySearchAction.Failed(state.revision, "Could not load cities. Try again.") },
-    ) {
-        CitySearchAction.Found(state.revision, repository.search(state.query.trim()))
-    }
-    dispatch(result)
-}
-```
-
-[requestAction](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/core/mvi/RequestAction.kt) 保留协程取消语义，把请求失败转换成 Action。离开 `Loading` 会取消请求，Store 也会忽略失效的入口任务返回的结果。恢复时，未完成的入口任务从保存的状态重新开始。
-
-还有一种情况：旧结果已经到了当前处理器。用 `revision` 核对它属于哪次搜索。
-
-```kotlin
-state<CitySearchState.Loading>(id = StateId("Loading")) {
-    on<CitySearchAction.Found> {
-        guard("search-found-revision", "Results belong to an older search") { action ->
-            action.revision == state.revision
-        }
-        target { action -> CitySearchState.Success(state.query, state.revision, results = action.results) }
-    }
-}
-```
-
-`guard` 和 `target` 同步执行。源状态的具体类型在规则中可用，访问 `query` 无需强制转换。`target` 的返回类型决定图上的目标节点。显式 ID 可以在类改名后保持节点标识稳定。
-
-```kotlin
-import actron.core.Action
-import actron.statechart.StateId
-import actron.statechart.machine.DefinitionId
-import actron.statechart.machine.DefinitionVersion
-import actron.statechart.machine.screenMachine
-
-sealed interface SearchState {
-    data class Loading(val query: String) : SearchState
-    data class Ready(val items: List<String>) : SearchState
-}
-
-data class Found(val query: String, val items: List<String>) : Action
-
-fun searchMachine(query: String, search: suspend (String) -> List<String>) =
-    screenMachine<SearchState, Found, Nothing>(
-        id = DefinitionId("search"),
-        version = DefinitionVersion("1"),
-        initial = SearchState.Loading(query),
-    ) {
-        state<SearchState.Loading>(id = StateId("search-loading")) {
-            onEnter {
-                dispatch(Found(state.query, search(state.query)))
-            }
-            on<Found> {
-                guard("query-matches") { action -> action.query == state.query }
-                target { action -> SearchState.Ready(action.items) }
-            }
-        }
-        state<SearchState.Ready>(id = StateId("search-ready"))
-    }
-```
-
-只发一次的事件用 `store.event`。如果界面重建后仍要处理某个效果，可以启用保留机制，处理完成后[确认消费](actron-compose/pending-effects.md#collect-and-acknowledge)。已有应用可以从[接入指南](doc/guides/integrating-actron.md)开始。
 
 ## 组件重建时怎么办？
 
@@ -276,46 +272,10 @@ val store = componentContext.retainedMachine(
 
 使用 [Decompose](actron-decompose/README.md) 时，InstanceKeeper 持有 Store 和入口任务的协程作用域。重建组件时会复用它们，销毁 InstanceKeeper 时才关闭。入口任务不要捕获旧组件或它的生命周期作用域。
 
-## 一个界面需要几台状态机？
+</details>
 
-- 查询内容、计数等数据用字段表示。允许的操作或任务生命周期发生变化时，再拆成不同状态。
-- 退出账号时要一起离开聊天和连接状态，可以用[层级与历史](actron-statechart/README.md#typed-hierarchy-history-and-completion)。
-- 连接状态和上传进度各自变化，但要共享同一份快照，可以用[并行区域](actron-statechart/README.md#typed-parallel-regions)。
-- [天气界面](examples/weather/shared/src/commonMain/kotlin/actron/example/weather/app/assembly/WeatherMachines.kt)用 `MachineGroup` 连接页面和三张卡片。路由把刷新事件转换成各自的 Action。每台机器有自己的队列，跨机器提交不具备原子性。需要父子流程在同一份快照中原子更新时，使用[子状态机](actron-statechart/README.md#state-local-typed-invocation)。
-
-## 先决定，再执行 I/O
-
-`Machine.decide` 接收快照和输入，返回包含命令、计时器变化和效果的决策。下面的测试不需要启动 Store 或协程。
-
-```kotlin
-val started = counterMachine.decide(
-    counterMachine.initialSnapshot(CounterState()), MachineInput.Start(MachineTime.Zero),
-)
-val incremented = counterMachine.decide(
-    started.snapshot, MachineInput.Dispatch(CounterAction.Increment, MachineTime.Zero),
-)
-// incremented.snapshot.context.count == 1; no Store or I/O was started.
-```
-
-`MachineStore` 负责执行入口任务，再把结果放回队列。回放使用记录下来的结果，不会重新发请求。定义和编解码器必须兼容，决策规则要保持纯粹，时间和随机值从外部传入。图上有一条边，并不保证实际运行能走到它。
-
-## 运行 Weather，回到出错的那一步
-
-```sh
-./gradlew :weather:desktopApp:run
-```
-
-打开[示例](examples/weather/README.md)的 Settings，启用 **Debug panel**，搜索 **Rome, Italy**。选中时间线上的 Found，右侧会显示 Action 的内容和变化前后的状态。
-
-![从 Loading 到 Success](doc/assets/weather-inspector-event.png)
-
-**Graph** 可以查看当前状态、计时器和转移覆盖情况。
-
-![城市搜索状态图](doc/assets/weather-inspector-graph.png)
-
-![沿时间线回看并继续运行](doc/assets/weather-time-travel.gif)
-
-**Live** 回到正在运行的应用。用 **Export** 导出记录，**Import** 以只读模式打开。实时历史中的 **Continue from here** 可以一起恢复状态机和 Decompose 导航。详见[录制与回放](examples/weather/README.md#session-history-and-replay)。
+<details>
+<summary>模块参考与贡献指南</summary>
 
 ## 模块
 
@@ -338,3 +298,7 @@ val incremented = counterMachine.decide(
 Actron 是从 [Koma](https://github.com/koma-kt/koma) 独立发展而来的分支。Maven 坐标使用 `io.github.roman-n1`，Kotlin 包名以 `actron.` 开头。领域值和 API 合约采用非空类型，缺失情况由明确的状态或结果表示。详见[空值策略](doc/guides/absence-policy.md)。
 
 阅读[代码规范](doc/guides/code-style.md)、[开发说明](AGENTS.md)和 [AI 助手指南](skills/README.md)。运行 `./gradlew jvmTest apiCheck checkDebugGraph` 检查改动。更多资料见[英文文档](README.md#contributing-and-deeper-reading)。
+
+</details>
+
+Actron 由 [Koma](https://github.com/koma-kt/koma) 独立分支发展而来。感谢 Hiroyuki Kusu 和 Koma 的贡献者。
