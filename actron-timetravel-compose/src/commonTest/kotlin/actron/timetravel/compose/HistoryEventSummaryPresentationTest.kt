@@ -52,6 +52,22 @@ class HistoryEventSummaryPresentationTest {
     }
 
     @Test
+    fun canonicalMachineMetadataDoesNotHideTheActualDomainChange() {
+        val details =
+            HistoryDetails(
+                "ChangeQuery",
+                "Action",
+                "Handled",
+                listOf(StateField("machine.active", "Idle"), StateField("machine.revision", "1"), StateField("query", "")),
+                listOf(StateField("machine.active", "Debouncing"), StateField("machine.revision", "2"), StateField("query", "Rome")),
+            )
+        val summary = summarize(details)
+        assertEquals("Idle", summary.before)
+        assertEquals("Debouncing", summary.after)
+        assertEquals(HistoryChanges(fields = listOf("query"), remaining = 0), summary.changes)
+    }
+
+    @Test
     fun longFieldNamesAreBoundedAndNestedTypesStayVisible() {
         val path = "nested." + "a".repeat(80)
         val summary = summarize(HistoryDetails("Load", "Action", "Handled", emptyList(), listOf(StateField(path, "secret-value"), StateField("phase.type", "Loaded"))))

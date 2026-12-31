@@ -19,6 +19,28 @@ For iOS, open [the Xcode project](iosApp/iosApp.xcodeproj), select the `iosApp` 
 run on an arm64 simulator (iOS 18.5+). Set `TEAM_ID` in
 [`Config.xcconfig`](iosApp/Configuration/Config.xcconfig) for a physical device.
 
+## Explore Actron in Weather
+
+The ordinary app uses real Open-Meteo data (no API key). For a fast, reproducible
+first run, use the synthetic commands and tests below; the two modes deliberately
+do not pretend to be the same thing.
+
+| Try this | What Actron demonstrates |
+|---|---|
+| Search for Rome, then change the query before a result returns | Typed `screenMachine`, `always`, `after`, `onEnter` work ownership, revision guards, stale-result rejection |
+| Select a city; refresh its forecast, retry a failed child or dismiss advice when available | Independent `MachineStore` instances, `MachineGroup` typed routes, derived screen projection and child-specific lifetimes |
+| Enter the weather screen, then Back; restore a saved Android task | Typed navigation events, optional Decompose integration, retained/session machines and checkpoint persistence. Android background process restoration is tested separately; closing or deleting a task is different. |
+| Enable **Settings → Debug panel**, select an event, then open **Graph** and **Show decision details** | The same executable transition data produces the graph, guard/action decisions, microsteps, coverage and before/after state |
+| Refresh, select the event, and open **Causal sequence**; use history arrows and **Live** | Separate Store identities, parent links, explicit missing predecessors, state history without running I/O again |
+| Preview a prior eligible checkpoint and choose **Continue from here** | Restoring machine and navigation state together. An in-flight read may restart; the command does not undo external effects. |
+| Open the offline QA demo; record a synthetic search and inspect or replay it | Explicit owner-approved developer Inspector, SDK-free CLI and MCP typed replay; one model, independent verification. A display-only export cannot replay or generate regression code. |
+
+For a controlled failure/retry and cancellation, use [the simulator](#simulate-city-search-without-opening-the-app)
+or [typed test scenarios](#verify) instead of relying on the timing of a public API.
+For the source walkthrough see [How Weather uses Actron](docs/architecture.md);
+the [capability map](../../doc/guides/capabilities.md) links to the rest of the library
+without adding artificial complexity to this sample.
+
 ## Follow a synthetic search in the developer Inspector
 
 Run `./gradlew :weather:debugTools:runOfflineWeatherInspector` to open the offline
@@ -104,6 +126,14 @@ view-only recordings; imported recordings cannot resume a session.
 
 ### Local Inspector handoff
 
+**Export** saves a deliberately selected local display recording and **Import** opens
+it read-only, without repeating HTTP calls or emitting live effects. The normal live
+Weather Inspector shows the app's actual state; the local handoff is a separate operation.
+Do not treat a view-only file as a restore point or typed replay input.
+
+<details>
+<summary>Recording sharing contract (reference, not part of the demo tour)</summary>
+
 The Inspector's Export preview offers four explicit levels for the local
 display file:
 
@@ -127,6 +157,8 @@ read-only and never reruns a search or emits live effects. Hidden/aliased
 display values are not proof of anonymity. See the [typed privacy API](../../actron-timetravel/README.md#application-defined-privacy-for-shared-display-files).
 The default strict projection intentionally sacrifices more display fidelity;
 use the explicit alias/hidden levels when row count or a stale result matters.
+
+</details>
 
 The Android debug example can send one bounded, redacted recording through an explicitly
 paired local connection. The developer-only Desktop receiver starts when you choose
@@ -168,6 +200,22 @@ An unrelated Refresh at the same time is excluded; a missing parent is shown as
 a gap. This is a test tool, not an Inspector UI or a new recording format.
 
 ## Verify
+
+The desktop and offline examples are backed by actual Compose and Store scenarios.
+Run the JVM test suite (search, forecast, advice, lifecycle, history, causal sequence,
+recordings and generated regressions). The official MCP SDK verification tasks exercise
+the protected read-only fixture and the application-owned typed replay host; see the
+[MCP setup instructions](../../tooling/actron-mcp/README.md).
+To inspect a closed example without an SDK, use these two commands:
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+The first command creates a deterministic fixture. The second reads committed Loading and
+Success frames and explicitly reports any observation gaps. It does not need a local
+server, MCP client, GUI, or account and does not execute live effects.
 
 ```sh
 ./gradlew :weather:shared:jvmTest :weather:debugTools:jvmTest

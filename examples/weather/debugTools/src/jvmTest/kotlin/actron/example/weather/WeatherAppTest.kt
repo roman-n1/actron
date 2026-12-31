@@ -32,6 +32,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -65,6 +69,23 @@ class WeatherAppTest {
             onNodeWithTag("city-search").assertIsEnabled().assertTextContains("Lisbon")
             onNodeWithTag("city-search").performTextReplacement("Tokyo")
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("city-Tokyo").fetchSemanticsNodes().isNotEmpty() }
+        }
+
+    @Test
+    fun realSearchHistoryShowsBeforeAndAfterInRowAndSelectedEvent() =
+        runComposeUiTest {
+            setRootContent(SampleWeatherRepository)
+            onNodeWithTag("debug-settings").performClick()
+            onNodeWithTag("debug-panel-switch").performClick()
+            onNodeWithTag("debug-settings-done").performClick()
+            onNodeWithTag("city-search").performTextInput("Lisbon")
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("city-Lisbon").fetchSemanticsNodes().isNotEmpty() }
+
+            onNodeWithTag("history-entry-before-2", useUnmergedTree = true).assertTextEquals("Idle")
+            onNodeWithTag("history-entry-after-2", useUnmergedTree = true).assertTextEquals("Debouncing")
+            onNodeWithTag("history-entry-2").performClick()
+            onNode(hasText("Idle") and hasAnyAncestor(hasTestTag("history-transition")), useUnmergedTree = true).assertIsDisplayed()
+            onNode(hasText("Debouncing") and hasAnyAncestor(hasTestTag("history-transition")), useUnmergedTree = true).assertIsDisplayed()
         }
 
     @Test

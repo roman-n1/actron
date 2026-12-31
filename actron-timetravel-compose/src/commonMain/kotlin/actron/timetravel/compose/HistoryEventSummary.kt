@@ -14,7 +14,7 @@ internal data class HistoryEventSummary(
     val changes: HistoryChanges,
 )
 
-private val historyRowMetadata = setOf("active", "screen", "revision", "type")
+private val historyRowMetadata = setOf("active", "screen", "revision", "type", "machine.active", "machine.revision")
 private val historyPreviewWhitespace = Regex("\\s+")
 
 internal fun historyEventSummary(

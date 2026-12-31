@@ -26,10 +26,13 @@ internal fun historyTransitionStates(
 }
 
 private fun List<StateField>.activeStates(): List<String> =
-    filter { it.path == "active" || it.path == "screen" }
+    // Prefer the machine-owned field even when explicitly empty. Older recordings use
+    // "active" or an opaque "screen" field; do not infer missing states from context data.
+    filter { it.path == "machine.active" }
+        .ifEmpty { filter { it.path == "active" || it.path == "screen" } }
         .flatMap { field ->
             // Active configurations are recorded with joinToString(); screen names remain opaque.
-            if (field.path == "active") field.value.split(", ") else listOf(field.value)
+            if (field.path == "screen") listOf(field.value) else field.value.split(", ")
         }.map { it.trim() }
         .filter { it.isNotEmpty() }
         .distinct()
