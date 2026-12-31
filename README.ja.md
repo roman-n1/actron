@@ -14,6 +14,35 @@ UI は `dispatch` でアクションを送り、`snapshot.context` を読み取�
 
 「[MVI をちょっと改善するつもりが、ステートマシンとタイムマシンまで作ってしまった](https://zenn.dev/roman_yarullin/articles/436034ec7193e0)」では、Weather の都市検索を例に、古い検索結果をどう弾くか、画面を巻き戻して何が起きたかをどう調べるかを紹介しています。[Qiita でも読めます](https://qiita.com/roman_yarullin/items/96567026af8d8cb1361d)。
 
+## Actron の主な機能
+
+- **一つのモデルを実行とツールに。** 型付き遷移をデータとして扱い、同じ定義から Store、状態図、診断、カバレッジ、モデルベーステストを実行します。単純な画面から階層・並行ステートマシンやグループまで対応します。
+- **予測可能な非同期処理。** Store は受理したアクションを順に処理します。処理やタイマーの所有者を明確にし、状態や所有者の終了時にキャンセルして古いコマンド結果を拒否します。
+- **実際に起きたことを調べる。** Inspector で遷移前後の状態、コマンドの因果関係、観測の欠落を確認できます。記録、ステップ実行、比較、リプレイ時に実際の I/O を再実行しません。任意の型付き記録プライバシールールで、共有時のマスキングや一貫した識別子の別名を利用できます。
+- **コード行ではなく振る舞いをテスト。** [型付きシナリオとモデルベーステスト](actron-test/statechart-testing.md)、[有限モデル監査](actron-test/finite-model-audit.md)、決定的リプレイで再現可能な反例を得られます。有限範囲の監査は任意のアプリの完全な証明ではありません。
+- **アプリの設計を維持。** Compose、Decompose、チェックポイント永続化、Android Navigation 3、診断アダプターは任意です。通常のリリース成果物に開発者用通信経路は含まれません。
+- **AI エージェントと連携。** [MCP Inspector](tooling/actron-mcp/README.md)、[MCP SDK 不要の CLI](tooling/actron-mcp/README.md#inspect-the-closed-display-without-mcp)、[エージェント向け Skills](skills/README.md)、[Actron Split](tooling/intellij-plugin/README.md) が同じモデルを活用します。
+
+## 対応 OS と検証範囲
+
+実行時ライブラリは UI フレームワークに依存しません。通常の公開ターゲット・リポジトリでの検証と、実験的な検証結果を区別しています。モジュールやバージョンごとの詳細は[ターゲット一覧](doc/guides/platform-support.md)を参照してください。
+
+| OS / ターゲット | 検証範囲 |
+|---|---|
+| Android | JVM、Compose、実エミュレーターでのライフサイクルとプロセス復元 |
+| iOS | Native コンパイルとシミュレーター実行、実機の確認ではない |
+| macOS、Windows、Linux | JVM Desktop、Native macOS Arm64、Windows x64、Linux x64/Arm64（Arm64 の利用側はコンパイル確認） |
+| ブラウザー | Kotlin/JS、Wasm JS、Chromium、Safari、モバイル Safari シミュレーターと JS フォールバック |
+| WASI、tvOS、watchOS | UI なしのターゲット。WASI は Node で実行、TV/watch 利用側のコンパイル確認 |
+| Aurora OS | 実験的：ARM64 Compose エミュレーター、x64 コアの実行確認。Qt/Silica UI は未確認 |
+| OpenHarmony / HarmonyOS NEXT | 実験的：OpenHarmony ARM64 Compose、ArkUI を実行。Huawei NEXT HAP のビルド済み、デバイス実行は未確認 |
+| KasperskyOS | 実験的：ARM64 ゲスト上の Kotlin/JS + QuickJS/C ブリッジ。Raspberry Pi UI パッケージはビルドのみ |
+| ALT Linux / openEuler | 実験的：Linux x64 Native コアをゲストで実行、UI は未確認 |
+| Astra Linux SE 1.8.7 | 実験的：公式 UBI x64 ユーザー空間（ホストカーネル共有）で Native コアを実行、デスクトップ・独自カーネル未検証 |
+| RED OS / ROSA Linux | 未検証 |
+
+実験結果は OS 専用の公開成果物やすべての UI フレームワークの対応を意味しません。[実験プラットフォームの検証記録](doc/guides/platform-support.md#experimental-operating-system-evidence)を参照してください。
+
 ## AI コーディングエージェント向け MCP Inspector
 
 **マシンの動作を調べ、最初の差異を見つけ、記録から不具合を再現します。**
@@ -25,7 +54,18 @@ UI は `dispatch` でアクションを送り、`snapshot.context` を読み取�
 
 ソースのチェックアウトから `./gradlew :weather:debugTools:runOfflineWeatherInspector` を実行し、**Start QA typed recording** を選びます。合成データで検索し、選んだ記録をプレビューしてローカルに保存します。[開発者向けリプレイガイド](verification/developer-replay/README.md) と [MCP の設定・ツール](tooling/actron-mcp/README.md) で、そのファイルを指定する方法やアプリ独自の登録方法を確認できます。
 
-これはチェックアウト専用のオプトイン開発ツールで、公開済みの実行時依存関係ではありません。匿名化された閲覧専用の履歴は実行可能なリプレイではなく、型付きの元データはアプリのデータとして保護してください。リモート操作や自動転送は行いません。
+これはチェックアウト専用のオプトイン開発ツールで、公開済みの実行時依存関係ではありません。通常の MCP は読み取り専用です。匿名化された表示記録は実行可能なリプレイではなく、型付きの元データはアプリのデータとして保護してください。
+
+MCP クライアントや SDK なしでも、閉じたサンプル記録を出力して CLI で読めます。
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+出力には通常の Gradle ツールチェーンが必要ですが、読み取りは Python 標準ライブラリだけで行えます。Loading → Success と明示的な観測の欠落を確認できます。閉じた表示記録は読み取り専用で、型付きリプレイの実行や回帰テストのソース生成はできません。型付きリプレイには別の信頼されたアプリホストが必要です。[CLI / MCP ツール](tooling/actron-mcp/README.md)。
+
+別の[保護された操作の検証](verification/inspector-action-transport-fixture/README.md)では、隔離されたデバッグ JVM ランタイムで、所有者が個別に許可した型付き操作と正確な受理・処理結果を検証します。公開済みアプリ操作 API ではなく、BOM にも含まれず、通常のリリースバイナリに通信・操作コードは追加されません。
 
 ## 導入
 
@@ -34,15 +74,47 @@ UI は `dispatch` でアクションを送り、`snapshot.context` を読み取�
 ```kotlin
 // Kotlin Multiplatform build.gradle.kts in your application
 val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
+val actronBom = "io.github.roman-n1:actron-bom:$actronVersion"
 
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("io.github.roman-n1:actron-bom:$actronVersion"))
+            implementation(project.dependencies.platform(actronBom))
             implementation("io.github.roman-n1:actron-statechart")
-            // Optional: implementation("io.github.roman-n1:actron-decompose")
+            // Optional production integrations:
+            // implementation("io.github.roman-n1:actron-compose")
+            // implementation("io.github.roman-n1:actron-decompose")
+            // implementation("io.github.roman-n1:actron-persistence")
+        }
+        commonTest.dependencies {
+            implementation(project.dependencies.platform(actronBom))
+            implementation("io.github.roman-n1:actron-test")
         }
     }
+}
+```
+
+### Android アプリの release と debug の設定
+
+次の設定は Android アプリモジュール（共有 KMP ライブラリではない）に置き、Inspector は debug のみに限定します。
+
+```kotlin
+// Android application build.gradle.kts
+val actronVersion = "VERSION_FROM_MAVEN_CENTRAL"
+val actronBom = "io.github.roman-n1:actron-bom:$actronVersion"
+
+dependencies {
+    implementation(platform(actronBom))
+    implementation("io.github.roman-n1:actron-statechart")
+    implementation("io.github.roman-n1:actron-compose") // if using Compose
+    // implementation("io.github.roman-n1:actron-decompose") // optional
+    // implementation("io.github.roman-n1:actron-persistence") // optional
+
+    debugImplementation(platform(actronBom))
+    debugImplementation("io.github.roman-n1:actron-timetravel-compose")
+
+    testImplementation(platform(actronBom))
+    testImplementation("io.github.roman-n1:actron-test")
 }
 ```
 
@@ -58,13 +130,35 @@ Android のリリースでは必要な実行時モジュールだけを `impleme
 import actron.core.Action
 import actron.statechart.machine.*
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 
 data class CounterState(val count: Int = 0)
 sealed interface CounterAction : Action {
     data object Increment : CounterAction
     data object Decrement : CounterAction
 }
+
+fun counterStore(scope: CoroutineScope) =
+    MachineStore<CounterState, CounterAction, Nothing>(
+        id = DefinitionId("counter"),
+        version = DefinitionVersion("1"),
+        initial = CounterState(),
+        scope = scope,
+    ) {
+        state<CounterState> {
+            on<CounterAction.Increment> {
+                target { state.copy(count = state.count + 1) }
+            }
+            on<CounterAction.Decrement> {
+                target { state.copy(count = (state.count - 1).coerceAtLeast(0)) }
+            }
+        }
+    }
+```
+
+通常の画面は `MachineStore { ... }` で直接宣言できます。定義の再利用、純粋な決定のテスト、記録が必要な場合は、同じルールを `screenMachine` で定義し、`MachineStore(machine = counterMachine, context = CounterState(), scope = scope)` で Store を作ります。
+
+```kotlin
+import actron.statechart.machine.*
 
 val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
     id = DefinitionId("counter"),
@@ -80,13 +174,6 @@ val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
         }
     }
 }
-
-fun counterStore(scope: CoroutineScope) = MachineStore(
-    machine = counterMachine,
-    context = CounterState(),
-    scope = scope,
-    coroutineContext = Dispatchers.Default,
-)
 ```
 
 Store は所有者の生存期間中に一度だけ作成します。`store.dispatch(CounterAction.Increment)` はアクションをキューに入れ、遅延起動の Store を起動します。戻り値を受け取った時点では、まだ状態が更新されていないことがあります。`store.state` を購読し、所有者を破棄するときに Store を閉じます。`Nothing` は単発のイベントを発行しないことを表します。
@@ -234,6 +321,7 @@ val incremented = counterMachine.decide(
 
 | モジュール | 用途 |
 |---|---|
+| [actron-bom](build-logic/README.md#version-alignment-bom) | バージョン制約のみ、実行時・デバッグモジュールを追加しない |
 | [actron-decompose](actron-decompose/README.md) | ライフサイクル管理とセッションの復元 |
 | [actron-compose](actron-compose/README.md) | Compose での状態表示、イベントと保留中のエフェクト |
 | [actron-test](actron-test/README.md) | テスト用のヘルパーとトレースの出力（テスト専用） |

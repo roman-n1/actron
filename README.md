@@ -26,7 +26,7 @@ The UI sends actions and reads `snapshot.context`. Only machine decisions change
 An entry calls its repository and sends the result back with `dispatch`.
 
 [Start with `screenMachine`](#1-a-store-for-a-counter) · [Debounced search](#requests-and-results) ·
-[MCP Inspector](#mcp-inspector-for-ai-coding-agents) · [Installation](#installation) ·
+[MCP Inspector](#mcp-inspector-for-ai-coding-agents) · [Platform support](#platform-support) · [Installation](#installation) ·
 [Weather demo](#see-the-state-behind-the-screen) ·
 [Agent skills](#skills-for-your-ai) · [Modules](#modules)
 
@@ -58,6 +58,35 @@ enforce this policy across the library, examples, tests and tooling in CI. Nulla
 and dependency APIs are normalized at their boundaries; see the
 [null-free API and enforcement policy](doc/guides/absence-policy.md) for the exact scope.
 
+## What Actron gives you
+
+- **One model for execution and tools.** Typed transitions are data: the same definition drives the Store, state graph, diagnostics, coverage and model-based tests. Choose a simple screen, nested/parallel statecharts or groups of machines.
+- **Predictable asynchronous work.** Each Store processes accepted actions in order. Entry work and timers have owners; stale command results are rejected, and cancellation follows the state/component lifetime.
+- **Debug what really happened.** The Inspector shows before/after state, transitions, command lineage and observation gaps. Record, step through, compare and replay a run without reissuing live I/O. Optional typed recording privacy rules support redaction and consistent identity aliases for sharing.
+- **Test behavior, not just lines.** [Typed scenarios and model-based tests](actron-test/statechart-testing.md), [finite-model audit](actron-test/finite-model-audit.md), deterministic replay and actionable counterexamples help find invalid or redundant behavior. A bounded audit is not a proof of an arbitrary application.
+- **Keep your architecture.** Optional Compose, Decompose, checkpoint persistence, Android Navigation 3 integration and diagnostic adapters. No mandatory navigation or DI framework; no developer transport in ordinary release artifacts.
+- **Work with AI agents.** [MCP Inspector](#mcp-inspector-for-ai-coding-agents), [SDK-free CLI](tooling/actron-mcp/README.md#inspect-the-closed-display-without-mcp), [agent skills](skills/README.md) and [Actron Split](tooling/intellij-plugin/README.md) connect the machine model to development tools.
+
+## Platform support
+
+The runtime is UI-independent. The table distinguishes **published target families / repository verification** from **experimental platform receipts**; check the version you resolve from Maven Central. Module coverage differs; see the [exact Kotlin target matrix and evidence](doc/guides/platform-support.md).
+
+| OS / target | Evidence and scope |
+|---|---|
+| Android | JVM runtime and Compose app; real emulator tests, lifecycle and process restoration |
+| iOS | Native compilation and simulator execution; physical device not implied |
+| macOS, Windows, Linux | JVM Desktop; Native macOS Arm64, Windows x64, Linux x64/Arm64; Linux Arm64 consumer compile check |
+| Browser | Kotlin/JS and Wasm JS; Chromium and Safari, including mobile Safari simulator and JS fallback |
+| WASI, tvOS, watchOS | Headless Native/Wasm targets as in the matrix; WASI runs on Node, Apple TV/watch consumer compilation |
+| Aurora OS | Experimental: ARM64 Compose emulator; x64 core executed, Qt/Silica UI not confirmed |
+| OpenHarmony / HarmonyOS NEXT | Experimental: OpenHarmony ARM64 Compose and ArkUI executed; Huawei NEXT HAP built, device runtime not confirmed |
+| KasperskyOS | Experimental: ARM64 guest via Kotlin/JS + QuickJS/C bridge; Raspberry Pi UI package built, not run on the board |
+| ALT Linux / openEuler | Experimental: Linux x64 native core executed in guests; UI not confirmed |
+| Astra Linux SE 1.8.7 | Experimental: x64 native core executed in official UBI userspace on a shared host kernel; no desktop or guest-kernel evidence |
+| RED OS / ROSA Linux | Not yet verified |
+
+The niche-platform receipts do not imply separately published OS-specific artifacts or support for every UI framework. See [experimental platform evidence](doc/guides/platform-support.md#experimental-operating-system-evidence).
+
 ## MCP Inspector for AI coding agents
 
 **Inspect machine behavior, find the first divergence, and reproduce a bug from its recording.**
@@ -73,6 +102,17 @@ read-only tools for coding agents:
 - Obtain an executable regression test when a trusted application fixture supplies an
   explicit correctness oracle. Share generated source only for approved synthetic
   fixtures. A matching replay or a difference alone is not proof of correctness.
+
+For a first result without an MCP client or Python SDK, export a closed example recording and read it through the CLI:
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+The Gradle step needs the normal build toolchain; the read itself needs only Python's standard library. The output shows Loading → Success and an explicit observation gap. A closed display is read-only: it cannot execute a typed replay or generate regression source. Typed replay uses a separate trusted application host. See [CLI and MCP tools](tooling/actron-mcp/README.md).
+
+The separate [checkout-only protected action witness](verification/inspector-action-transport-fixture/README.md) verifies separately consented typed commands and exact receipts in an isolated debug JVM runtime. It is not a released application-control API, is not in the BOM, and does not add transport or control code to normal release binaries.
 
 Try the supported **offline Weather QA demo** from a checkout:
 
@@ -177,12 +217,6 @@ val counterMachine = screenMachine<CounterState, CounterAction, Nothing>(
 
 The low-level Store engine is not an application DSL. For retained components, pass your
 definition to [`retainedMachine`](actron-decompose/README.md).
-
-## Platform support
-
-The state-machine runtime is independent of the UI framework. See the
-[Kotlin target matrix](doc/guides/platform-support.md) for headless modules, adapters,
-file-backed journals, and what CI builds or runs on each target.
 
 ## Requests and results
 
