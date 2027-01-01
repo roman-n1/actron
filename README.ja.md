@@ -84,7 +84,7 @@ Weather の設定で **Debug panel** を有効にします。タイムライン�
 
 ![Inspector：実際に通った遷移のハイライト](doc/assets/weather-inspector-graph.png)
 
-記録されたスナップショットを行き来して、当時の画面を確認できます。履歴を閲覧してもネットワークリクエストやタイマーは再実行されません。記録をバグ報告に添付し、インポートして読み取り専用で調査できます。互換性のある型付き記録は信頼できるホストでリプレイ可能です。実行再開には適切なチェックポイントが必要です。[記録とリプレイの契約](examples/weather/README.md#session-history-and-replay)。
+記録されたスナップショットを行き来して、当時の画面を確認できます。履歴を閲覧してもネットワークリクエストやタイマーは再実行されません。記録をエクスポートし、機密情報が含まれていないか確認してからバグ報告に添付してください。共有用の表示記録はインポートして読み取り専用で調査できます。互換性のある型付き記録は信頼できるホストでリプレイ可能です。実行再開には適切なチェックポイントが必要です。[記録とリプレイの契約](examples/weather/README.md#session-history-and-replay)。
 
 ![Weather で記録済みスナップショットをたどる](doc/assets/weather-time-travel.gif)
 
@@ -100,10 +100,20 @@ Weather の設定で **Debug panel** を有効にします。タイムライン�
 - **振る舞いのテスト。** 型付きシナリオ、遷移カバレッジ、決定的なリプレイと[有界な有限モデルの監査](actron-test/finite-model-audit.md)。[テストガイド](actron-test/statechart-testing.md)
 - **予測可能な非同期処理と null 安全性。** 状態がタイマーと suspend 処理を所有し、Action を順番に処理します。値の不在は明示的なドメイン型で表現します。[実行契約](doc/guides/machine-mvi.md) · [null の扱い](doc/guides/absence-policy.md)
 - **既存アーキテクチャを維持。** Compose、Decompose、永続化、診断アダプターは任意。画面遷移、Repository、DI はアプリ側で管理します。[導入ガイド](doc/guides/integrating-actron.md)
+- **共有記録のプライバシー。** 任意の型付きプライバシールールで項目のマスキングや一貫した仮名化ができますが、匿名性は保証されません。[記録のプライバシー API](actron-timetravel/README.md#application-defined-privacy-for-shared-display-files)
 
 ## AI コーディングエージェント向け MCP Inspector
 
 オプトインのチェックアウト専用開発ツール MCP は、許可されたセッションと互換性のある型付き記録を**読み取り専用**で検査します。最初の差異を特定でき、回帰テストの生成には信頼できるフィクスチャと明示的な正しさの判定基準が必要です。生成したソースの共有は承認済みの合成フィクスチャに限ります。本番依存や汎用的なリモート制御 API ではありません。[MCP と CLI](tooling/actron-mcp/README.md) · [Agent skills](skills/README.md) · [機能一覧](doc/guides/capabilities.md)。
+
+MCP クライアントや SDK なしでも、閉じたサンプル記録を出力して CLI で読めます。
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+出力には通常の Gradle ツールチェーンが必要ですが、読み取りは Python 標準ライブラリだけで行えます。Loading → Success と明示的な観測の欠落を確認できます。閉じた表示記録は読み取り専用で、型付きリプレイの実行や回帰テストのソース生成はできません。型付きリプレイには別の信頼されたアプリホストが必要です。[CLI / MCP ツール](tooling/actron-mcp/README.md)。
 
 ## 対応 OS と検証範囲
 

@@ -88,7 +88,7 @@ Enable **Debug panel** in Weather Settings. Select an action on the timeline to 
 
 ![Inspector: state diagram with executed transitions highlighted](doc/assets/weather-inspector-graph.png)
 
-Step backward or forward through saved snapshots and see how the screen looked; inspection does not repeat network requests or timers. Export a recording with a bug report and import it for view-only investigation. Compatible typed recordings can also be replayed with a trusted host; live continuation requires an appropriate checkpoint. [Recording and replay contract](examples/weather/README.md#session-history-and-replay).
+Step backward or forward through saved snapshots and see how the screen looked; inspection does not repeat network requests or timers. Export a recording, review the exported file for sensitive information before attaching it to a bug report, and import shared display files for view-only investigation. Compatible typed recordings can also be replayed with a trusted host; live continuation requires an appropriate checkpoint. [Recording and replay contract](examples/weather/README.md#session-history-and-replay).
 
 ![Weather time travel through recorded snapshots](doc/assets/weather-time-travel.gif)
 
@@ -108,10 +108,20 @@ Run the Weather demo from a checkout:
 - **Behavioral tests.** Typed scenarios, transition coverage, deterministic replay and [bounded finite-model audits](actron-test/finite-model-audit.md); test the machine the app runs. [Test guide](actron-test/statechart-testing.md)
 - **Predictable work and Total Null Safe design.** State-owned timers and suspend entries, ordered action processing, non-null domain contracts with explicit absence. [Execution contract](doc/guides/machine-mvi.md) · [Absence policy](doc/guides/absence-policy.md)
 - **Keep your architecture.** Optional Compose, Decompose, persistence and diagnostic adapters. Navigation, repositories and DI remain application concerns. [Integration guide](doc/guides/integrating-actron.md)
+- **Privacy for shared recordings.** Optional typed privacy rules support field masking and consistent pseudonyms; they do not guarantee anonymity. [Recording privacy API](actron-timetravel/README.md#application-defined-privacy-for-shared-display-files)
 
 ## MCP Inspector for AI coding agents
 
 The opt-in, checkout-only developer MCP exposes **read-only** inspection of authorized sessions and compatible typed recordings. Agents can find the first divergence; regression generation requires a trusted fixture and explicit correctness oracle, with generated source shared only for approved synthetic fixtures. It is not a production dependency or a general remote-control API. [MCP and CLI](tooling/actron-mcp/README.md) · [Agent skills](skills/README.md) · [Capability map](doc/guides/capabilities.md).
+
+For a first result without an MCP client or Python SDK, export a closed example recording and read it through the CLI:
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+The Gradle step needs the normal build toolchain; the read itself needs only Python's standard library. The output shows Loading → Success and an explicit observation gap. A closed display is read-only: it cannot execute a typed replay or generate regression source. Typed replay uses a separate trusted application host. See [CLI and MCP tools](tooling/actron-mcp/README.md).
 
 ## Platform support
 

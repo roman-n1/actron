@@ -84,7 +84,7 @@ state<CitySearchState.Loading>(id = StateId("Loading")) {
 
 ![Inspector：高亮显示实际经过的转换](doc/assets/weather-inspector-graph.png)
 
-在已录制的快照间前进或后退，可以看到当时的界面；查看历史不会重新启动网络请求或计时器。可将记录导出到 bug report，并导入进行只读排查。兼容的类型化记录也可由可信宿主进行回放；实况继续执行需要合适的检查点。[记录与回放契约](examples/weather/README.md#session-history-and-replay)。
+在已录制的快照间前进或后退，可以看到当时的界面；查看历史不会重新启动网络请求或计时器。导出记录后，请先检查文件中是否含有敏感信息，再将其附到 bug report；共享的显示记录可导入进行只读排查。兼容的类型化记录也可由可信宿主进行回放；实况继续执行需要合适的检查点。[记录与回放契约](examples/weather/README.md#session-history-and-replay)。
 
 ![Weather 沿记录的快照回看](doc/assets/weather-time-travel.gif)
 
@@ -100,10 +100,20 @@ state<CitySearchState.Loading>(id = StateId("Loading")) {
 - **测试行为。** 类型化场景、转换覆盖率、确定性回放和[有界有限模型检查](actron-test/finite-model-audit.md)。[测试指南](actron-test/statechart-testing.md)
 - **可预测的异步执行与空安全。** 状态拥有计时器和挂起任务；Action 顺序处理，用明确的领域类型表达缺失。[执行契约](doc/guides/machine-mvi.md) · [空值策略](doc/guides/absence-policy.md)
 - **保留应用架构。** Compose、Decompose、持久化和诊断适配器均为可选。导航、Repository、DI 仍由应用负责。[集成指南](doc/guides/integrating-actron.md)
+- **共享记录的隐私保护。** 可选的类型化隐私规则支持字段掩码和一致的身份别名，但不保证匿名性。[记录隐私 API](actron-timetravel/README.md#application-defined-privacy-for-shared-display-files)
 
 ## 面向 AI 编程智能体的 MCP Inspector
 
 可选且仅限源码检出的开发者 MCP 提供对已授权会话和兼容类型化记录的**只读**检查。智能体可定位第一个差异；生成回归测试需要可信测试夹具和明确的正确性判据；生成的源码仅可用于经批准的合成测试夹具。它不是生产依赖，也不是通用远程控制 API。[MCP 与 CLI](tooling/actron-mcp/README.md) · [Agent skills](skills/README.md) · [能力地图](doc/guides/capabilities.md)。
+
+无需 MCP 客户端或 SDK，即可导出并通过 CLI 查看关闭的示例记录：
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+生成记录需要正常的 Gradle 工具链；读取仅需 Python 标准库。结果显示 Loading → Success 与明确的观测缺失。关闭的显示记录仅供阅读，不可执行类型化回放或生成回归测试源码；类型化回放需要独立的可信应用宿主。[CLI / MCP 工具](tooling/actron-mcp/README.md)。
 
 ## 支持的操作系统与验证范围
 

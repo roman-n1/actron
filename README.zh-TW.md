@@ -84,7 +84,7 @@ state<CitySearchState.Loading>(id = StateId("Loading")) {
 
 ![Inspector：醒目標示實際經過的轉換](doc/assets/weather-inspector-graph.png)
 
-在已錄製的快照間前進或後退，可以看到當時的畫面；檢視歷史不會重新啟動網路請求或計時器。可將記錄匯出到 bug report，再匯入以唯讀方式調查。相容的型別化記錄也可由可信宿主重播；即時繼續執行需要適當的檢查點。[記錄與重播契約](examples/weather/README.md#session-history-and-replay)。
+在已錄製的快照間前進或後退，可以看到當時的畫面；檢視歷史不會重新啟動網路請求或計時器。匯出記錄後，請先檢查檔案是否含有敏感資訊，再附到 bug report；共享的顯示記錄可匯入以唯讀方式調查。相容的型別化記錄也可由可信宿主重播；即時繼續執行需要適當的檢查點。[記錄與重播契約](examples/weather/README.md#session-history-and-replay)。
 
 ![Weather 沿記錄的快照回看](doc/assets/weather-time-travel.gif)
 
@@ -100,10 +100,20 @@ state<CitySearchState.Loading>(id = StateId("Loading")) {
 - **測試行為。** 型別化情境、狀態轉換覆蓋率、確定性重播和[有界有限模型檢查](actron-test/finite-model-audit.md)。[測試指南](actron-test/statechart-testing.md)
 - **可預測的非同步執行與 null 安全。** 狀態擁有計時器和可暫停工作；Action 依序處理，以明確的領域型別表達缺失。[執行契約](doc/guides/machine-mvi.md) · [空值策略](doc/guides/absence-policy.md)
 - **保留應用程式架構。** Compose、Decompose、持久化與診斷轉接器皆為選用。導覽、Repository、DI 仍由 App 負責。[整合指南](doc/guides/integrating-actron.md)
+- **共享記錄的隱私保護。** 選用的型別化隱私規則支援欄位遮罩和一致的身分別名，但不保證匿名性。[記錄隱私 API](actron-timetravel/README.md#application-defined-privacy-for-shared-display-files)
 
 ## 面向 AI 程式開發代理的 MCP Inspector
 
 選用且僅限原始碼檢出的開發者 MCP 提供對已授權工作階段和相容型別化記錄的**唯讀**檢查。代理可找出第一個差異；產生迴歸測試需要可信測試夾具與明確的正確性判準；產生的原始碼僅可用於經核准的合成測試夾具。它不是正式環境的相依套件，也不是通用遠端控制 API。[MCP 與 CLI](tooling/actron-mcp/README.md) · [Agent skills](skills/README.md) · [能力地圖](doc/guides/capabilities.md)。
+
+不需 MCP 用戶端或 SDK，即可匯出並透過 CLI 查看已關閉的範例記錄：
+
+```sh
+./gradlew :weather:debugTools:exportWeatherMcpFixture
+python3 -S tooling/actron-mcp/cli.py --display-fixture examples/weather/debugTools/build/weather-mcp-fixture/receipt.json trace --after 0 --limit 64
+```
+
+產生記錄需要一般 Gradle 工具鏈；讀取只需 Python 標準函式庫。結果顯示 Loading → Success 與明確的觀測缺漏。已關閉的顯示記錄僅供閱讀，不可執行型別化重播或產生迴歸測試原始碼；型別化重播需要獨立的可信應用程式宿主。[CLI / MCP 工具](tooling/actron-mcp/README.md)。
 
 ## 支援的作業系統與驗證範圍
 
