@@ -11,6 +11,8 @@ fi
 MATRIX="$ROOT/verification/published-consumer/platforms.py"
 # The release-content gate itself must discriminate binary leaks before it judges publications.
 (cd "$ROOT/verification/published-consumer" && "$PYTHON" -m unittest test_release_boundary test_verify_central_staging test_headless_execution)
+# Exercise the exact parser in the invoking Bash; native Windows Python must not resolve another shell.
+(source "$ROOT/verification/published-consumer/test_headless_selection.sh")
 HEADLESS=false
 case "$TARGET" in
   jvm) PUBLICATIONS=(Jvm); TASKS=(:app:jvmTest :tooling:jvmTest) ;;

@@ -1,36 +1,12 @@
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from verify_headless_execution import verify
 
-ROOT = Path(__file__).resolve().parents[2]
-HELPER = ROOT / "scripts" / "published-consumer-headless.sh"
 COUNTER = ("dispatchesThroughPublishedMachineStore", "dispatchesAndLogsThroughPublishedMachineStore")
 DECOMPOSE = "retainsMachineAcrossComponentsAndClosesItWithKeeper"
 
-
-def select(config, target):
-    return subprocess.run(
-        ["bash", "-c", 'source "$1"; select_headless_consumer "$2" "$3" || exit; printf "%s\\n" "${TASKS[@]}" "${HEADLESS_MODULES[@]}"', "bash", HELPER.relative_to(ROOT).as_posix(), target, config],
-        cwd=ROOT, capture_output=True, text=True,
-    )
-
-
-class HeadlessSelectionTest(unittest.TestCase):
-    def test_windows_crlf_selects_execution_and_clean_modules(self):
-        result = select("MingwX64 test\r\nactron-statechart actron-test\r", "mingwX64")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), [":headless:mingwX64Test", "actron-statechart", "actron-test"])
-
-    def test_compile_mode(self):
-        result = select("LinuxArm64 compile\nactron-statechart", "linuxArm64")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), [":headless:compileTestKotlinLinuxArm64", "actron-statechart"])
-
-    def test_unknown_mode_is_not_a_compile_success(self):
-        self.assertNotEqual(select("MingwX64 unexpected\nactron-statechart", "mingwX64").returncode, 0)
 
 
 class HeadlessExecutionTest(unittest.TestCase):
