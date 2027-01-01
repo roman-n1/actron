@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.AbstractTestTask
+
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
 }
@@ -72,5 +74,14 @@ kotlin {
             }
         }
         commonTest.dependencies { implementation(kotlin("test")) }
+    }
+}
+
+// An isolated directory proves this invocation actually ran rather than reusing a stale report.
+providers.gradleProperty("consumer.headlessTestResults").orNull?.let { resultRoot ->
+    tasks.withType<AbstractTestTask>().configureEach {
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf("CI requires actual consumer execution") { true }
+        reports.junitXml.outputLocation.set(file("$resultRoot/$name"))
     }
 }

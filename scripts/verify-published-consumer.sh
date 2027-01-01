@@ -10,7 +10,9 @@ if [[ "$CONSUMER_ROOT" != "$ROOT" ]]; then
 fi
 MATRIX="$ROOT/verification/published-consumer/platforms.py"
 # The release-content gate itself must discriminate binary leaks before it judges publications.
-(cd "$ROOT/verification/published-consumer" && "$PYTHON" -m unittest test_release_boundary test_verify_central_staging)
+(cd "$ROOT/verification/published-consumer" && "$PYTHON" -m unittest test_release_boundary test_verify_central_staging test_headless_execution)
+# Exercise the exact parser in the invoking Bash; native Windows Python must not resolve another shell.
+(source "$ROOT/verification/published-consumer/test_headless_selection.sh")
 HEADLESS=false
 case "$TARGET" in
   jvm) PUBLICATIONS=(Jvm); TASKS=(:app:jvmTest :tooling:jvmTest) ;;
@@ -20,11 +22,10 @@ case "$TARGET" in
   ios) PUBLICATIONS=(IosArm64 IosSimulatorArm64); TASKS=(:app:compileKotlinIosArm64 :app:compileKotlinIosSimulatorArm64 :tooling:compileKotlinIosArm64 :tooling:compileKotlinIosSimulatorArm64) ;;
   *)
     headless_config=$("$PYTHON" "$MATRIX" "$TARGET")
-    { read -r publication execution; read -ra HEADLESS_MODULES; } <<< "$headless_config"
+    source "$ROOT/scripts/published-consumer-headless.sh"
+    select_headless_consumer "$TARGET" "$headless_config"
     HEADLESS=true
     PUBLICATIONS=("$publication")
-    TASKS=(":headless:compileTestKotlin$publication")
-    if [[ "$execution" == test ]]; then TASKS=(":headless:${TARGET}Test"); fi
     ;;
 esac
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/actron-published-consumer.XXXXXX")
@@ -82,8 +83,14 @@ readme_example compiled-screen-state > "$WORK/positive/ReadmeScreenState.kt"
 cp "$WORK/positive/ReadmeScreenState.kt" "$WORK/negative/"
 if [[ "$HEADLESS" == true ]]; then
   modules=$(IFS=,; echo "${MODULES[*]}")
+  if [[ "$execution" == test && "${CI:-}" == true ]]; then
+    PROPERTIES+=(-Pconsumer.headlessTestResults="$WORK/test-results")
+  fi
   "$CONSUMER_WRAPPER" -p "$ROOT/verification/published-consumer" "${PROPERTIES[@]}" -Pconsumer.headless=true \
     -Pconsumer.modules="$modules" -Pconsumer.contractSources="$WORK/positive" "${TASKS[@]}" --no-configuration-cache --max-workers=2 --no-daemon
+  if [[ "$execution" == test && "${CI:-}" == true ]]; then
+    "$PYTHON" "$ROOT/verification/published-consumer/verify_headless_execution.py" "$WORK/test-results" "$TARGET"
+  fi
   printf 'Published consumer verification passed: %s (%s:%s)\n' "$TARGET" "$GROUP" "$VERSION"
   exit 0
 fi
