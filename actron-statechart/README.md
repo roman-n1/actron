@@ -612,7 +612,7 @@ recovery policy. Weather demonstrates ordinary checkpoint restoration without de
 
 ## Limitations
 
-- No release has been published yet; only the current API and recording format are supported.
+- The first stable release establishes the 1.x API baseline. See the [API stability and compatibility policy](../doc/guides/api-stability.md) for supported APIs, formats and prerelease migration limits.
 - Structural paths ignore guard values; executable scenarios must provide inputs and payloads.
 - Runtime configuration cannot install arbitrary state handlers or replace a snapshot.
 - Context and nested data must be immutable. Pure guards, updates and hooks must not perform I/O.

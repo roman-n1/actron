@@ -307,7 +307,7 @@ val store = componentContext.retainedMachine(
 
 Actron は [Koma](https://github.com/koma-kt/koma) からフォークし、独立して開発しています。Maven のグループは `io.github.roman-n1`、Kotlin のパッケージは `actron.*` です。ドメインの値と API は非 null とし、値がない場合は状態や結果の型で表現します。[null の扱い](doc/guides/absence-policy.md)
 
-[コーディング規約](doc/guides/code-style.md)、[開発手順](AGENTS.md)、[AI エージェント向けのガイド](skills/README.md)を参照してください。変更は `./gradlew jvmTest apiCheck checkDebugGraph` で検証できます。[関連資料一覧](README.md#contributing-and-deeper-reading)
+[コーディング規約](doc/guides/code-style.md)、[開発手順](AGENTS.md)、[AI エージェント向けのガイド](skills/README.md)を参照してください。変更は `./gradlew jvmTest apiCheck checkDebugGraph` で検証できます。[関連資料一覧](README.md#contributing-and-deeper-reading) · [1.x の API 安定性と互換性（英語）](doc/guides/api-stability.md)
 
 </details>
 

@@ -25,3 +25,6 @@ Artifacts under a published version are immutable.
 
 For the baseline release, record the release tag, API dumps and format fixtures
 from the same commit and check the signed artifacts after Maven Central serves them.
+
+The public [1.x API stability and compatibility guide](../../guides/api-stability.md)
+summarizes the stable-line policy and its boundaries.
